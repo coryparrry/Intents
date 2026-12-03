@@ -1,10 +1,15 @@
 # Intents review instructions
 
+## Two independent review gates
+
+- **Plan.** Before editing implementation, one separate independent non-author adversarially reviews the complete intent, specification and plan together. Pin all three exact revisions and record reviewer, authority, decision, time, evidence and disposition of findings. Test assumptions, failure cases and whether the verification would detect a regression. Resolve material findings and required named approvals before implementation. Do not commission separate automated reviews to move between draft planning artifacts.
+- **Implementation.** After the scoped implementation is complete and relevant checks have run, an independent non-author reviews the stable diff at its exact revision. Inspect affected source, callers and tests; try concrete failure cases and cite the evidence, observed outcome or limitation. Missing material evidence is incomplete, not approval. Routine edits, commits, pushes, tests and progress checks do not trigger review. Reopen only the affected gate for a material change or to resolve a specific outstanding material finding. CI, human code-owner and release approvals remain separate.
+
 [CODEOWNERS](.github/CODEOWNERS) identifies the maintainer. This policy applies to reviews of changes in the app, libraries, CLIs, standalone plugin, website, and repository tooling.
 
 ## Inputs and passes
 
-Read [AGENTS.md](AGENTS.md), the exact diff and base, the linked intent/spec/plan and accepted revisions, verification evidence, and relevant policies. Report missing acceptance criteria or approvals as gaps. Before reporting any change ready, have a separate independent subagent review the stable, scoped diff. Ask it to challenge the changed behavior and report concrete evidence for each material case. Verify material findings, rerun affected checks, and repeat the full review if scope changes or a concrete risk remains.
+Read [AGENTS.md](AGENTS.md), the exact diff and base, the linked intent/spec/plan and accepted revisions, verification evidence, and relevant policies. Report missing acceptance criteria or approvals as gaps. Apply the Implementation gate above before reporting the change ready. Verify material findings and rerun the affected checks.
 
 1. **Bugs.** Trace the affected entry point, failures, and neighboring behavior. Check persistence, cancellation, backward compatibility, regression coverage, and test discovery where relevant.
 2. **Security and privacy.** Check authorization, data exposure, input handling, and boundaries around saved data, providers, credentials, and release permissions. Follow [telemetry policy](docs/telemetry.md) for diagnostics and the actual workflow for release controls.
@@ -16,7 +21,7 @@ Skip a duplicated mechanical check only when current-head evidence shows that it
 
 ## Plan acceptance evidence
 
-Check that a separate independent agent accepted the exact plan revision before implementation and reviewed any material revisions. Record any missing decision as an Important finding. At the applicable merge or release stage, verify that required approvals are recorded through their assigned routes and report any that are missing.
+Check that a separate independent agent accepted the pinned intent, spec and plan together before implementation and reviewed material revisions where needed. Record any missing decision as an Important finding. At the applicable merge or release stage, verify that required approvals are recorded through their assigned routes and report any that are missing.
 
 ## Approval and follow-through
 
