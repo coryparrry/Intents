@@ -4,7 +4,7 @@
 
 ## Inputs and passes
 
-Read [AGENTS.md](AGENTS.md), the exact diff and base, the linked intent/spec/plan and accepted revisions, verification evidence, and relevant policies. Report missing acceptance criteria or approvals as gaps. Review the stable diff independently of its implementation when substantial code changes require a subagent.
+Read [AGENTS.md](AGENTS.md), the exact diff and base, the linked intent/spec/plan and accepted revisions, verification evidence, and relevant policies. Report missing acceptance criteria or approvals as gaps. Before reporting any change ready, have a separate independent subagent review the stable, scoped diff. Ask it to challenge the changed behavior and report concrete evidence for each material case. Verify material findings, rerun affected checks, and repeat the full review if scope changes or a concrete risk remains.
 
 1. **Bugs.** Trace the affected entry point, failures, and neighboring behavior. Check persistence, cancellation, backward compatibility, regression coverage, and test discovery where relevant.
 2. **Security and privacy.** Check authorization, data exposure, input handling, and boundaries around saved data, providers, credentials, and release permissions. Follow [telemetry policy](docs/telemetry.md) for diagnostics and the actual workflow for release controls.
