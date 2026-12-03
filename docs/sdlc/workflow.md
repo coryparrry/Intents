@@ -34,13 +34,19 @@ Keep changes focused and use repo conventions. Isolate independent write scopes 
 
 Work against agreed, observable outcomes and run focused checks during implementation. For a bug fix, reproduce it with a regression test and verify the test fails for the intended reason. Preserve the test in a checkpoint before changing implementation. Keep it fixed while repairing the code. A genuinely incorrect test requires separate review with recorded rationale. Apply the existing CI rules for discovered tests and failing checks.
 
-Use isolated fixtures and storage. Run the affected flows and inspect screenshots for UI changes. Check neighboring flows that rely on the same contract. For substantial code changes, get an independent subagent review of the stable scope. For a push, follow [the full pre-push procedure](../contributing.md#validation-before-pushing) and run the always-on and selected checks. A selected suite must execute eligible tests. For native and product runtime prerequisites, see [CI](../ci.md) and [manual qualification](../ci-manual-tests.md).
+Use isolated fixtures and storage. Run the affected flows and inspect screenshots for UI changes. Check neighboring flows that rely on the same contract. For a push, follow [the full pre-push procedure](../contributing.md#validation-before-pushing) and run the always-on and selected checks. A selected suite must execute eligible tests. For native and product runtime prerequisites, see [CI](../ci.md) and [manual qualification](../ci-manual-tests.md).
 
 Record the tested revision, command, result, and relevant artifacts in the PR or [`verification.md`](templates/verification.md). Link real output and safe screenshots, and record every failure or blocked check. GitHub checks belong to their exact head. Fixture coverage, live-provider/device behavior, signed installer verification, and installed upgrade behavior each need corresponding proof.
 
+For each bug fix, add a property-based regression that generalizes the failure across relevant inputs and states. Keep the original failing case reproducible.
+
+Plan historical audits and backfills as separate work. Audit past fixes and backfill missing property tests. Record pending backfills in the authoritative change record.
+
+Identify and document implicit invariants in the code under review. Record a formal proof with its assumptions or a reproducible counterexample for each invariant. Report unresolved invariants and any scope limits on the proof.
+
 ## 5. Review and release
 
-Explicitly read [REVIEW.md](../../REVIEW.md) for bug, security, and spec/plan passes. Put review findings and decisions in the PR, or use [`review.md`](templates/review.md) to prepare a review before there is a PR. Follow the existing metadata validator and release-note rules. Confirm the maintainer's approval, resolved review threads, and applicable green checks on the current head before an authorized merge. Repository guidance and platform gates are tracked separately in [controls](controls.md).
+Before reporting any change ready, have a separate independent subagent adversarially review the stable, scoped diff. Read [REVIEW.md](../../REVIEW.md) for bug, security, and spec/plan passes. Put review findings and decisions in the PR, or use [`review.md`](templates/review.md) to prepare a review before there is a PR. Follow the existing metadata validator and release-note rules. Confirm the maintainer's approval, resolved review threads, and applicable green checks on the current head before an authorized merge. Repository guidance and platform gates are tracked separately in [controls](controls.md).
 
 Release authorization follows [the release procedure](../releasing.md). A release PR merge can start packaging and publication. Verify exact source CI, signing, notarization, artifact verification, update feed and Homebrew as applicable, and the installed upgrade. For the standalone plugin, qualify the distribution ZIP separately. For the website, compare the actual Sites deployment with the intended source. Keep CI permissions scoped to each job and use the existing controlled release route.
 

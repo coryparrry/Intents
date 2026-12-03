@@ -25,8 +25,12 @@ Technical or policy owner for reserved decisions: {{ENGINEER_AND_TECHNICAL_OWNER
 | --- | --- | --- |
 | {{CRITERION}} | {{CHECK}} | {{EXPECTED_BEHAVIOR_NOT_FABRICATED_OUTPUT}} |
 
+List implicit invariants, their assumptions, and what would establish a formal proof or reproducible counterexample. Record unresolved items with the verification evidence.
+
 ## Bug reproduction and test checkpoint
 {{FAIL_FIRST_PLAN_TEST_PATH_AND_IMMUTABLE_CHECKPOINT_OR_NOT_APPLICABLE}}
+
+For a bug fix, record the property, generated inputs or state transitions, and the failing example or seed.
 
 ## Documentation and rollout impacts
 {{AFFECTED_CURRENT_DOCS_MIGRATION_RELEASE_ROLLBACK_OR_NOT_APPLICABLE}}
