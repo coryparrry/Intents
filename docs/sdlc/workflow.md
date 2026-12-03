@@ -38,7 +38,11 @@ Use isolated fixtures and storage. Run the affected flows and inspect screenshot
 
 Record the tested revision, command, result, and relevant artifacts in the PR or [`verification.md`](templates/verification.md). Link real output and safe screenshots, and record every failure or blocked check. GitHub checks belong to their exact head. Fixture coverage, live-provider/device behavior, signed installer verification, and installed upgrade behavior each need corresponding proof.
 
-For each bug fix, add a property-based regression that generalizes the failure across relevant inputs and states. Keep the original failing case reproducible. Audit past fixes and backfill missing property tests. Record pending backfills in the authoritative change record. Identify and document implicit invariants in the code under review. Record a formal proof with its assumptions or a reproducible counterexample for each invariant. Report unresolved invariants and any scope limits on the proof.
+For each bug fix, add a property-based regression that generalizes the failure across relevant inputs and states. Keep the original failing case reproducible.
+
+Plan historical audits and backfills as separate work. Audit past fixes and backfill missing property tests. Record pending backfills in the authoritative change record.
+
+Identify and document implicit invariants in the code under review. Record a formal proof with its assumptions or a reproducible counterexample for each invariant. Report unresolved invariants and any scope limits on the proof.
 
 ## 5. Review and release
 
