@@ -2,7 +2,7 @@
 
 Change: {{CHANGE_ID}}
 Status: draft
-Input intent and accepted revision: {{INTENT_LINK_AND_REVISION}}
+Input intent and exact revision: {{INTENT_LINK_AND_REVISION}}
 Authoritative record: {{SOURCE_OF_TRUTH_AND_RECORD_ID}}
 Owner: {{SPEC_OWNER}}
 
@@ -30,4 +30,4 @@ Relevant instruction/policy revisions (and any existing skill revisions): {{CONF
 Evidence and references: {{DESIGN_EVIDENCE}}
 
 ## Acceptance record
-Pending independent agent sign-off within the accepted intent. Record the actual decision, independent reviewer, timestamp, reviewed revision, and evidence before planning proceeds. Route reserved policy decisions to their owners.
+Pending review at the same combined Plan gate as intent and plan. Record the pinned revision, decision and evidence there. Route any separately required decisions to their named owners.
