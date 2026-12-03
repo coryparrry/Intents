@@ -15,7 +15,7 @@
 - Shared app/plugin engine sources are owned by the canonical paths in `script/shared_app_sources.json`. Edit those files rather than recreating the former app copies. Keep current source hashes in `plugins/apple-foundation-evals/native/AppEngine/provenance.json` accurate without rewriting historical origin hashes, and verify both consumers.
 - Use isolated fixtures and temporary storage for tests. Preserve the user's saved data and credentials; use synthetic or explicitly approved test content instead of private user data. Never expose secrets or private prompts, responses, files, or provider details in logs, telemetry, committed fixtures, or release evidence. Follow `docs/telemetry.md` when changing diagnostics.
 - For bug fixes, reproduce the failure and run the regression test before changing implementation. Preserve the test through the fix, rerun it to verify the result, and update affected documentation alongside the change.
-- Before reporting any change ready, obtain an independent adversarial subagent review of the stable, scoped diff and verify material findings. Keep review scope distinct from implementation work. Review behavior and regressions, security and privacy, and whether the diff and evidence meet the accepted scope.
+- Before reporting any change ready, obtain one adversarial code review of the stable, scoped diff from an independent non-author and verify material findings. Passing tests alone do not count as review. Keep review scope distinct from implementation work. Review behavior and regressions, security and privacy, and whether the diff and evidence meet the accepted scope.
 
 ## Validation before pushing
 
