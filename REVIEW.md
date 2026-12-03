@@ -9,7 +9,7 @@
 
 ## Inputs and passes
 
-Read [AGENTS.md](AGENTS.md), the exact diff and base, the linked intent/spec/plan and accepted revisions, verification evidence, and relevant policies. Report missing acceptance criteria or approvals as gaps. Apply the Implementation gate above before reporting the change ready. Verify material findings and rerun the affected checks.
+Read [AGENTS.md](AGENTS.md), the exact diff and base, the linked intent/spec/plan and accepted revisions, verification evidence, and relevant policies. Report missing acceptance criteria or approvals as gaps. Complete the one adversarial code review described above before reporting the change ready. Verify material findings and rerun the affected checks.
 
 1. **Bugs.** Trace the affected entry point, failures, and neighboring behavior. Check persistence, cancellation, backward compatibility, regression coverage, and test discovery where relevant.
 2. **Security and privacy.** Check authorization, data exposure, input handling, and boundaries around saved data, providers, credentials, and release permissions. Follow [telemetry policy](docs/telemetry.md) for diagnostics and the actual workflow for release controls.
