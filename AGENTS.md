@@ -22,4 +22,4 @@ Update affected docs and change records with the work. On the second confirmed o
 
 ## Review and handoff
 
-Read [REVIEW.md](REVIEW.md). Before reporting any change ready, have a separate independent subagent adversarially review the stable, scoped diff. Follow [PR metadata](docs/contributing.md#pull-request-metadata), review-thread resolution, current-head CI, human merge approval, and [release authorization](docs/releasing.md). Report the stage, changes, evidence, documentation updates, blockers, and next required decision.
+Read [REVIEW.md](REVIEW.md). Before reporting any change ready, have a separate independent non-author perform one adversarial code review of the stable, scoped diff; tests alone do not count. Follow [PR metadata](docs/contributing.md#pull-request-metadata), review-thread resolution, current-head CI, human merge approval, and [release authorization](docs/releasing.md). Report the stage, changes, evidence, documentation updates, blockers, and next required decision.
