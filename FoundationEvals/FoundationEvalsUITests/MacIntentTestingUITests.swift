@@ -122,7 +122,7 @@ final class MacIntentTestingUITests: XCTestCase {
     @MainActor
     func testSiriStudioSavesAndReopensTwoTurnScenario() throws {
         continueAfterFailure = false
-        executionTimeAllowance = 240 // Includes setup navigation and five native file sheets.
+        executionTimeAllowance = 300 // Hosted setup and five native file sheets can take over four minutes.
         let storage = try UITestStorage.makeDirectory(prefix: "siri-studio")
         defer { try? FileManager.default.removeItem(at: storage) }
         let fixture = try makeCatalogFixture(in: storage)
