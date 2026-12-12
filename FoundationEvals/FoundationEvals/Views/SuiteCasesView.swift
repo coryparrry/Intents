@@ -123,8 +123,11 @@ struct SuiteCasesView: View {
                     .padding(6)
                 }
                 // Keep the selected case visible, such as one just added at the end of a long list.
-                .onChange(of: selectedCaseID) { _, id in
-                    guard let id else { return }
+                .task(id: selectedCaseID) {
+                    guard let id = selectedCaseID else { return }
+                    if !visibleCases.contains(where: { $0.id == id }) { search = "" }
+                    await Task.yield()
+                    guard !Task.isCancelled, selectedCaseID == id else { return }
                     withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { proxy.scrollTo(id) }
                 }
             }

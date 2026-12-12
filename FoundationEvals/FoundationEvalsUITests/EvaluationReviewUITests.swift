@@ -452,6 +452,21 @@ final class EvaluationReviewUITests: XCTestCase {
         capture.name = "Setup navigation"
         capture.lifetime = .keepAlways
         add(capture)
+        for page in ["Setup", "Cases", "Runs"] {
+            let tab = app.radioGroups["Editor page"].radioButtons[page]
+            if page != "Setup" { tab.click() }
+            XCTAssertTrue(tab.isSelected || (tab.value as? NSNumber)?.intValue == 1 || (tab.value as? String) == "1")
+            openReview(app)
+            XCTAssertTrue(emptyState("Choose a saved output", in: app).waitForExistence(timeout: 3))
+            app.staticTexts["My Foundation Model Eval"].firstMatch.click()
+            XCTAssertTrue(tab.isSelected || (tab.value as? NSNumber)?.intValue == 1 || (tab.value as? String) == "1")
+        }
+        openReview(app)
+        app.menuBars.menuBarItems["Evaluation"].click()
+        app.menuItems["Add Test Case"].click()
+        let name = app.textFields["Case name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 4))
+        XCTAssertEqual(name.value as? String, "Case 2")
     }
 
     /// Opening the example shows one check with an editable expected answer and leaves execution to the user.

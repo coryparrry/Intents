@@ -55,6 +55,12 @@ enum SuiteEditorPage: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
+    /// Keep the sidebar in sync with tab changes unless the user has already left the editor.
+    func sidebarSelection(from current: SidebarSelection) -> SidebarSelection {
+        guard current == .suite || current == .evaluations else { return current }
+        return self == .review ? .evaluations : .suite
+    }
+
     var title: LocalizedStringResource {
         switch self {
         case .cases: "Cases"
@@ -74,8 +80,7 @@ struct SuiteEditorView: View {
     @Environment(DeveloperRunnerStore.self) private var runners
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var store: EvaluationStore
-    let initialPage: SuiteEditorPage
-    @State private var selectedPage: SuiteEditorPage
+    @State private var suitePage: SuiteEditorPage = .cases
     @State private var configurationPage = SuiteSetupPage.instructions
     @State private var configurationScrollRequest = UUID()
     @State private var shouldScrollToConfigurationPage = false
@@ -89,12 +94,14 @@ struct SuiteEditorView: View {
     @State private var runError: String?
     @FocusState private var isEditorFocused: Bool
 
-    /// Opens the requested page and preselects the case when coming from a saved report.
-    init(store: EvaluationStore, initialPage: SuiteEditorPage = .cases, initialCaseID: UUID? = nil) {
-        self.store = store
-        self.initialPage = initialPage
-        _selectedPage = State(initialValue: initialPage)
-        _selectedCaseID = State(initialValue: initialCaseID)
+    // Review has a sidebar shortcut. Keep the previous suite tab available when returning from it.
+    private var selectedPage: SuiteEditorPage {
+        get { store.selection == .evaluations ? .review : suitePage }
+        nonmutating set {
+            if newValue != .review { suitePage = newValue }
+            let destination = newValue.sidebarSelection(from: store.selection)
+            if store.selection != destination { store.selection = destination }
+        }
     }
 
     private var isRunActive: Bool { store.isRunning || runners.executingRunID != nil }
@@ -154,8 +161,7 @@ struct SuiteEditorView: View {
         .background {
             SuiteEditorSelectionObserver(
                 store: store,
-                initialPage: initialPage,
-                selectedPage: $selectedPage,
+                suitePage: $suitePage,
                 selectedCaseID: $selectedCaseID,
                 runsMode: $runsMode,
                 isImportingCases: isImportingCases
@@ -164,7 +170,7 @@ struct SuiteEditorView: View {
         .navigationTitle(store.draftSuite.name)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker("Suite page", selection: $selectedPage) {
+                Picker("Suite page", selection: Binding(get: { selectedPage }, set: { selectedPage = $0 })) {
                     ForEach(SuiteEditorPage.allCases) { page in Text(page.title).tag(page) }
                 }
                 .pickerStyle(.segmented)
@@ -404,8 +410,7 @@ struct SuiteEditorView: View {
 
 private struct SuiteEditorSelectionObserver: View {
     let store: EvaluationStore
-    let initialPage: SuiteEditorPage
-    @Binding var selectedPage: SuiteEditorPage
+    @Binding var suitePage: SuiteEditorPage
     @Binding var selectedCaseID: UUID?
     @Binding var runsMode: RunsMode
     let isImportingCases: Bool
@@ -417,9 +422,16 @@ private struct SuiteEditorSelectionObserver: View {
             .onAppear {
                 repairEditorSelection(selectedCaseID, ids: store.draftSuite.cases.map(\.id)) { selectedCaseID = $0 }
             }
+            .onChange(of: store.caseToReveal, initial: true) { _, id in
+                guard let id else { return }
+                store.caseToReveal = nil
+                guard store.draftSuite.cases.contains(where: { $0.id == id }) else { return }
+                suitePage = .cases
+                selectedCaseID = id
+            }
             .onChange(of: store.draftSuite.id) { _, _ in
                 // A new import destination retains the Cases page and its active sheet.
-                if !isImportingCases { selectedPage = initialPage }
+                if !isImportingCases { suitePage = .cases }
                 runsMode = .history
             }
             .onChange(of: store.draftSuite.cases.map(\.id)) { _, _ in

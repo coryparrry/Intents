@@ -5,6 +5,39 @@ import SwiftUI
 
 @MainActor
 struct WorkspacePresentationTests {
+    /// The menu command reveals only a newly inserted case, including at the suite capacity boundary.
+    @Test(arguments: [0, 1, 25, 99, 100])
+    func menuCaseSelectionRequiresInsertion(count: Int) throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        store.selection = .evaluations
+        store.draftSuite.cases = (0..<count).map {
+            EvaluationCase(name: "Example \($0)", prompt: "Check", expected: "Answer")
+        }
+        store.addCase(revealInEditor: true)
+        if count < EvaluationStore.maximumCases {
+            #expect(store.draftSuite.cases.count == count + 1)
+            #expect(store.caseToReveal == store.draftSuite.cases.last?.id)
+            #expect(store.selection == .suite)
+        } else {
+            #expect(store.caseToReveal == nil)
+            #expect(store.selection == .evaluations)
+        }
+    }
+
+    /// Every editor tab must identify its own sidebar destination without overriding another workspace.
+    @Test(arguments: SuiteEditorPage.allCases)
+    func editorSelectionFollowsVisiblePage(page: SuiteEditorPage) {
+        for source in [SidebarSelection.suite, .evaluations] {
+            let destination = page.sidebarSelection(from: source)
+            #expect(destination == (page == .review ? .evaluations : .suite))
+        }
+        for other in [SidebarSelection.overview, .batchRuns, .traces, .appIntentTesting, .run(UUID())] {
+            #expect(page.sidebarSelection(from: other) == other)
+        }
+    }
+
     /// Losing a report must never prevent stopping a remote job or enable local execution.
     @Test(arguments: [nil, "pending", "paused", "completed", "cancelled"] as [String?])
     func savedJobControlsSeparateStoppingFromStarting(phase: String?) {

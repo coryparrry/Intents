@@ -6,6 +6,8 @@ A **project** groups suites for one app or area of work. A **suite** contains sh
 
 ## Manage projects and suites
 
+**Review outputs** opens the selected suite’s **Review** tab. Select the suite name to return to its previous tab. Choosing **Cases**, **Runs** or **Setup** also highlights the suite in the sidebar.
+
 Use the **Project** menu at the top of the sidebar to change projects. This menu also has **New project…** and **Manage projects…**. The manager can create, rename, duplicate, and archive projects and suites.
 
 Select **New Suite** at the bottom of the sidebar or in **Overview**. To duplicate or archive an existing suite, open its sidebar context menu.

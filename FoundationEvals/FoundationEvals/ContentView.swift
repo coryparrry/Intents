@@ -9,7 +9,6 @@ struct ContentView: View {
     @Environment(\.controlActiveState) private var windowActivity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
-    @State private var reportCaseID: UUID?
     @State private var traceRunID: UUID?
 
     /// Creates the workspace view with shared app control and production state, constructing control when none is supplied.
@@ -32,7 +31,7 @@ struct ContentView: View {
         .background { SuiteAutosaveObserver(store: store) }
         .onChange(of: store.telemetry?.isEnabled) { _, _ in recordScreen() }
         .onChange(of: store.selection, initial: true) { _, selection in
-            if selection != .suite { reportCaseID = nil }
+            if selection != .suite { store.caseToReveal = nil }
             if let traceRunID, selection != .run(traceRunID) { self.traceRunID = nil }
             recordScreen()
         }
@@ -111,8 +110,8 @@ struct ContentView: View {
         switch store.selection {
         case .overview:
             WorkspaceOverviewView(store: store)
-        case .evaluations:
-            SuiteEditorView(store: store, initialPage: .review)
+        case .suite, .evaluations:
+            SuiteEditorView(store: store)
                 .disclosureGroupStyle(FullWidthDisclosureStyle())
         case .batchRuns:
             ProductionWorkspaceView(model: productionWorkspace, store: store)
@@ -123,9 +122,6 @@ struct ContentView: View {
             }
         case .appIntentTesting:
             MacIntentTestingView(model: appControl.appIntentTesting)
-        case .suite:
-            SuiteEditorView(store: store, initialCaseID: reportCaseID)
-                .disclosureGroupStyle(FullWidthDisclosureStyle())
         case .run(let id):
             if let run = store.run(with: id) {
                 RunDetailView(
@@ -138,7 +134,7 @@ struct ContentView: View {
                             && $0.startedAt < run.startedAt
                     }
                 ) { caseID in
-                    reportCaseID = caseID
+                    store.caseToReveal = caseID
                     store.selection = .suite
                 }
                 .disclosureGroupStyle(FullWidthDisclosureStyle())
