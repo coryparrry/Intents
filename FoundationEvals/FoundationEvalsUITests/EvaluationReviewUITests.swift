@@ -452,13 +452,18 @@ final class EvaluationReviewUITests: XCTestCase {
         capture.name = "Setup navigation"
         capture.lifetime = .keepAlways
         add(capture)
+        let suiteName = app.windows.firstMatch.title
+        let suiteRow = app.outlines.firstMatch.staticTexts.matching(
+            NSPredicate(format: "label == %@ OR value == %@", suiteName, suiteName)
+        ).firstMatch
         for page in ["Setup", "Cases", "Runs"] {
             let tab = app.radioGroups["Editor page"].radioButtons[page]
             if page != "Setup" { tab.click() }
             XCTAssertTrue(tab.isSelected || (tab.value as? NSNumber)?.intValue == 1 || (tab.value as? String) == "1")
             openReview(app)
             XCTAssertTrue(emptyState("Choose a saved output", in: app).waitForExistence(timeout: 3))
-            app.staticTexts["My Foundation Model Eval"].firstMatch.click()
+            try UITestStorage.waitFor(suiteRow, in: app, timeout: 4)
+            suiteRow.click()
             XCTAssertTrue(tab.isSelected || (tab.value as? NSNumber)?.intValue == 1 || (tab.value as? String) == "1")
         }
         openReview(app)
