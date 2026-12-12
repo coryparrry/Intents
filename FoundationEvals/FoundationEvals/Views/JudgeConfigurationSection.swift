@@ -100,6 +100,8 @@ struct ReleasePolicySection: View {
                         )
                         .frame(width: 100)
                     }
+                    Text("The limit applies when this suite requires a baseline or a batch compares against one. With a 5% limit, a drop from 90% to 84% fails.")
+                        .font(.caption).foregroundStyle(.secondary)
                     LabeledContent("Maximum average latency (ms)") {
                         TextField(
                             "No limit",
@@ -108,7 +110,7 @@ struct ReleasePolicySection: View {
                         )
                         .frame(width: 120)
                     }
-                    Text("Mark critical cases below. Missing, stale, incomplete, or incompatible evidence fails closed.")
+                    Text("Every trial of a critical case must pass. Missing, outdated or incompatible evidence prevents a passing release check.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     ForEach(store.draftSuite.cases) { evaluationCase in

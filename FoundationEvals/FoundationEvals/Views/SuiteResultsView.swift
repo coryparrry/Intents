@@ -4,6 +4,8 @@ import SwiftUI
 /// The suite's history: how the pass rate has moved and every saved run.
 struct SuiteResultsView: View {
     @Bindable var store: EvaluationStore
+    let showCases: () -> Void
+    let showSetup: () -> Void
     let showCompare: () -> Void
     @Environment(DeveloperRunnerStore.self) private var runners
 
@@ -18,6 +20,10 @@ struct SuiteResultsView: View {
                 }
                 .disabled(!runners.canStartRun(for: store))
                 .workspaceSurface()
+                HStack {
+                    Button("Edit cases", systemImage: "list.bullet", action: showCases)
+                    Button("Check scoring", systemImage: "checkmark.circle", action: showSetup)
+                }.frame(maxWidth: .infinity)
             } else {
                 RunTrendPanel(runs: store.runs)
                 VStack(alignment: .leading, spacing: 14) {
@@ -280,7 +286,8 @@ struct SuiteCompareView: View {
                             Text(run.comparisonDisplayName).tag(run.id)
                         }
                     }
-                    Text("Choose an earlier run in Analysis to compare quality and latency across devices or revisions.")
+                    Button("Open selected report") { store.selection = .run(current.id) }
+                    Text("Pick an earlier run in Analysis to compare scores and timing. This selection leaves the approved baseline unchanged.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 .padding(18)

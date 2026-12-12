@@ -9,9 +9,13 @@ Open **Batch runs** in the sidebar for larger, resumable jobs or review of captu
 1. Configure the selected suite's instructions, model, tools, and scoring.
 2. In **Datasets**, freeze the current suite or import a reviewed UTF-8 JSONL file. Confirm redaction when importing production data.
 3. Give examples stable IDs and group related examples with a pseudonymous `sourceID`. Include verified expected answers when scoring needs them.
-4. Select **New batch** from the dataset or from **Jobs**. Set the dataset, repetitions, target labels, limits, and release requirements. A successful save opens the new batch in **Jobs**.
+4. Select **New batch** from the dataset or from **Jobs**. Set the dataset, repetitions, target labels, limits, and release requirements. Confirm the suite name and planned responses. **Create batch** saves the configuration and opens **Jobs**. Run it separately.
 5. Select **Run on this Mac** on a matching Mac. Read saved progress and worker provenance. Pause and resume to continue remaining requests.
 6. Open **Reports** for pass rates, cohorts, distinct-source confidence, cost, latency, and gate failures.
+
+For a saved batch, **Manage** opens its controls in **Jobs**. **Results** opens saved responses. From either **Results** or **Reports**, choose **Manage batch** to return to the controls.
+
+A pass rate counts only passes and failures. Read the release decision above it and check for missing responses, errors and unscored trials. A partial cost includes known charges and can understate the total. A paid retry can appear even before a response is saved.
 
 If batch creation is rejected, the form shows the error and keeps your entries
 so you can correct them and retry.

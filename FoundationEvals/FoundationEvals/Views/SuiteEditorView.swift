@@ -106,34 +106,43 @@ struct SuiteEditorView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         header
                         GeometryReader { geometry in
-                            SuiteCasesView(store: store, selectedCaseID: $selectedCaseID, isImportingCases: $isImportingCases)
-                                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+                            SuiteCasesView(
+                                store: store,
+                                selectedCaseID: $selectedCaseID,
+                                isImportingCases: $isImportingCases,
+                                availableWidth: geometry.size.width
+                            )
+                            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
                         }
                     }
                     .padding(.horizontal, WorkspaceStyle.pagePadding)
-                    .padding(.top, 20).padding(.bottom, 18)
+                    .padding(.top, 16).padding(.bottom, 18)
                     .frame(maxWidth: WorkspaceStyle.readableWidth, maxHeight: .infinity, alignment: .top)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 } else {
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: selectedPage == .configure ? 28 : 24) {
-                                header
-                                selectedPageContent
+                    VStack(spacing: 0) {
+                        if selectedPage == .configure { setupNavigation }
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: selectedPage == .configure ? 28 : 24) {
+                                    header
+                                    selectedPageContent
+                                }
+                                .workspacePage()
+                                .id("suite-page-top")
                             }
-                            .workspacePage()
-                            .id("suite-page-top")
-                        }
-                        .accessibilityIdentifier("Suite editor scroll")
-                        .onAppear { scrollToConfigurationPage(using: proxy) }
-                        .onChange(of: configurationScrollRequest) { _, _ in
-                            scrollToConfigurationPage(using: proxy)
+                            .accessibilityIdentifier("Suite editor scroll")
+                            .task(id: configurationScrollRequest) {
+                                await Task.yield()
+                                guard !Task.isCancelled else { return }
+                                scrollToConfigurationPage(using: proxy)
+                            }
                         }
                     }
                 }
             }
             .id(selectedPage)
-            .transition(.blurReplace.combined(with: .offset(y: 6)))
+            .transition(.opacity)
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: isRunActive)
         .animation(reduceMotion ? nil : WorkspaceStyle.pageMotion, value: selectedPage)
@@ -216,7 +225,8 @@ struct SuiteEditorView: View {
         case .runs:
             switch runsMode {
             case .history:
-                SuiteResultsView(store: store, showCompare: {
+                SuiteResultsView(store: store, showCases: { selectedPage = .cases },
+                                 showSetup: { showConfigurationPage(.scoring) }, showCompare: {
                     selectedPage = .runs
                     runsMode = .compare
                 })
@@ -229,7 +239,10 @@ struct SuiteEditorView: View {
                 }
             }
         case .review:
-            SuiteReviewView(store: store, showCases: { id in
+            SuiteReviewView(store: store, showRuns: {
+                runsMode = .history
+                selectedPage = .runs
+            }, showCases: { id in
                 selectedCaseID = id; selectedPage = .cases
             }, showCompare: {
                 selectedPage = .runs
@@ -239,6 +252,30 @@ struct SuiteEditorView: View {
         case .configure:
             setupPageContent
         }
+    }
+
+    /// Keeps common destinations within reach while editing long forms.
+    private var setupNavigation: some View {
+        HStack(spacing: 12) {
+            Label("Go to", systemImage: "list.bullet").foregroundStyle(.secondary)
+            ForEach(SuiteSetupPage.basics) { page in
+                Button(page.title) { showConfigurationPage(page) }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("Jump to \(page.title)")
+            }
+            Menu("Advanced") {
+                ForEach(SuiteSetupPage.advanced) { page in
+                    Button(page.title) { showConfigurationPage(page) }
+                }
+            }.fixedSize().accessibilityIdentifier("Jump to advanced setup")
+            Spacer()
+        }
+        .padding(.horizontal, WorkspaceStyle.pagePadding)
+        .padding(.vertical, 10)
+        .frame(maxWidth: WorkspaceStyle.readableWidth)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
+        .overlay(alignment: .bottom) { Divider() }
     }
 
     private var setupPageContent: some View {
@@ -413,6 +450,7 @@ private struct SuiteOverviewHeader: View {
                     TextField("Suite name", text: $store.draftSuite.name)
                         .textFieldStyle(.plain)
                         .font(.largeTitle.weight(.bold))
+                        .help("Rename this suite")
                         .accessibilityLabel("Suite name").disabled(isBusy)
                     HStack(spacing: 10) {
                         Text(metadata).lineLimit(1)
@@ -436,11 +474,14 @@ private struct SuiteOverviewHeader: View {
                     .popover(isPresented: $showsDetails, arrowEdge: .bottom) { details }
             }
             if !store.isRunning, runners.executingRunID == nil, let blocker = runners.runIssue(for: store) {
-                Label(blocker, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout)
-                    .foregroundStyle(WorkspaceStyle.warning)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("Suite run blocker")
+                Label {
+                    Text(blocker)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(WorkspaceStyle.warning)
+                }
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("Suite run blocker")
             }
         }
     }
@@ -455,7 +496,7 @@ private struct SuiteOverviewHeader: View {
             Text("Saving…").foregroundStyle(.tertiary)
         } else {
             Text("· Saved")
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(WorkspaceStyle.secondaryText)
                 .help(store.draftSuite != store.suite ? "Draft saved on this Mac" : "Saved automatically on this Mac")
                 .accessibilityLabel(store.draftSuite != store.suite ? "Draft saved on this Mac" : "Saved automatically on this Mac")
         }

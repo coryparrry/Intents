@@ -52,8 +52,8 @@ struct DeveloperDevicesView: View {
                     }
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Your code. Your models. Your tools.").font(.callout.weight(.medium))
-                            Text("Register a feature once, then run the same suite on each device.")
+                            Text("After pairing").font(.callout.weight(.medium))
+                            Text("Choose the connected app and feature in the suite’s run controls. Check the device before sending cases.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()

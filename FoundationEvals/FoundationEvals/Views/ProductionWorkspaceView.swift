@@ -7,16 +7,25 @@ enum ProductionPane: String, WorkspacePane {
     var title: String { self == .review ? "Results" : rawValue.capitalized }
     var subtitle: String {
         switch self {
-        case .datasets: "Freeze examples and original production outputs for repeatable evaluation."
-        case .jobs: "Run bounded batches and resume remaining examples."
+        case .datasets: "Import examples or copy the current suite, then choose New batch on a dataset."
+        case .jobs: "Manage a batch to run it, or open Results to inspect saved responses."
         case .review: "Read each response, outcome and saved trace."
-        case .reports: "Check release gates, cohorts and confidence across distinct sources."
-        case .workers: "See worker provenance and scheduled runs in this store."
+        case .reports: "Check the release policy and compare results across groups of examples."
+        case .workers: "Check which devices can run a batch and when scheduled work is due."
         }
     }
     var symbol: String {
         switch self { case .datasets: "tray.full"; case .jobs: "play.rectangle"; case .review: "person.crop.circle.badge.checkmark"; case .reports: "chart.bar"; case .workers: "desktopcomputer" }
     }
+}
+
+/// Controls for a saved job other than the one in the running banner.
+struct ProductionJobControls {
+    let phase: String?
+    var finished: Bool { phase == "completed" || phase == "cancelled" }
+    var canPause: Bool { !finished && phase != "paused" }
+    var canCancel: Bool { !finished }
+    var canStart: Bool { phase == "pending" || phase == "paused" }
 }
 
 struct ProductionWorkspaceView: View {
@@ -41,23 +50,26 @@ struct ProductionWorkspaceView: View {
     @State private var showsScheduleEditor = false
     /// Presents batch panes with scoped trace-export telemetry and restarts refresh/polling when the selected pane changes.
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                if pane != .review {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Batch runs").font(.title2.weight(.semibold))
-                        Text(pane.subtitle).font(.callout).foregroundStyle(.secondary)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    if pane != .review {
+                        WorkspacePageHeader("Batch runs", subtitle: pane.subtitle)
                     }
-                }
-                switch pane {
-                case .datasets: datasetPane
-                case .jobs: jobsPane
-                case .review: ProductionReviewPane(model: model)
-                    .environment(\.workflowTelemetry, store.telemetry)
-                case .reports: ProductionReportPane(model: model)
-                case .workers: workersPane
-                }
-            }.workspacePage()
+                    switch pane {
+                    case .datasets: datasetPane
+                    case .jobs: jobsPane(proxy: proxy)
+                    case .review: ProductionReviewPane(model: model)
+                        .environment(\.workflowTelemetry, store.telemetry)
+                    case .reports: ProductionReportPane(model: model)
+                    case .workers: workersPane
+                    }
+                }.workspacePage()
+                    .id("batch-top")
+            }
+            .onChange(of: model.selectedJobID) { _, _ in
+                if pane == .jobs { proxy.scrollTo("batch-top", anchor: .top) }
+            }
         }
         .id(pane)
         .toolbar {
@@ -119,14 +131,33 @@ struct ProductionWorkspaceView: View {
     }
     private var datasetPane: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Button("Import examples…", systemImage: "square.and.arrow.down") {
-                    let panel = NSOpenPanel(); panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-                    panel.title = "Import JSONL examples"
-                    if panel.runModal() == .OK { importURL = panel.url }
-                }.buttonStyle(.borderedProminent)
-                Button("Freeze current suite", systemImage: "snowflake") { model.snapshotDataset(store: store) }.buttonStyle(.bordered)
-            }
+            let suite = store.draftSuite
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("From this workspace").font(.subheadline).foregroundStyle(.secondary)
+                    Text(suite.name).font(.headline).lineLimit(2)
+                    Text(suite.hasDocumentCases ? "Run or export document suites in Cases."
+                         : suite.cases.isEmpty ? "Add prompts in Cases to create a dataset."
+                         : "\(suite.cases.count) \(suite.cases.count == 1 ? "case" : "cases") · Later suite edits won’t change this copy.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Button("Freeze current suite", systemImage: "snowflake") { model.snapshotDataset(store: store) }
+                        .buttonStyle(.bordered).disabled(suite.hasDocumentCases || suite.cases.isEmpty).padding(.top, 5)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Divider()
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("From a file").font(.subheadline).foregroundStyle(.secondary)
+                    Text("JSONL examples").font(.headline)
+                    Text("Preview prompts before importing. Files can include recorded outputs.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Button("Import examples…", systemImage: "square.and.arrow.down") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseDirectories = false
+                        panel.allowsMultipleSelection = false
+                        panel.title = "Import JSONL examples"
+                        if panel.runModal() == .OK { importURL = panel.url }
+                    }.buttonStyle(.bordered).padding(.top, 5)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(18).workspaceSurface()
             DisclosureGroup(isExpanded: $showsImportHelp) {
                 Text("Imports accept JSONL with id, sourceID, prompt, expected, partition and metadata. Original outputs and feedback can be included. A source stays in one partition to prevent held-out leakage.")
                     .foregroundStyle(.secondary)
@@ -140,7 +171,12 @@ struct ProductionWorkspaceView: View {
                 WorkspaceSearchField(prompt: "Find a dataset", text: $search, identifier: "Search production datasets").padding(.horizontal,18).padding(.bottom,12)
                 Divider()
                 if model.datasets.isEmpty { WorkspaceEmptyState(symbol: "tray", title: "No datasets yet", detail: "Import representative examples or freeze the current suite to begin.") }
-                ForEach(model.datasets.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }) { dataset in
+                let matches = model.datasets.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }
+                if matches.isEmpty && !model.datasets.isEmpty {
+                    WorkspaceEmptyState(symbol: "magnifyingglass", title: "No matching datasets", detail: "Try another name.",
+                                        actionTitle: "Clear search", action: { search = "" })
+                }
+                ForEach(matches) { dataset in
                     let optionsLabel = "More options for \(dataset.name), \(dataset.version), revision \(dataset.revision.prefix(12))"
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -170,31 +206,64 @@ struct ProductionWorkspaceView: View {
             }.workspaceSurface()
         }
     }
-    private var jobsPane: some View {
+    /// Keeps the selected job’s controls reachable even when it was already selected.
+    private func jobsPane(proxy: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
+            if model.datasets.isEmpty {
+                Button("Show Datasets", systemImage: "tray.full") { pane = .datasets }.buttonStyle(.borderedProminent)
+            } else {
                 Button("New batch", systemImage: "plus") {
                     jobDatasetRevision = nil
                     creatingJob = true
-                }.buttonStyle(.borderedProminent).disabled(model.datasets.isEmpty)
-
+                }.buttonStyle(.borderedProminent)
             }
             if let job = model.selectedJob, job.id != model.runningJobID {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(job.name).font(.headline)
-                    if let progress = model.progress { ProgressView(value: Double(progress.completed), total: Double(progress.planned)); Text("\(progress.completed) of \(progress.planned) saved · \(model.runningJobID == job.id ? "running on this Mac" : progress.phase)").font(.callout).foregroundStyle(.secondary) }
-                    if let report = model.report { ProgressView(value: Double(report.completed), total: Double(report.planned)); Text("\(report.completed) of \(report.planned) saved · \(model.runningJobID == job.id ? "running on this Mac" : report.phase)").font(.callout).foregroundStyle(.secondary) }
-                    Text("Execution and scoring are frozen for this batch. Changes to the suite apply to new batches.").font(.callout).foregroundStyle(.secondary)
-                    if let context = try? ProductionCodec.decode(NativeProductionContext.self, job.configuration.executionContext), context.suite.judgeConfiguration.usesExternalConnection {
+                    let context = try? ProductionCodec.decode(NativeProductionContext.self, job.configuration.executionContext)
+                    let externalJudge = context?.suite.judgeConfiguration.usesExternalConnection == true
+                    HStack {
+                        Text(job.name).font(.title3.weight(.semibold))
+                        Spacer()
+                        Button("View results") { pane = .review }
+                        Button("View report") { pane = .reports }
+                    }
+                    if let data = model.datasets.first(where: { $0.revision == job.datasetRevision }) {
+                        Text("\(data.name) · \(data.version) · \(job.plannedCount) planned responses").foregroundStyle(.secondary)
+                    }
+                    if let report = model.report {
+                        ProgressView(value: Double(report.completed), total: Double(report.planned))
+                        Text("\(report.completed) of \(report.planned) saved · \(report.phase)")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    let controls = ProductionJobControls(phase: model.report?.phase)
+                    if model.report == nil && !model.isLoading {
+                        Text("Report unavailable. Refresh to check progress. You can still pause or cancel this job.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    if let context {
+                        Text("Settings frozen from \(context.suite.name). Later edits only affect new batches.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    if externalJudge && !controls.finished {
                         Toggle("I approve sending this dataset's prompts, outputs and reference answers to the configured external judge", isOn: $approvedDisclosure)
                     }
-                    if job.configuration.replaySafety == .sideEffects { Text("This batch can call app tools or a custom service. Interrupted actions need verified reconciliation before retrying.").font(.callout).foregroundStyle(.secondary) }
-                    HStack {
-                        Button(model.report?.phase == "paused" ? "Resume on this Mac" : "Run on this Mac", systemImage: "play.fill") {
-                            model.resume(job: job, store: store, externalDisclosureApproved: approvedDisclosure)
-                        }.buttonStyle(.borderedProminent).disabled(model.runningJobID != nil || model.report?.phase == "cancelled" || model.report?.phase == "completed")
-                        Button("Pause", systemImage: "pause") { model.setControl(paused: true) }.buttonStyle(.bordered).disabled(model.report?.phase == "completed" || model.report?.phase == "cancelled")
-                        Button("Cancel…", role: .destructive) { cancellingJobID = job.id; cancelling = true }.buttonStyle(.bordered).disabled(model.report?.phase == "cancelled")
+                    if job.configuration.replaySafety == .sideEffects && !controls.finished {
+                        WorkspaceNotice(.warning, title: "This batch can call tools or a custom service",
+                                        message: "Check what actually ran before retrying an interrupted action.")
+                    }
+                    WorkspaceFlowLayout(spacing: 10, lineSpacing: 8) {
+                        if controls.canCancel {
+                            Button(model.report?.phase == "paused" ? "Resume on this Mac" : "Run on this Mac", systemImage: "play.fill") {
+                                model.resume(job: job, store: store, externalDisclosureApproved: approvedDisclosure)
+                            }.buttonStyle(.borderedProminent)
+                                .disabled(model.runningJobID != nil || !controls.canStart || (externalJudge && !approvedDisclosure))
+                            Button("Pause", systemImage: "pause") { model.setControl(jobID: job.id, paused: true) }
+                                .buttonStyle(.bordered).disabled(!controls.canPause)
+                            Button("Cancel…", role: .destructive) {
+                                cancellingJobID = job.id
+                                cancelling = true
+                            }.buttonStyle(.bordered)
+                        }
                         Button("Repeat batch") { model.duplicateJob() }.buttonStyle(.bordered)
                         Button("Export evidence…") { model.export() }.buttonStyle(.bordered)
                     }
@@ -204,13 +273,22 @@ struct ProductionWorkspaceView: View {
                 WorkspacePanelHeader("Saved batches", count: model.jobs.count)
                 if model.jobs.isEmpty { WorkspaceEmptyState(symbol: "play.rectangle", title: "No batches yet", detail: "Create a batch from a frozen dataset. Completed results survive pauses and worker restarts.") }
                 ForEach(model.jobs) { job in
-                    Button { model.showResults(for: job.id) } label: {
-                        HStack(spacing: 12) {
-                            WorkspaceIcon(symbol: job.id == model.selectedJobID ? "checkmark.circle.fill" : "play.rectangle", size: 22)
-                            VStack(alignment: .leading, spacing: 3) { Text(job.name).font(.callout.weight(.semibold)); Text("\(job.plannedCount) responses · \(job.configuration.targets.count) targets · \(job.configuration.repetitions) trials").font(.caption).foregroundStyle(.secondary) }
-                            Spacer(); Text(job.createdAt, style: .date).font(.caption).foregroundStyle(.secondary)
-                        }.padding(18).contentShape(.rect)
-                    }.buttonStyle(WorkspaceRowButtonStyle())
+                    HStack(spacing: 10) {
+                        Button { model.showResults(for: job.id) } label: {
+                            HStack(spacing: 12) {
+                                WorkspaceIcon(symbol: job.id == model.selectedJobID ? "checkmark.circle.fill" : "play.rectangle", size: 22)
+                                VStack(alignment: .leading, spacing: 3) { Text(job.name).font(.callout.weight(.semibold)); Text("\(job.plannedCount) responses · \(job.configuration.targets.count) targets · \(job.configuration.repetitions) trials").font(.caption).foregroundStyle(.secondary) }
+                                Spacer(); Text(job.createdAt, style: .date).font(.caption).foregroundStyle(.secondary)
+                                Label("Results", systemImage: "chevron.right").foregroundStyle(Color.accentColor)
+                            }.padding(16).contentShape(.rect)
+                        }.buttonStyle(WorkspaceRowButtonStyle())
+                        Button("Manage") {
+                            if model.selectedJobID != job.id { model.select(job.id) }
+                            else { proxy.scrollTo("batch-top", anchor: .top) }
+                        }
+                        .accessibilityIdentifier("Manage batch \(job.name)")
+                        .padding(.trailing, 16)
+                    }
                     Divider().padding(.leading, 56)
                 }
             }.workspaceSurface()
@@ -256,12 +334,18 @@ struct ProductionWorkspaceView: View {
                 }
                 DisclosureGroup(isExpanded: $showsScheduleEditor) {
                     if let id = model.selectedJobID {
+                        if let job = model.selectedJob {
+                            Text("Template · \(job.name)").font(.headline)
+                        }
                         HStack { Text("Every"); TextField("Hours", value: $scheduleHours, format: .number).frame(width: 70); Text("hours for"); Stepper("\(scheduleRuns) \(scheduleRuns == 1 ? "run" : "runs")", value: $scheduleRuns, in: 1...1_000) }
                         Button("Schedule selected batch") {
                             let hours = scheduleHours, count = scheduleRuns
                             model.perform { try $0.saveSchedule(.init(templateJobID: id, intervalSeconds: hours*3600, nextRun: Date().addingTimeInterval(hours*3600), remainingRuns: count)) }
                         }.buttonStyle(.bordered)
-                    } else { Text("Select a batch in Jobs to schedule it.").foregroundStyle(.secondary) }
+                    } else {
+                        Text("Select a batch in Jobs to schedule it.").foregroundStyle(.secondary)
+                        Button("Show Jobs") { pane = .jobs }
+                    }
                 } label: {
                     Text("Schedule a batch").contentShape(Rectangle()).onTapGesture { showsScheduleEditor.toggle() }
                 }

@@ -2,7 +2,7 @@ import SwiftUI
 
 struct WorkflowTraceView: View {
     let run: EvaluationRun
-    @State private var sampleID: UUID?
+    @Binding var sampleID: UUID?
 
     private var sample: EvaluationSampleResult? {
         run.results.first(where: { $0.id == sampleID }) ?? run.results.first
@@ -38,6 +38,10 @@ struct WorkflowTraceView: View {
                     }
                 }
                 if let sample {
+                    if run.selectedAssessment != nil {
+                        Text("This trace shows the original outcome. Open Report to see the selected assessment.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                     LazyVGrid(
                         columns: Array(repeating: GridItem(.flexible(minimum: 96), spacing: 10), count: 5),
                         spacing: 10
@@ -46,6 +50,7 @@ struct WorkflowTraceView: View {
                             mark: sample.status == .passed ? .passed
                                 : sample.status == .unscored ? .idle
                                 : sample.status == .error ? .attention : .failed)
+                            .help("The outcome recorded during execution. Open Report for the selected assessment.")
                         TraceSummaryMetric(title: "Total time", value: WorkflowTracePresentation.duration(
                             sample.workflowTrace?.spans.first(where: { $0.kind == .sample })?.durationMilliseconds))
                             .help("The total time for this attempt, including preparation, the response, and scoring.")

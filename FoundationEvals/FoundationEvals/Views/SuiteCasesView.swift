@@ -4,6 +4,7 @@ struct SuiteCasesView: View {
     @Bindable var store: EvaluationStore
     @Binding var selectedCaseID: UUID?
     @Binding var isImportingCases: Bool
+    let availableWidth: CGFloat
     @State private var search = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var isBusy: Bool { store.isRunning || store.isReassessing || store.isProcessingFiles }
@@ -21,10 +22,12 @@ struct SuiteCasesView: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 0) {
             caseList
-                .frame(width: 272)
+                .frame(width: min(288, max(210, availableWidth * 0.29)))
                 .frame(maxHeight: .infinity)
+                .background(Color.primary.opacity(0.018))
+            Divider()
             ZStack(alignment: .topLeading) {
                 Group {
                     if let index = selectedCaseIndex {
@@ -49,7 +52,7 @@ struct SuiteCasesView: View {
                                     selectedCaseID = store.draftSuite.cases.first?.id
                                 }
                             )
-                            .padding(24)
+                            .padding(availableWidth < 760 ? 16 : 22)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .id(caseID) // Each case opens at the top of the editor.
@@ -68,8 +71,8 @@ struct SuiteCasesView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .workspacePageTransition(value: selectedCaseID)
-            .workspaceSurface()
         }
+        .workspaceSurface()
         .onChange(of: search) { _, _ in
             if !visibleCases.contains(where: { $0.id == selectedCaseID }) {
                 selectedCaseID = visibleCases.first?.id
@@ -146,7 +149,6 @@ struct SuiteCasesView: View {
             .font(.callout)
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
-        .workspaceSurface()
     }
 
     /// Builds the case verdict from the latest run while accounting for current revision and unsaved draft changes.
@@ -227,11 +229,12 @@ private struct EvaluationCaseEditor: View {
     @State private var isConfirmingDeletion = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center) {
                 TextField("Case name", text: $evaluationCase.name)
                     .font(.title2.weight(.semibold))
                     .textFieldStyle(.plain)
+                    .help("Rename this case")
                     .accessibilityLabel("Case name")
                 Spacer()
                 Menu("Case actions", systemImage: "ellipsis") {
@@ -246,22 +249,22 @@ private struct EvaluationCaseEditor: View {
                 .help("Case actions")
             }
 
-            CaseField("Prompt") {
+            CaseField("Prompt", symbol: "text.bubble") {
                 PromptTextEditor(
                     text: $prompt,
                     label: "Prompt for \(evaluationCase.name.isEmpty ? "untitled case" : evaluationCase.name)"
                 )
                 .id(evaluationCase.id)
-                .workspaceTextWell(minHeight: 96)
+                .workspaceTextWell(minHeight: 82)
             }
 
             if scoringMode != .review {
-                CaseField("Expected answer", detail: scoringMode.expectedLabel) {
+                CaseField(scoringMode.expectedLabel, symbol: "equal.square") {
                     TextEditor(text: $evaluationCase.expected)
                         .accessibilityLabel(scoringMode.expectedLabel)
                         .accessibilityIdentifier("Scoring expected text")
                         .font(.body)
-                        .workspaceTextWell(minHeight: 64)
+                        .workspaceTextWell(minHeight: 54)
                     Text(scoringMode.expectedHelp).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -320,15 +323,17 @@ private struct EvaluationCaseEditor: View {
 /// A labelled part of a case, such as its prompt or the answer you expect back.
 private struct CaseField<Content: View, Accessory: View>: View {
     let title: String
+    let symbol: String
     let detail: String?
     @ViewBuilder let accessory: Accessory
     @ViewBuilder let content: Content
 
     /// Creates a labeled case field with optional detail, evaluating its accessory and content builders once.
-    init(_ title: String, detail: String? = nil,
+    init(_ title: String, symbol: String, detail: String? = nil,
          @ViewBuilder accessory: () -> Accessory = { EmptyView() },
          @ViewBuilder content: () -> Content) {
         self.title = title
+        self.symbol = symbol
         self.detail = detail
         self.accessory = accessory()
         self.content = content()
@@ -337,8 +342,12 @@ private struct CaseField<Content: View, Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: symbol)
+                    .foregroundStyle(.tint)
+                    .frame(width: 16)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text(title).font(.headline).foregroundStyle(.primary)
                     if let detail, !detail.isEmpty, detail != title {
                         Text(detail).font(.caption).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -367,7 +376,7 @@ private struct LatestResponsePanel: View {
     }
 
     var body: some View {
-        CaseField("Latest response", detail: run.map { $0.startedAt.formatted(.relative(presentation: .named)) }) {
+        CaseField("Latest response", symbol: "text.quote", detail: run.map { $0.startedAt.formatted(.relative(presentation: .named)) }) {
             if let run, sample != nil {
                 Button("Open Run") { openRun(run.id) }
                     .buttonStyle(.link)
@@ -435,23 +444,28 @@ private struct SuiteCaseRow: View {
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.callout.weight(isSelected ? .semibold : .medium))
+                    .font(.body.weight(isSelected ? .semibold : .medium))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Text(prompt.isEmpty ? "Add a prompt…" : prompt)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.callout).foregroundStyle(WorkspaceStyle.secondaryText).lineLimit(2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10).padding(.vertical, 9)
         .background(background, in: .rect(cornerRadius: WorkspaceStyle.controlRadius, style: .continuous))
+        .overlay(alignment: .leading) {
+            if isSelected {
+                Capsule().fill(.tint).frame(width: 3).padding(.vertical, 9)
+            }
+        }
         .contentShape(.rect)
         .onHover { isHovering = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovering)
     }
 
     private var background: Color {
-        if isSelected { return Color.primary.opacity(0.08) }
+        if isSelected { return Color.accentColor.opacity(0.13) }
         return isHovering ? Color.primary.opacity(0.04) : .clear
     }
 }

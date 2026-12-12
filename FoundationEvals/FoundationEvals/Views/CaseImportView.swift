@@ -80,7 +80,7 @@ struct CaseImportView: View {
                         }
                     } else {
                         WorkspaceEmptyState(symbol: "tablecells", title: "Choose a case file",
-                                            detail: "Preview your prompts and expected answers before adding them to the suite.")
+                                            detail: "Choose a CSV with column headings or a JSONL file with one object per line. Only the prompt is required.")
                             .workspaceSurface()
                     }
 
@@ -96,6 +96,8 @@ struct CaseImportView: View {
             Divider()
             HStack {
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Text("Add to \(store.draftSuite.name)").lineLimit(1).truncationMode(.middle)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Button("Import \(importCount) \(importCount == 1 ? "Case" : "Cases")") { importCases() }
                     .buttonStyle(.borderedProminent)

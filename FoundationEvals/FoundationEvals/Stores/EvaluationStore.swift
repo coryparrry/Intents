@@ -2727,11 +2727,14 @@ final class EvaluationStore {
         candidate.modelConfiguration.coreAISettings == loadedCoreAIConfiguration ? loadedCoreAI : nil
     }
 
+    var canRefreshCloudMetadata: Bool {
+        !isRunning && !isRefreshingCloud && Self.hasAuthorizedPrivateCloudComputeSignature
+    }
+
     /// Refreshes cloud context capacity with an authorized signature while no run or refresh is executing.
     /// Invalid capacity or lookup failure clears cached capacity and publishes a metadata error.
     func refreshCloudMetadata() async {
-        guard !isRunning, !isRefreshingCloud,
-              Self.hasAuthorizedPrivateCloudComputeSignature else { return }
+        guard canRefreshCloudMetadata else { return }
         let diagnostic = telemetry?.begin(.cloudMetadata)
         isRefreshingCloud = true
         cloudMetadataError = nil

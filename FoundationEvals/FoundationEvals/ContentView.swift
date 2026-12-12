@@ -10,6 +10,7 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var reportCaseID: UUID?
+    @State private var traceRunID: UUID?
 
     /// Creates the workspace view with shared app control and production state, constructing control when none is supplied.
     init(store: EvaluationStore, control: EvaluationAppControl? = nil) {
@@ -32,6 +33,7 @@ struct ContentView: View {
         .onChange(of: store.telemetry?.isEnabled) { _, _ in recordScreen() }
         .onChange(of: store.selection, initial: true) { _, selection in
             if selection != .suite { reportCaseID = nil }
+            if let traceRunID, selection != .run(traceRunID) { self.traceRunID = nil }
             recordScreen()
         }
         .onChange(of: windowActivity, initial: true) { _, activity in
@@ -87,7 +89,7 @@ struct ContentView: View {
             .overlay(alignment: .bottom) {
                 if showsWorkspaceStatus {
                     WorkbenchStatusBar(store: store)
-                        .workspaceSurface(radius: 100)
+                        .glassEffect(.regular, in: .capsule)
                         .padding(.horizontal, 28).padding(.bottom, 14)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("Workspace status")
@@ -96,7 +98,7 @@ struct ContentView: View {
             }
             .animation(reduceMotion ? nil : WorkspaceStyle.stateMotion, value: showsWorkspaceStatus)
             .background {
-                WorkspaceBackdrop()
+                WorkspaceStyle.detailBackground
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -115,7 +117,10 @@ struct ContentView: View {
         case .batchRuns:
             ProductionWorkspaceView(model: productionWorkspace, store: store)
         case .traces:
-            WorkspaceTracesView(store: store)
+            WorkspaceTracesView(store: store) { id in
+                traceRunID = id
+                store.selection = .run(id)
+            }
         case .appIntentTesting:
             MacIntentTestingView(model: appControl.appIntentTesting)
         case .suite:
@@ -126,6 +131,7 @@ struct ContentView: View {
                 RunDetailView(
                     run: run,
                     store: store,
+                    opensTrace: traceRunID == id,
                     baselineRuns: store.runs.filter {
                         $0.id != run.id
                             && $0.suiteID == run.suiteID

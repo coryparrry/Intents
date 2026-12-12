@@ -4,6 +4,7 @@ struct ProductionBatchOutcomeSummary: View {
     let job: ProductionJob
     let report: ProductionReport?
     let isRunning: Bool
+    let manage: () -> Void
     let detailedReport: () -> Void
 
     private var attention: Int { guard let report else { return 0 }; return report.counts.errors + report.counts.unscored + report.counts.uncertain }
@@ -40,7 +41,8 @@ struct ProductionBatchOutcomeSummary: View {
                     WorkspaceMetaLabel("\(job.plannedCount.formatted()) responses", symbol: "text.bubble")
                     WorkspaceMetaLabel("\(job.configuration.targets.count) targets", symbol: "desktopcomputer")
                     WorkspaceMetaLabel("\(job.configuration.repetitions) trials", symbol: "repeat")
-                    Button("Detailed report", action: detailedReport).buttonStyle(.link)
+                    Button("Manage batch", action: manage).buttonStyle(.borderless)
+                    Button("Detailed report", action: detailedReport).buttonStyle(.borderless)
                 }.font(.callout).foregroundStyle(.secondary)
             }
             if let report {
@@ -49,7 +51,10 @@ struct ProductionBatchOutcomeSummary: View {
                         WorkspaceStatusMark(state: mark, size: 30)
                         VStack(alignment: .leading, spacing: 6) {
                             Text(headline).font(.title2.weight(.semibold))
-                            Text(isRunning ? "Saved responses appear below while this batch runs." : "Select a response below to read it and see its outcome.")
+                            Text(isRunning ? "Saved responses appear below while this batch runs." :
+                                    report.completed > 0 ? "Select a response below to read it and see its outcome." :
+                                    report.phase == "cancelled" ? "Use Manage batch to create a repeat." :
+                                    "Use Manage batch to start or resume collection.")
                                 .font(.callout).foregroundStyle(.secondary)
                             WorkspaceProportionBar(segments: [
                                 .init(count: report.counts.passed, color: WorkspaceStyle.success),

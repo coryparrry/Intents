@@ -70,10 +70,19 @@ struct ModelControlsSection: View {
                     onLoad: { await store.loadCoreAIModel() }
                 )
             } else if configuration.provider == .privateCloudCompute {
-                Button("Refresh cloud status") {
-                    Task { await store.refreshCloudMetadata() }
-                }
-                .disabled(store.isRefreshingCloud)
+                let status = store.modelStatus
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(status.label).font(.subheadline.weight(.medium))
+                        Text(status.detail).font(.callout).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if store.isRefreshingCloud { ProgressView().controlSize(.small) }
+                    Button("Refresh cloud status") {
+                        Task { await store.refreshCloudMetadata() }
+                    }
+                    .disabled(!store.canRefreshCloudMetadata)
+                }.padding(12).workspaceInset()
             }
         }
     }

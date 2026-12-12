@@ -2,7 +2,7 @@
 
 [Home](Home.md) · [Projects and suites](Projects-and-suites.md) · [Runs and results](Runs-and-results.md)
 
-Open a suite's **Setup** page. Its sections are **Instructions**, **Scoring**, **Model**, **Tools**, **Structured output**, **Session profile**, and **Performance**. The settings apply to all cases in that suite. Intents saves them with each run.
+Open a suite’s **Setup** page. Use **Go to** to jump to **Instructions**, **Scoring** or **Model**. The **Advanced** menu opens **Tools**, **Structured output**, **Session profile** or **Performance**. The settings apply to all cases in that suite. Intents saves them with each run.
 
 A connected app feature uses the model and tools inside that app. See [App feature runners](App-feature-runners.md).
 
@@ -35,6 +35,8 @@ Open **Setup → Model** and select a provider:
 The **Generation** controls set sampling, the response limit, an optional seed, and temperature. A token limit can stop a response in the middle of a sentence. Greedy or seeded sampling can improve repeatability. Model or OS changes can still change the output.
 
 **Context and tool limits** set the input ceiling, large-input policy, reference delivery, and shared limit for tool calls. The selected provider decides which features are available.
+
+A custom tokenizer receives the same generation request as the model, including prompt content. Leave its endpoint blank if you do not want that extra request. A local HTTP service controls what happens to the data it receives.
 
 ## Set advanced model behavior
 

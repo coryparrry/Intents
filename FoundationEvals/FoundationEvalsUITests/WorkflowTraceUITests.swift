@@ -408,8 +408,13 @@ final class WorkflowTraceUITests: XCTestCase {
     @MainActor
     func testReleaseReportFollowsTheSelectedRun() throws {
         try withFixtureApplication(openTrace: false, includeBaseline: true) { app in
+            app.buttons["Approve as baseline"].click()
+            XCTAssertTrue(app.buttons["Use as baseline"].waitForExistence(timeout: 3))
+            app.buttons["Cancel"].click()
             let openReport = app.buttons["Release report"]
-            reveal(openReport, in: app)
+            app.buttons["Jump to release checks"].click()
+            XCTAssertTrue(openReport.waitForExistence(timeout: 3))
+            XCTAssertTrue(openReport.isHittable)
             openReport.click()
             let report = app.staticTexts.matching(NSPredicate(
                 format: "label CONTAINS %@ OR value CONTAINS %@", "Exit status:", "Exit status:"

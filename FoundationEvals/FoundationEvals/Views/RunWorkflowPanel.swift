@@ -20,7 +20,8 @@ struct RunWorkflowPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 WorkspaceIcon(symbol: "person.badge.shield.checkmark", size: 26)
-                Text("Review and approval").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Check this run against the release policy, or reassess its saved responses with a judge.")
+                    .font(.callout).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 12) {
                 if let assessments = run.assessments, !assessments.isEmpty {
@@ -90,7 +91,10 @@ struct RunWorkflowPanel: View {
                 .disabled(store.isRunning || store.isReassessing || store.isProcessingFiles)
 
                 if releaseReportRunID == run.id {
-                    Text(EvaluationReleaseCheckEvaluator.markdown(store.releaseCheckReport(runID: run.id)))
+                    let report = store.releaseCheckReport(runID: run.id)
+                    WorkspaceNotice(report.outcome == .passed ? .success : .warning,
+                                    title: report.summary, message: releaseGuidance(report.outcome))
+                    Text(EvaluationReleaseCheckEvaluator.markdown(report))
                         .font(.caption.monospaced())
                         .textSelection(.enabled)
                         .padding(10)
@@ -103,6 +107,15 @@ struct RunWorkflowPanel: View {
         .workspaceSurface()
         .sheet(item: $correctionSample) { sample in
             JudgmentCorrectionView(store: store, run: run, assessment: selectedAssessment, sample: sample)
+        }
+    }
+    /// Interprets the stored policy result without changing the evidence or the approved reference.
+    private func releaseGuidance(_ outcome: EvaluationReleaseCheckExit) -> String {
+        switch outcome {
+        case .passed: "This run meets the configured checks. Review coverage before shipping."
+        case .regression: "Inspect the failed requirements below. If a baseline is available, compare the affected cases."
+        case .incompleteOrIncompatibleEvidence: "Check what’s missing below before making a release decision."
+        case .executionError: "Inspect the workflow trace for errors and rerun after correcting them."
         }
     }
 }

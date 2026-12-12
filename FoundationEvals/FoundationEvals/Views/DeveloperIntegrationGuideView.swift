@@ -109,21 +109,19 @@ struct DeveloperConnectionBanner: View {
     @State private var showsDevices = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
-            WorkspaceIcon(symbol: "laptopcomputer.and.iphone", size: 34)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Test inside your app").font(.headline)
-                Text("Connect a Swift app to evaluate the real feature on iPhone, iPad, and Mac.")
-                    .font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 12)
+        HStack(spacing: 10) {
+            Image(systemName: "laptopcomputer.and.iphone")
+                .font(.title3)
+                .accessibilityHidden(true)
+            Text("Connect a Swift app to test a feature on iPhone, iPad or Mac.")
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
             Button("Devices & Apps…") { showsDevices = true }
-                .controlSize(.large)
+                .buttonStyle(.borderless).foregroundStyle(Color.accentColor)
         }
-        .padding(.horizontal, 20).padding(.vertical, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .workspaceSurface()
+        .foregroundStyle(WorkspaceStyle.secondaryText)
+        .padding(.horizontal, 4)
         .sheet(isPresented: $showsDevices) { DeveloperDevicesView(runners: runners) }
     }
 }

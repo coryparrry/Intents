@@ -85,6 +85,11 @@ struct PromptImprovementView: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let report, report.canApply, report.appliedAt == nil, !showsHistory {
+                Text(isStale ? "The suite has changed. Start a new comparison before applying instructions."
+                     : "Use suggestion replaces this suite’s shared instructions for every case. Saved runs keep the original.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             if report == nil && !showsHistory {
                 if let budget = PromptImprovementPresentation.maximumSamples(suite: store.draftSuite, heldOutCaseIDs: heldOutCaseIDs) {
                     Text("Up to \(budget) responses · Suggestions written on this Mac")

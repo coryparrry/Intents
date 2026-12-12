@@ -2,6 +2,9 @@ import SwiftUI
 
 struct ReviewJudgeChecksPane: View {
     @Bindable var store: EvaluationStore
+    let showSamples: () -> Void
+    @Environment(\.openSettings) private var openSettings
+    @AppStorage("settingsPage") private var settingsPage = "mcp"
     @State private var connectionID: UUID?
     @State private var error: String?
     private var examples: [EvaluationReviewedJudgeExample] { store.suiteLocalState.reviewedJudgeExamples }
@@ -10,6 +13,12 @@ struct ReviewJudgeChecksPane: View {
                                                            state: store.suiteLocalState.review)
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 12) {
+                if store.judgeConnections.isEmpty {
+                    Button("Set up a judge in Settings…", systemImage: "gearshape") {
+                        settingsPage = "judges"
+                        openSettings()
+                    }
+                }
                 Text("Keep examples used to refine your judge in Development. Reserve Held-out test for examples you have not used to tune its rubric. Moving an example moves every repetition and run of the same case.")
                     .font(.callout).foregroundStyle(.secondary)
                 HStack {
@@ -52,7 +61,8 @@ struct ReviewJudgeChecksPane: View {
             }
             if examples.isEmpty {
                 WorkspaceEmptyState(symbol: "checkmark.seal", title: "No reviewed judge examples",
-                                    detail: "Save a human review in Samples, then use it as a judge check. Existing judgment corrections can also supply examples.")
+                                    detail: "Save a human review in Samples, then use it as a judge check. Existing judgment corrections can also supply examples.",
+                                    actionTitle: "Review samples", action: showSamples)
                     .workspaceSurface()
             } else {
                 VStack(alignment: .leading, spacing: 0) {

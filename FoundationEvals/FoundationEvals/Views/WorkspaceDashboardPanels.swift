@@ -3,8 +3,7 @@ import SwiftUI
 
 // MARK: - Hero
 
-/// The project at a glance: how things stand in words, the headline figures,
-/// and every suite's pass rate over time in one chart you can hover.
+/// Summarizes the project and shows a trend only when there are scores to plot.
 struct HomeHero: View {
     let summaries: [SuiteOverviewSummary]
     let total: Int
@@ -17,7 +16,6 @@ struct HomeHero: View {
     private var collected: Int { summaries.filter { $0.state == .collected }.count }
     private var cases: Int { summaries.reduce(0) { $0 + $1.caseCount } }
     private var latest: Date? { summaries.compactMap(\.lastCheckedAt).max() }
-    private var hasScoredHistory: Bool { !HomeTrendChart.points(for: summaries).isEmpty }
 
     /// Formats a suite count with singular or plural wording.
     private func suites(_ count: Int) -> String { "\(count) \(count == 1 ? "suite" : "suites")" }
@@ -41,36 +39,21 @@ struct HomeHero: View {
         return "\(passed) of \(total) suites passing"
     }
 
-    private var detail: String {
-        if !isLoaded { return "Reading saved results from this Mac." }
-        if total == 0 { return "A suite is a list of prompts and the answers you expect back." }
-        if failing > 0 { return "Some responses didn’t match what you expected. Open a suite to see which ones." }
-        if outdated > 0 { return "A suite changed or its last run didn’t finish. Run it again for an up-to-date result." }
-        if passed == total { return "Every suite’s latest run passed its checks." }
-        if collected > 0 { return "Saved responses have not been scored. Open a suite to review them or choose a scoring method." }
-        return "Press play on a suite to see how the model responds."
-    }
-
     var body: some View {
+        let points = HomeTrendChart.points(for: summaries)
         let layout = compact
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 28))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 40))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
+            : AnyLayout(HStackLayout(spacing: 28))
         layout {
-            VStack(alignment: .leading, spacing: 26) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    WorkspaceStatusMark(state: mark, size: 26)
-                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 8 }
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(headline)
-                            .font(.title2.weight(.semibold))
-                            .contentTransition(.interpolate)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(detail)
-                            .font(.callout).foregroundStyle(WorkspaceStyle.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(spacing: 8) {
+                    WorkspaceStatusMark(state: mark, size: 22)
+                    Text(headline)
+                        .font(.title2.weight(.semibold))
+                        .contentTransition(.interpolate)
+                        .accessibilityAddTraits(.isHeader)
                 }
-                HStack(alignment: .top, spacing: 36) {
+                HStack(alignment: .top, spacing: 24) {
                     WorkspaceFigure(title: "Suites passing", value: isLoaded ? "\(passed) of \(total)" : "–")
                     WorkspaceFigure(title: "Test cases",
                                     value: !isLoaded || summaries.contains { $0.loadError != nil } ? "–" : cases.formatted())
@@ -78,12 +61,15 @@ struct HomeHero: View {
                                     value: latest.map { $0.formatted(.relative(presentation: .named)) } ?? "Never")
                 }
             }
-            .frame(maxWidth: compact ? .infinity : 400, alignment: .leading)
-            HomeTrendChart(summaries: summaries)
-                .frame(maxWidth: .infinity)
-                .frame(height: hasScoredHistory ? 164 : nil, alignment: .top)
+            .frame(maxWidth: compact ? .infinity : 360, alignment: .leading)
+            if !points.isEmpty {
+                Divider()
+                HomeTrendChart(points: points)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 138)
+            }
         }
-        .padding(26)
+        .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .workspaceSurface()
         .accessibilityElement(children: .contain)
@@ -92,7 +78,7 @@ struct HomeHero: View {
 
 /// Every suite's scored pass rate over time. Hovering reveals the nearest run.
 struct HomeTrendChart: View {
-    let summaries: [SuiteOverviewSummary]
+    let points: [Point]
     @State private var hovered: Date?
 
     struct Point: Identifiable {
@@ -102,19 +88,23 @@ struct HomeTrendChart: View {
         let date: Date
         let rate: Double
         let hasFailures: Bool
+        let tint: Color
     }
 
-    private var points: [Point] {
-        Self.points(for: summaries)
+    /// Keeps sparklines and chart series in sync as the suite list is filtered.
+    static func seriesTint(at index: Int) -> Color {
+        let palette: [Color] = [.accentColor, .teal, .purple, .indigo, .cyan]
+        return palette[index % palette.count]
     }
 
     /// Flattens scored suite history into chart points, converting fractional rates to percentages and preserving failure markers.
     static func points(for summaries: [SuiteOverviewSummary]) -> [Point] {
-        summaries.flatMap { summary in
+        summaries.enumerated().flatMap { index, summary in
             summary.history.compactMap { point in
                 point.rate.map {
                     Point(id: point.id, suiteID: summary.id, suite: summary.name,
-                          date: point.date, rate: $0 * 100, hasFailures: point.hasFailures)
+                          date: point.date, rate: $0 * 100, hasFailures: point.hasFailures,
+                          tint: seriesTint(at: index))
                 }
             }
         }
@@ -135,34 +125,28 @@ struct HomeTrendChart: View {
                         .font(.subheadline).foregroundStyle(WorkspaceStyle.secondaryText)
                 }
             }
-            if points.isEmpty {
-                HStack(spacing: 8) {
-                    Image(systemName: "chart.xyaxis.line").foregroundStyle(WorkspaceStyle.secondaryText)
-                    Text("Your trend appears after the first scored run.").font(.callout).foregroundStyle(WorkspaceStyle.secondaryText)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                chart
-            }
+            chart
         }
     }
 
     private var chart: some View {
-        Chart {
+        let selected = self.selected
+        let singleSeries = points.allSatisfy { $0.suiteID == points.first?.suiteID }
+        return Chart {
             ForEach(points) { point in
-                if summaries.count == 1 {
+                if singleSeries {
                     AreaMark(x: .value("Date", point.date), y: .value("Pass rate", point.rate))
                         .interpolationMethod(.monotone)
-                        .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.22), Color.accentColor.opacity(0)],
+                        .foregroundStyle(LinearGradient(colors: [point.tint.opacity(0.22), point.tint.opacity(0)],
                                                         startPoint: .top, endPoint: .bottom))
                 }
                 LineMark(x: .value("Date", point.date), y: .value("Pass rate", point.rate), series: .value("Suite", point.suiteID.uuidString))
                     .interpolationMethod(.monotone)
                     .accessibilityLabel(point.suite)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(point.tint)
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
                 PointMark(x: .value("Date", point.date), y: .value("Pass rate", point.rate))
-                    .foregroundStyle(point.hasFailures ? WorkspaceStyle.failure : Color.accentColor)
+                    .foregroundStyle(point.hasFailures ? WorkspaceStyle.failure : point.tint)
                     .symbolSize(point.id == selected?.id ? 90 : 30)
             }
             if let selected {
@@ -171,7 +155,10 @@ struct HomeTrendChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1))
                     .annotation(position: .top, spacing: 6, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(selected.suite).font(.callout.weight(.semibold))
+                            HStack(spacing: 6) {
+                                WorkspaceStatusDot(color: selected.tint)
+                                Text(selected.suite).font(.callout.weight(.semibold)).lineLimit(2)
+                            }
                             Text("\(Int(selected.rate.rounded()))% passed").font(.callout.monospacedDigit())
                             Text(selected.date.formatted(date: .abbreviated, time: .shortened))
                                 .font(.caption).foregroundStyle(WorkspaceStyle.secondaryText)
@@ -191,7 +178,7 @@ struct HomeTrendChart: View {
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(.caption)
+                AxisValueLabel().font(.caption)
             }
         }
         .chartXSelection(value: $hovered)
@@ -204,39 +191,55 @@ struct HomeTrendChart: View {
 
 /// Replaces the hero until the project has a saved run.
 struct HomeOnboarding: View {
-    let selectedSuiteName: String?
     let disabled: Bool
     let createExample: () -> Void
-    let openSuite: () -> Void
+    private static let example = EvaluationStarterPack.firstCheck.makeSuite().cases.first
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Run your first model check")
-                .font(.title2.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-            Text("Open an example with one prompt and an expected answer. Select Run to see the model’s response and whether it passed.")
-                .font(.callout)
-                .foregroundStyle(WorkspaceStyle.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 14) { actions }
-                VStack(alignment: .leading, spacing: 10) { actions }
+        HStack(spacing: 24) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Run your first model check")
+                    .font(.title.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Text("Start with one editable case. Select Run to compare the model’s response with the expected answer.")
+                    .font(.body)
+                    .foregroundStyle(WorkspaceStyle.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(2)
+                Button("Create example suite", systemImage: "plus", action: createExample)
+                    .buttonStyle(.glassProminent)
+                    .controlSize(.large)
+                    .disabled(disabled)
+                    .padding(.top, 6)
             }
-            .disabled(disabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let example = Self.example {
+                VStack(alignment: .leading, spacing: 16) {
+                    exampleField("Prompt", symbol: "text.bubble", text: example.prompt)
+                    exampleField("Expected answer", symbol: "equal.square", text: example.expected)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+                .background(Color.accentColor.opacity(0.065), in: .rect(cornerRadius: 10))
+            }
         }
-        .padding(26)
+        .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .workspaceSurface()
     }
 
-    @ViewBuilder private var actions: some View {
-        Button("Create example suite", systemImage: "plus", action: createExample)
-            .buttonStyle(.glassProminent)
-        if let selectedSuiteName {
-            Button("Open \(selectedSuiteName)", action: openSuite)
-                .buttonStyle(.bordered)
-                .lineLimit(1)
-                .help("Open \(selectedSuiteName)")
+    /// Shows the starter content before creation, without implying a model has already answered.
+    private func exampleField(_ label: String, symbol: String, text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(.tint)
+                .frame(width: 18)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label).font(.subheadline.weight(.medium)).foregroundStyle(WorkspaceStyle.secondaryText)
+                Text(text).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("Example \(label)")
+            }
         }
     }
 }
@@ -246,21 +249,28 @@ struct HomeOnboarding: View {
 /// One suite in the overview list: how it stands, its recent trend, and a quick way to run it.
 struct SuiteRow: View {
     let summary: SuiteOverviewSummary?
+    let seriesTint: Color
     let name: String
     let isRunning: Bool
     let disabled: Bool
     let open: () -> Void
     let run: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var title: String { summary?.name ?? name }
 
     private var detail: String {
         guard let summary else { return "Loading…" }
-        return [
-            isRunning ? "Running…" : summary.state.title,
-            "\(summary.caseCount) \(summary.caseCount == 1 ? "case" : "cases")",
-            summary.lastCheckedAt.map { "Run " + $0.formatted(.relative(presentation: .named)) } ?? "Never run"
-        ].joined(separator: " · ")
+        if isRunning { return "Running…" }
+        if summary.loadError != nil { return summary.state.title }
+        return "\(summary.caseCount) \(summary.caseCount == 1 ? "case" : "cases") · \(summary.state.title)"
+    }
+
+    private var lastRunDescription: String {
+        guard let summary, let date = summary.lastCheckedAt else { return warning ?? "" }
+        let timestamp = "Last run " + date.formatted(date: .abbreviated, time: .shortened)
+        let score = summary.latestPassRate.map { $0.formatted(.percent.precision(.fractionLength(0))) + " passed" }
+        return [timestamp, score, warning].compactMap { $0 }.joined(separator: ", ")
     }
 
     private var warning: String? {
@@ -271,7 +281,7 @@ struct SuiteRow: View {
     var body: some View {
         ZStack(alignment: .trailing) {
             Button(action: open) {
-                HStack(spacing: 14) {
+                HStack(spacing: 10) {
                     WorkspaceStatusMark(state: isRunning ? .running : summary?.state.mark ?? .running, size: 24)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(title).font(.headline).lineLimit(1)
@@ -282,24 +292,32 @@ struct SuiteRow: View {
                                 .font(.callout).foregroundStyle(WorkspaceStyle.warning).lineLimit(1)
                         }
                     }
-                    Spacer(minLength: 16)
-                    SuiteSparkline(summary: summary)
-                        .frame(width: 150, height: 30)
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(summary?.latestPassRate.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "–")
-                            .font(.title2.weight(.semibold)).monospacedDigit()
-                            .contentTransition(.numericText())
-                        Text(summary?.latestPassRate == nil ? "No score" : "passed")
-                            .font(.caption).foregroundStyle(WorkspaceStyle.secondaryText)
+                    Spacer(minLength: 8)
+                    if let summary, let date = summary.lastCheckedAt {
+                        if summary.latestPassRate != nil || summary.history.count(where: { $0.rate != nil }) >= 2 {
+                            SuiteSparkline(summary: summary, tint: seriesTint)
+                                .frame(width: 96, height: 26)
+                        }
+                        if let rate = summary.latestPassRate {
+                            Text(rate.formatted(.percent.precision(.fractionLength(0))))
+                                .font(.headline.monospacedDigit())
+                                .frame(width: 50, alignment: .trailing)
+                                .help("Pass rate in the last run")
+                        }
+                        Text(date.formatted(.relative(presentation: .named)))
+                            .font(.callout)
+                            .foregroundStyle(WorkspaceStyle.secondaryText)
+                            .frame(width: 110, alignment: .trailing)
+                            .help(date.formatted(date: .abbreviated, time: .shortened))
                     }
-                    .frame(minWidth: 64, alignment: .trailing)
                 }
-                .padding(.leading, 18).padding(.trailing, 70).padding(.vertical, 14)
+                .padding(.leading, 18).padding(.trailing, 70).padding(.vertical, 11)
                 .contentShape(.rect)
             }
             .buttonStyle(WorkspaceRowButtonStyle())
             .disabled(disabled)
-            .accessibilityLabel("\(title), \(summary?.state.title ?? "loading")")
+            .accessibilityLabel("\(title), \(detail)")
+            .accessibilityValue(lastRunDescription)
 
             Group {
                 if isRunning {
@@ -320,7 +338,7 @@ struct SuiteRow: View {
             .transition(.blurReplace)
             .padding(.trailing, 18)
         }
-        .animation(.smooth(duration: 0.3), value: isRunning)
+        .animation(reduceMotion ? nil : WorkspaceStyle.stateMotion, value: isRunning)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("Suite overview \(name)")
     }
@@ -328,24 +346,25 @@ struct SuiteRow: View {
 
 /// A tiny trend of the suite's recent pass rates, or its latest split when there is only one run.
 struct SuiteSparkline: View {
-    let summary: SuiteOverviewSummary?
+    let summary: SuiteOverviewSummary
+    let tint: Color
 
-    private var scored: [SuiteHistoryPoint] { summary?.history.filter { $0.rate != nil } ?? [] }
+    private var scored: [SuiteHistoryPoint] { summary.history.filter { $0.rate != nil } }
 
     var body: some View {
         if scored.count >= 2 {
             Chart(scored) { point in
                 AreaMark(x: .value("Date", point.date), y: .value("Rate", (point.rate ?? 0) * 100))
                     .interpolationMethod(.monotone)
-                    .foregroundStyle(LinearGradient(colors: [Color.accentColor.opacity(0.18), Color.accentColor.opacity(0)],
+                    .foregroundStyle(LinearGradient(colors: [tint.opacity(0.18), tint.opacity(0)],
                                                     startPoint: .top, endPoint: .bottom))
                 LineMark(x: .value("Date", point.date), y: .value("Rate", (point.rate ?? 0) * 100))
                     .interpolationMethod(.monotone)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(tint)
                     .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                if point.id == summary?.latestScoredRunID {
+                if point.id == summary.latestScoredRunID {
                     PointMark(x: .value("Date", point.date), y: .value("Rate", (point.rate ?? 0) * 100))
-                        .foregroundStyle(point.hasFailures ? WorkspaceStyle.failure : Color.accentColor)
+                        .foregroundStyle(point.hasFailures ? WorkspaceStyle.failure : tint)
                         .symbolSize(30)
                 }
             }
@@ -353,20 +372,12 @@ struct SuiteSparkline: View {
             .chartXAxis(.hidden)
             .chartYAxis(.hidden)
             .accessibilityHidden(true)
-        } else if let summary, summary.lastCheckedAt != nil {
-            VStack {
-                Spacer()
-                WorkspaceProportionBar(segments: [
-                    WorkspaceRingSegment(count: summary.passedCount, color: WorkspaceStyle.success),
-                    WorkspaceRingSegment(count: summary.failedCount, color: WorkspaceStyle.failure),
-                    WorkspaceRingSegment(count: summary.errorCount, color: WorkspaceStyle.warning)
-                ], height: 6)
-            }
         } else {
-            VStack {
-                Spacer()
-                Capsule().fill(.fill.tertiary).frame(height: 6)
-            }
+            WorkspaceProportionBar(segments: [
+                WorkspaceRingSegment(count: summary.passedCount, color: WorkspaceStyle.success),
+                WorkspaceRingSegment(count: summary.failedCount, color: WorkspaceStyle.failure),
+                WorkspaceRingSegment(count: summary.errorCount, color: WorkspaceStyle.warning)
+            ])
         }
     }
 }
@@ -403,20 +414,21 @@ struct RecentRunsTimeline: View {
                     Button { open(item.suite, item.id) } label: {
                         HStack(alignment: .center, spacing: 11) {
                             WorkspaceStatusMark(state: item.point.state.mark, size: 18)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.suite.name).font(.callout.weight(.medium)).lineLimit(1)
-                                Text(item.point.date.formatted(.relative(presentation: .named)))
-                                    .font(.caption).foregroundStyle(WorkspaceStyle.secondaryText)
-                            }
+                            Text(item.suite.name).font(.body.weight(.medium)).lineLimit(1)
                             Spacer(minLength: 8)
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text(item.point.state.title).font(.callout.weight(.medium))
-                                if let rate = item.point.rate {
-                                    Text(rate.formatted(.percent.precision(.fractionLength(0))) + " of scored responses passed")
-                                        .font(.caption).monospacedDigit()
-                                }
-                            }
-                            .foregroundStyle(WorkspaceStyle.secondaryText)
+                            Text(item.point.date, format: .dateTime.month(.abbreviated).day().hour().minute())
+                                .font(.callout).foregroundStyle(WorkspaceStyle.secondaryText)
+                                .help(item.point.date.formatted(date: .complete, time: .shortened))
+                            Text(item.point.state.title)
+                                .font(.callout.weight(.medium))
+                                .frame(width: 84, alignment: .trailing)
+                            Text(item.point.rate?.formatted(.percent.precision(.fractionLength(0))) ?? "–")
+                                .font(.body.monospacedDigit())
+                                .frame(width: 48, alignment: .trailing)
+                                .accessibilityLabel(item.point.rate.map { $0.formatted(.percent) + " of scored responses passed" } ?? "No score")
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.medium)).foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
                         }
                         .padding(.horizontal, 18).padding(.vertical, 11)
                         .contentShape(.rect)
@@ -430,7 +442,7 @@ struct RecentRunsTimeline: View {
                 }
                 if items.count > 3 {
                     Button(showsAllRuns ? "Show fewer recent runs" : "Show more recent runs") { showsAllRuns.toggle() }
-                        .buttonStyle(.borderless).padding(.horizontal, 18).padding(.vertical, 11)
+                        .buttonStyle(.borderless).foregroundStyle(Color.accentColor).padding(.horizontal, 18).padding(.vertical, 11)
                 }
             }
             .padding(.vertical, 4)

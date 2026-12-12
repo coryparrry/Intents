@@ -5,6 +5,29 @@ import SwiftUI
 
 @MainActor
 struct WorkspacePresentationTests {
+    /// Losing a report must never prevent stopping a remote job or enable local execution.
+    @Test(arguments: [nil, "pending", "paused", "completed", "cancelled"] as [String?])
+    func savedJobControlsSeparateStoppingFromStarting(phase: String?) {
+        let controls = ProductionJobControls(phase: phase)
+        #expect(controls.canPause == (phase == nil || phase == "pending"))
+        #expect(controls.canCancel == (phase != "completed" && phase != "cancelled"))
+        #expect(controls.canStart == (phase == "pending" || phase == "paused"))
+    }
+
+    /// A billed retry can survive even when no committed response has a price.
+    @Test(arguments: [0, 1, 2, 10, 100])
+    func partialBatchCostPreservesRecordedCharges(completed: Int) {
+        for missing in 0...completed {
+            for amount in [0.0001, 0.25, 37.5] {
+                let text = ProductionCostDisplay.summary(amount: amount, completed: completed, missing: missing)
+                #expect(text.contains(String(format: "$%.4f", amount)))
+                #expect(text.contains("partial") == (missing > 0 || completed == 0))
+            }
+        }
+        let unknown = ProductionCostDisplay.summary(amount: 0, completed: completed, missing: completed)
+        #expect(unknown.contains("Unavailable"))
+    }
+
     /// Keeps overview counters and chart outcomes aligned with selected assessments, including original errors and invalid judge evidence.
     @Test(arguments: ["passed", "failed", "unscored", "subjectError", "judgeError", "missingAssessment", "duplicateAssessment"])
     func overviewOutcomeReductionPreservesAssessmentSemantics(scenario: String) throws {

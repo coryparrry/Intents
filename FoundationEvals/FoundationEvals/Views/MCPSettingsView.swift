@@ -34,7 +34,7 @@ struct MCPSettingsView: View {
                         .foregroundStyle(controller.installationState == .needsAttention ? .orange : .secondary)
                 }
 
-                Text("This saves the connection in Codex and starts the connector. After setup, it starts automatically whenever Intents is open.")
+                Text(connectionGuidance)
                     .font(.callout)
                     .foregroundStyle(.secondary)
 
@@ -46,6 +46,8 @@ struct MCPSettingsView: View {
                 .disabled(controller.isBusy)
 
                 DisclosureGroup("Advanced") {
+                    Text("Manual configuration starts the connector and copies setup details. Keep these details private.")
+                        .font(.caption).foregroundStyle(.secondary)
                     Button("Copy Endpoint") {
                         controller.copyEndpoint()
                     }
@@ -89,6 +91,20 @@ struct MCPSettingsView: View {
             Button("OK") { controller.notice = nil }
         } message: {
             Text(controller.notice ?? "")
+        }
+    }
+
+    /// Separates the saved Codex configuration from the running local process.
+    private var connectionGuidance: String {
+        switch controller.installationState {
+        case .notConfigured:
+            "Connect to save the configuration in Codex. The connector starts now and whenever Intents opens."
+        case .installed:
+            controller.serverState == .running
+                ? "Configured and running. Restart Codex if its evaluation tools are missing."
+                : "Codex has a saved configuration. Reconnect to update it and start the local connector."
+        case .needsAttention:
+            "Repair updates the Intents configuration in Codex and starts the connector. Restart Codex afterward."
         }
     }
 

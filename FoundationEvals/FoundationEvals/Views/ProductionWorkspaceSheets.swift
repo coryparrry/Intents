@@ -141,7 +141,9 @@ struct ProductionJobSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("New batch").font(.title2.weight(.semibold))
-            Text("Uses the current suite's model, instructions, features and scoring. Examples come from the frozen dataset.").font(.callout).foregroundStyle(.secondary)
+            Text("Model, instructions, tools and scoring from \(store.draftSuite.name)").font(.headline).lineLimit(2)
+            Text("Choose the examples below. Creating a batch saves these settings. Start it separately in Jobs.")
+                .font(.callout).foregroundStyle(.secondary)
             Form {
                 Section("Batch") {
                     TextField("Name", text: $name)
@@ -216,6 +218,9 @@ struct ProductionJobSheet: View {
                     .accessibilityIdentifier("Batch creation error")
             }
             HStack {
+                if let data = model.datasets.first(where: { $0.revision == dataset }) {
+                    Text("\(data.count * repetitions * (secondLocale.isEmpty ? 1 : 2)) planned responses").monospacedDigit()
+                }
                 Spacer()
                 Button("Cancel") { dismiss() }.disabled(isCreating)
                 Button(isCreating ? "Creating batch…" : "Create batch", action: createBatch)
