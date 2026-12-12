@@ -62,6 +62,16 @@ final class MacIntentTestingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(bundle).firstMatch.waitForExistence(timeout: 3))
         buildDetails.click()
         XCTAssertEqual(inputs.value as? String, "{}")
+        inputs.click()
+        for value in ["[]", "null", "{"] {
+            inputs.typeKey("a", modifierFlags: .command)
+            inputs.typeText(value)
+            XCTAssertTrue(app.descendants(matching: .any)["Direct action input issue"].firstMatch.waitForExistence(timeout: 2))
+            XCTAssertFalse(app.buttons["Run native test"].isEnabled)
+        }
+        inputs.typeKey("a", modifierFlags: .command)
+        inputs.typeText("{}")
+        XCTAssertTrue(app.buttons["Run native test"].isEnabled)
         XCTAssertFalse(app.textViews["Expected value JSON"].exists)
         let compare = app.switches["Compare returned value"]
         if !compare.exists {
@@ -112,7 +122,7 @@ final class MacIntentTestingUITests: XCTestCase {
     @MainActor
     func testSiriStudioSavesAndReopensTwoTurnScenario() throws {
         continueAfterFailure = false
-        executionTimeAllowance = 240 // Includes setup navigation and five native file sheets.
+        executionTimeAllowance = 300 // Hosted setup and five native file sheets can take over four minutes.
         let storage = try UITestStorage.makeDirectory(prefix: "siri-studio")
         defer { try? FileManager.default.removeItem(at: storage) }
         let fixture = try makeCatalogFixture(in: storage)

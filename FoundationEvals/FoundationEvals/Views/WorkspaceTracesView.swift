@@ -3,6 +3,7 @@ import SwiftUI
 /// A visible trace index uses the same saved runs and report/trace viewer as the sidebar history.
 struct WorkspaceTracesView: View {
     @Bindable var store: EvaluationStore
+    let openTrace: (UUID) -> Void
     @State private var search = ""
     private var runs: [EvaluationRun] {
         store.runs.filter { run in
@@ -15,17 +16,16 @@ struct WorkspaceTracesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Traces").font(.title2.weight(.bold))
-                    Text("Saved runs for \(store.draftSuite.name). Choose a run to inspect its available timeline, inputs, outputs and report.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
+                WorkspacePageHeader("Traces", subtitle: "Saved runs for \(store.draftSuite.name)")
                 if store.runs.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        WorkspaceEmptyState(symbol: "point.3.connected.trianglepath.dotted", title: "No saved traces yet",
-                            detail: "Run this suite to capture a workflow, then inspect its saved trace here.")
-                        Button("Open suite") { store.selection = .suite }.buttonStyle(.bordered)
-                    }.padding(18).workspaceSurface()
+                    WorkspaceEmptyState(
+                        symbol: "point.3.connected.trianglepath.dotted",
+                        title: "No saved traces yet",
+                        detail: "Run this suite to see each step, its inputs and how long it took.",
+                        actionTitle: "Open suite",
+                        action: { store.selection = .suite }
+                    )
+                    .workspaceSurface()
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
                         WorkspacePanelHeader("Saved traces", count: runs.count)
@@ -34,21 +34,22 @@ struct WorkspaceTracesView: View {
                         Divider()
                         if runs.isEmpty {
                             WorkspaceEmptyState(symbol: "magnifyingglass", title: "No matching traces",
-                                detail: "Try another case name or suite version.")
+                                detail: "Try another case name or suite version.",
+                                actionTitle: "Clear search", action: { search = "" })
                         }
                         ForEach(runs) { run in
-                            Button { store.selection = .run(run.id) } label: {
+                            let recorded = run.results.count { !($0.workflowTrace?.spans.isEmpty ?? true) }
+                            Button { openTrace(run.id) } label: {
                                 HStack(spacing: 16) {
                                     RunSidebarRow(run: run)
                                     Spacer()
-                                    Text(run.results.contains { !($0.workflowTrace?.spans.isEmpty ?? true) }
-                                         ? "\(run.results.count) samples" : "No recorded timeline")
+                                    Text(recorded > 0 ? "\(recorded) of \(run.results.count) with timelines" : "No recorded timeline")
                                         .font(.caption).foregroundStyle(.secondary)
                                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                                 }
                                 .padding(.horizontal, 18).padding(.vertical, 14).contentShape(.rect)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(WorkspaceRowButtonStyle())
                             .accessibilityIdentifier("Open saved trace \(run.id)")
                             Divider()
                         }

@@ -56,6 +56,12 @@ enum UITestStorage {
         XCTAssertTrue(setup.waitForExistence(timeout: 5), app.debugDescription)
         setup.click()
 
+        if ["Tools", "Structured output", "Session profile", "Performance"].contains(title) {
+            app.menuButtons["Jump to advanced setup"].click()
+            app.menuItems[title].click()
+        } else if title == "Scoring" {
+            app.buttons["Jump to Scoring"].click()
+        }
         let identifier = "Setup section \(title)"
         let section = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
         XCTAssertTrue(section.waitForExistence(timeout: 5), app.debugDescription)

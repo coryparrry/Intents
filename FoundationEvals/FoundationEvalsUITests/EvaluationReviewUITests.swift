@@ -48,10 +48,13 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(showMore.waitForExistence(timeout: 5))
         let runs = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Review example"))
         let before = runs.count
-        showMore.click()
-        XCTAssertEqual(runs.count, before + 3)
-        app.buttons["Show fewer recent runs"].click()
-        XCTAssertEqual(runs.count, before)
+        // Each transition must retain an accessible button for the reverse action.
+        for expanded in [true, false, true, false] {
+            let action = expanded ? showMore : app.buttons["Show fewer recent runs"]
+            XCTAssertTrue(action.waitForExistence(timeout: 3))
+            action.click()
+            XCTAssertEqual(runs.count, expanded ? before + 3 : before)
+        }
     }
 
     /// Keeps saved runs collapsible beneath the selected suite in the sidebar.
@@ -179,6 +182,21 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed, app.debugDescription)
         app.radioGroups["Batch workspace"].radioButtons["Jobs"].click()
         XCTAssertTrue(app.staticTexts["Recovered batch draft"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["View results"].click()
+        XCTAssertTrue(app.buttons["Manage batch"].waitForExistence(timeout: 5))
+        app.buttons["Manage batch"].click()
+        let manage = app.buttons["Manage batch Recovered batch draft"]
+        XCTAssertTrue(manage.waitForExistence(timeout: 5))
+        manage.click()
+        app.buttons["View report"].click()
+        XCTAssertTrue(app.staticTexts["Incomplete evidence"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Approve as baseline…"].isEnabled)
+        let capture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        capture.name = "Incomplete batch report"
+        capture.lifetime = .keepAlways
+        add(capture)
+        app.buttons["Manage batch"].click()
+        XCTAssertTrue(app.buttons["Run on this Mac"].waitForExistence(timeout: 5))
     }
 
     /// Selects a named result cell and preserves its response while toggling report columns at narrow and wide widths.
@@ -224,6 +242,13 @@ final class EvaluationReviewUITests: XCTestCase {
             XCTAssertTrue(secondRow.isSelected)
             XCTAssertTrue(response.exists)
             try window.screenshot().pngRepresentation.write(to: UITestStorage.screenshotURL(name: "report-columns-\(width)"))
+            app.buttons["Inspect trace"].click()
+            let trace = app.popUpButtons["Trace case"]
+            XCTAssertTrue(trace.waitForExistence(timeout: 4))
+            XCTAssertTrue((trace.value as? String)?.contains("Second case") == true)
+            app.radioGroups["Run view"].radioButtons["Report"].click()
+            XCTAssertTrue(response.waitForExistence(timeout: 4))
+            XCTAssertTrue(secondRow.isSelected)
         }
     }
 
@@ -370,6 +395,7 @@ final class EvaluationReviewUITests: XCTestCase {
         try window.screenshot().pngRepresentation.write(to: UITestStorage.screenshotURL(name: "eval-review-narrow"))
     }
 
+    /// A trace selection opens the saved timeline directly and returning to Review preserves the sample.
     @MainActor
     func testSidebarEvaluationsAndTracesOpenSavedEvidence() throws {
         let storage = try reviewStorage()
@@ -386,7 +412,6 @@ final class EvaluationReviewUITests: XCTestCase {
         trace.click()
         let workflow = app.radioGroups["Run view"].radioButtons["Workflow trace"]
         XCTAssertTrue(workflow.waitForExistence(timeout: 3), app.debugDescription)
-        workflow.click()
         XCTAssertTrue(app.popUpButtons["Trace case"].waitForExistence(timeout: 3), app.debugDescription)
         XCTAssertTrue((app.popUpButtons["Trace case"].value as? String)?.contains("Meeting date") == true)
         openReview(app)
@@ -411,6 +436,38 @@ final class EvaluationReviewUITests: XCTestCase {
                       || (cases.value as? String) == "1", app.debugDescription)
         openReview(app)
         XCTAssertTrue(emptyState("Choose a saved output", in: app).waitForExistence(timeout: 3))
+        app.buttons["Show runs"].click()
+        XCTAssertTrue(app.buttons["Check scoring"].waitForExistence(timeout: 3))
+        app.buttons["Check scoring"].click()
+        XCTAssertTrue(app.buttons["Jump to Model"].waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["Jump to Model"].click()
+        app.menuButtons["Jump to advanced setup"].click()
+        app.menuItems["Structured output"].click()
+        let field = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ OR label == %@", "Add Field", "Add Field")
+        ).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        XCTAssertTrue(field.isHittable)
+        let capture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        capture.name = "Setup navigation"
+        capture.lifetime = .keepAlways
+        add(capture)
+        for page in ["Setup", "Cases", "Runs"] {
+            let tab = app.radioGroups["Editor page"].radioButtons[page]
+            if page != "Setup" { tab.click() }
+            XCTAssertTrue(tab.isSelected || (tab.value as? NSNumber)?.intValue == 1 || (tab.value as? String) == "1")
+            openReview(app)
+            XCTAssertTrue(emptyState("Choose a saved output", in: app).waitForExistence(timeout: 3))
+            // Show Suite Editor returns through the same .suite route without relying on the suite name.
+            try UITestStorage.openSuiteEditor(in: app)
+            XCTAssertTrue(tab.isSelected || (tab.value as? NSNumber)?.intValue == 1 || (tab.value as? String) == "1")
+        }
+        openReview(app)
+        app.menuBars.menuBarItems["Evaluation"].click()
+        app.menuItems["Add Test Case"].click()
+        let name = app.textFields["Case name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 4))
+        XCTAssertEqual(name.value as? String, "Case 2")
     }
 
     /// Opening the example shows one check with an editable expected answer and leaves execution to the user.
@@ -420,15 +477,36 @@ final class EvaluationReviewUITests: XCTestCase {
         let storage = try UITestStorage.makeDirectory(prefix: "first-check")
         defer { try? FileManager.default.removeItem(at: storage) }
         let app = application(storage: storage)
-        launchWorkspace(app)
+        app.launchArguments += ["--evaluation-window-height", "700"]
+        launchWorkspace(app, windowWidth: 1_000)
         defer { app.terminate() }
         sidebarDestination("Sidebar overview", in: app).click()
         let example = app.buttons["Create example suite"]
         XCTAssertTrue(example.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(example.isHittable)
+        let previewPrompt = app.staticTexts["Example Prompt"]
+        let previewAnswer = app.staticTexts["Example Expected answer"]
+        XCTAssertTrue(previewPrompt.isHittable && previewAnswer.isHittable)
+        let promptText = (previewPrompt.value as? String) ?? previewPrompt.label
+        let expectedText = (previewAnswer.value as? String) ?? previewAnswer.label
+        XCTAssertEqual(expectedText, "Paris")
+        XCTAssertFalse(promptText.isEmpty)
+        let preview = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        preview.name = "First check preview"
+        preview.lifetime = .keepAlways
+        add(preview)
         example.click()
         let expected = app.textViews["Scoring expected text"]
         XCTAssertTrue(expected.waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertEqual(expected.value as? String, "Paris")
+        let prompt = app.textViews["Case prompt"]
+        XCTAssertEqual(prompt.value as? String, promptText)
+        XCTAssertEqual(expected.value as? String, expectedText)
+        XCTAssertTrue(prompt.isHittable && expected.isHittable)
+        XCTAssertTrue(app.buttons["Add Case"].isHittable)
+        let editor = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        editor.name = "First check editor"
+        editor.lifetime = .keepAlways
+        add(editor)
         XCTAssertTrue(app.buttons["Run evaluation"].exists, app.debugDescription)
         XCTAssertFalse(app.descendants(matching: .any)["Workspace status"].exists)
     }

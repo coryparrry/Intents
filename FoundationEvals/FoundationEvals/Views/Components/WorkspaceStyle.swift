@@ -3,14 +3,15 @@ import SwiftUI
 
 /// Shared presentation for the workspace and its evaluation evidence.
 ///
-/// Liquid Glass cards and floating controls sit above the system's adaptive window material.
-/// Reduce Transparency restores opaque surfaces throughout.
+/// Data and text use a stable, opaque surface. Floating controls use the system material.
 enum WorkspaceStyle {
     static let canvas = Color(nsColor: .windowBackgroundColor)
+    /// The detail canvas stays neutral even against a strongly coloured desktop.
+    static let detailBackground = adaptive(light: (0.961, 0.966, 0.975), dark: (0.109, 0.113, 0.13))
     /// Grouped content, raised slightly from the canvas.
-    static let surface = adaptive(light: (1, 1, 1), dark: (0.157, 0.157, 0.169))
+    static let surface = adaptive(light: (1, 1, 1), dark: (0.162, 0.166, 0.184))
     /// Wells inside a surface, such as search fields, editors, and quoted evidence.
-    static let inset = adaptive(light: (0.945, 0.945, 0.953), dark: (0.125, 0.125, 0.133))
+    static let inset = adaptive(light: (0.964, 0.969, 0.98), dark: (0.112, 0.117, 0.136))
     static let border = Color.primary.opacity(0.07)
     static let secondaryText = adaptive(light: (0.38, 0.38, 0.41), dark: (0.78, 0.78, 0.82))
 
@@ -18,9 +19,9 @@ enum WorkspaceStyle {
     static let warning = Color(nsColor: .systemOrange)
     static let failure = Color(nsColor: .systemRed)
 
-    static let panelRadius: CGFloat = 20
+    static let panelRadius: CGFloat = 13
     static let controlRadius: CGFloat = 8
-    static let pagePadding: CGFloat = 28
+    static let pagePadding: CGFloat = 24
     static let readableWidth: CGFloat = 1_160
 
     /// System-feeling springs. Callers pass `nil` when Reduce Motion is on.
@@ -36,56 +37,13 @@ enum WorkspaceStyle {
     }
 }
 
-/// Blends the workspace background with the desktop using macOS's adaptive window material.
-struct WorkspaceBackdrop: NSViewRepresentable {
-    /// Creates the behind-window effect without changing the window or its content ownership.
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .underWindowBackground
-        view.blendingMode = .behindWindow
-        view.state = .followsWindowActiveState
-        return view
-    }
-
-    /// Keeps the system-managed material in place when SwiftUI updates the surrounding view.
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
-}
-
-private struct WorkspaceGlassSurface: ViewModifier {
-    let radius: CGFloat
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    /// Applies glass only when transparency is permitted, retaining a readable opaque fallback.
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        Group {
-            if reduceTransparency {
-                content.clipShape(shape).background(WorkspaceStyle.surface, in: shape)
-            } else {
-                content.clipShape(shape)
-                    .glassEffect(.regular, in: shape)
-            }
-        }
-        .overlay { shape.strokeBorder(.white.opacity(reduceTransparency ? 0 : 0.22), lineWidth: 0.5).allowsHitTesting(false) }
-        .shadow(color: .black.opacity(reduceTransparency ? 0 : colorScheme == .dark ? 0.08 : 0.05), radius: 6, x: 0, y: 3)
-    }
-}
-
-private struct WorkspaceInsetSurface: ViewModifier {
-    let radius: CGFloat
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    /// Keeps text wells recessed and legible without obscuring the ambient colour.
-    func body(content: Content) -> some View {
-        content.background(reduceTransparency ? WorkspaceStyle.inset : Color.primary.opacity(0.05), in: .rect(cornerRadius: radius, style: .continuous))
-    }
-}
-
 extension View {
-    /// Raises content on glass with a specular edge.
+    /// Separates groups of data from the window without blurring text or casting overlapping shadows.
     func workspaceSurface(radius: CGFloat = WorkspaceStyle.panelRadius) -> some View {
-        modifier(WorkspaceGlassSurface(radius: radius))
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return clipShape(shape)
+            .background(WorkspaceStyle.surface, in: shape)
+            .overlay { shape.strokeBorder(WorkspaceStyle.border, lineWidth: 1).allowsHitTesting(false) }
     }
 
     /// Keeps chart annotations opaque and legible outside the chart renderer's glass compositing pass.
@@ -99,7 +57,7 @@ extension View {
 
     /// Adds a rounded recessed background using the workspace inset color.
     func workspaceInset(radius: CGFloat = WorkspaceStyle.controlRadius) -> some View {
-        modifier(WorkspaceInsetSurface(radius: radius))
+        background(WorkspaceStyle.inset, in: .rect(cornerRadius: radius, style: .continuous))
     }
 
     /// A recessed well for multi-line text editors.
@@ -277,10 +235,10 @@ struct WorkspacePageHeader<Accessory: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 16) {
+        HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 if let eyebrow {
-                    Text(eyebrow).font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(eyebrow).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Text(title)
                     .font(.largeTitle.weight(.bold)).lineLimit(2)
@@ -319,9 +277,9 @@ struct WorkspaceSectionTitle<Accessory: View>: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
             if let count {
-                Text(count.formatted()).font(.title3).foregroundStyle(.tertiary).monospacedDigit()
+                Text(count.formatted()).font(.body.weight(.medium)).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 8)
             accessory
@@ -583,7 +541,7 @@ struct WorkspaceEmptyState: View {
                 .accessibilityHidden(true)
                 .onAppear { appeared = true }
             VStack(spacing: 6) {
-                Text(title).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                Text(title).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
                 Text(detail).font(.callout).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 420)

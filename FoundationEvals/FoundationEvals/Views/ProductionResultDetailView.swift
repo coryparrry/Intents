@@ -3,6 +3,7 @@ import SwiftUI
 struct ProductionResultDetailView: View {
     @Bindable var model: ProductionWorkspaceStore
     @State private var trace: EvaluationRun?
+    @State private var traceSampleID: UUID?
     /// Presents validated response details and operator review for the selected batch record.
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -38,17 +39,30 @@ struct ProductionResultDetailView: View {
                             Text(error).font(.callout).foregroundStyle(WorkspaceStyle.warning)
                             Button("Retry saving draft") { model.saveReviewDrafts() }
                         }
-                        Text("Form input is saved separately from the audit. Assignments and labels keep it for further review; successful reconciliation clears an unchanged form.").font(.caption).foregroundStyle(.secondary)
+                        let unresolved = record.response.outcome == .needsEvidence && model.review?.response == nil
+                        let needsEvidence = unresolved || (model.review?.response ?? record.response).outcome == .error
+                        if unresolved {
+                            WorkspaceNotice(.warning, title: "Verify what happened before assigning a verdict",
+                                            message: "Assign a reviewer. Only that person can reconcile the interrupted action below.")
+                        } else if needsEvidence {
+                            Text("An execution error can only be marked as needing evidence.").foregroundStyle(.secondary)
+                        }
+                        Text("Your draft saves locally. Recording a label adds it to the audit and can change the report.")
+                            .font(.callout).foregroundStyle(.secondary)
                         TextField("Your reviewer name", text: field(\.reviewer))
-                        HStack { TextField("Assign to", text: field(\.assignee)); Button("Assign") { append(.assign) }.disabled(draft.assignee.isEmpty || draft.reviewer.isEmpty || draft.note.isEmpty) }
+                        TextField("Evidence and explanation (required)", text: field(\.note), axis: .vertical).lineLimit(3...8)
+                        HStack {
+                            TextField("Assign to", text: field(\.assignee))
+                            Button("Assign") { append(.assign) }
+                                .disabled(draft.assignee.isEmpty || draft.reviewer.isEmpty || draft.note.isEmpty)
+                        }
                         Picker("Verdict", selection: field(\.outcome)) { Text("Pass").tag(ProductionOutcome.passed); Text("Fail").tag(ProductionOutcome.failed); Text("Needs evidence").tag(ProductionOutcome.needsEvidence) }.pickerStyle(.segmented)
                         TextField("Failure patterns, separated by commas", text: field(\.tags))
-                        TextField("Evidence and explanation (required)", text: field(\.note), axis: .vertical).lineLimit(3...8)
                         HStack {
                             Button("Record label") { append(.label) }.buttonStyle(.borderedProminent)
                             Button("Adjudicate") { append(.adjudicate) }.buttonStyle(.bordered).disabled(model.review?.assignee != draft.reviewer)
-                        }.disabled(draft.reviewer.isEmpty || draft.note.isEmpty)
-                        if record.response.outcome == .needsEvidence && model.review?.response == nil {
+                        }.disabled(draft.reviewer.isEmpty || draft.note.isEmpty || (needsEvidence && draft.outcome != .needsEvidence))
+                        if unresolved {
                             Text("Verify the action's actual app state before reconciliation. This records human evidence and retains the interrupted result.").font(.callout).foregroundStyle(.secondary)
                             TextField("Verified output", text: field(\.verifiedOutput), axis: .vertical)
                             TextField("Verified outstanding cost (optional)", text: field(\.verifiedCost))
@@ -65,7 +79,16 @@ struct ProductionResultDetailView: View {
         .onChange(of: model.selectedRecord?.response.requestID) { _,_ in
             trace = nil
         }.sheet(isPresented: Binding(get: { trace != nil }, set: { if !$0 { trace = nil } })) {
-            if let trace { VStack { HStack { Text("Saved batch trace").font(.headline); Spacer(); Button("Done") { self.trace = nil } }; WorkflowTraceView(run: trace) }.padding(24).frame(minWidth: 800, minHeight: 600) }
+            if let trace {
+                VStack {
+                    HStack {
+                        Text("Saved batch trace").font(.headline)
+                        Spacer()
+                        Button("Done") { self.trace = nil }
+                    }
+                    WorkflowTraceView(run: trace, sampleID: $traceSampleID)
+                }.padding(24).frame(minWidth: 800, minHeight: 600)
+            }
         }
     }
     private var draft: ProductionReviewDraft {

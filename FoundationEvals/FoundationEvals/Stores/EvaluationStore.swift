@@ -41,6 +41,7 @@ final class EvaluationStore {
     private(set) var latestJudgeCheck: EvaluationJudgeCheckReport?
     private(set) var isReassessing = false
     var selection = SidebarSelection.overview
+    var caseToReveal: UUID?
     var isRunning = false
     private(set) var activePromptImprovementID: UUID?
     var completedSamples = 0
@@ -2727,11 +2728,14 @@ final class EvaluationStore {
         candidate.modelConfiguration.coreAISettings == loadedCoreAIConfiguration ? loadedCoreAI : nil
     }
 
+    var canRefreshCloudMetadata: Bool {
+        !isRunning && !isRefreshingCloud && Self.hasAuthorizedPrivateCloudComputeSignature
+    }
+
     /// Refreshes cloud context capacity with an authorized signature while no run or refresh is executing.
     /// Invalid capacity or lookup failure clears cached capacity and publishes a metadata error.
     func refreshCloudMetadata() async {
-        guard !isRunning, !isRefreshingCloud,
-              Self.hasAuthorizedPrivateCloudComputeSignature else { return }
+        guard canRefreshCloudMetadata else { return }
         let diagnostic = telemetry?.begin(.cloudMetadata)
         isRefreshingCloud = true
         cloudMetadataError = nil
@@ -2856,7 +2860,7 @@ final class EvaluationStore {
 
     /// Adds an empty draft case within case and sample limits, then attempts to save it.
     /// Blocked mutations or exhausted capacity publish a notice.
-    func addCase() {
+    func addCase(revealInEditor: Bool = false) {
         guard allowWorkspaceMutation() else { return }
         guard draftSuite.cases.count < Self.maximumCases,
               draftSuite.cases.count < Self.maximumPlannedSamples / max(draftSuite.repetitions, 1) else {
@@ -2871,6 +2875,10 @@ final class EvaluationStore {
             )
         )
         _ = saveSuite()
+        if revealInEditor {
+            caseToReveal = draftSuite.cases.last?.id
+            selection = .suite
+        }
     }
 
     /// Duplicates a draft case with a fresh ID after applying pending prompt edits, then attempts a save.

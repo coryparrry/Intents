@@ -64,7 +64,7 @@ private struct FeaturePageContent: View {
                 VStack(alignment: .leading, spacing: 16) {
                     SpotlightSearchToolEditor(configuration: $configuration.spotlightSearch)
                     Divider()
-                    Text("Tool arguments and outputs are saved with each run.")
+                    Text("Custom tool arguments and outputs are saved with the run. Check them before exporting evidence.")
                         .font(.caption).foregroundStyle(.secondary)
                     CustomToolsEditor(
                         tools: $configuration.tools,
@@ -293,7 +293,7 @@ private struct CustomToolEditor: View {
                         .accessibilityLabel("Local HTTP tool endpoint")
                 }
 
-                Text("Local HTTP connects to the actual tool implementation at a 127.0.0.1 endpoint. Start that service before the run.")
+                Text("Start the service on 127.0.0.1 before running. Each tool call sends arguments to that service and can change real data. Use a fixture for a fixed response.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

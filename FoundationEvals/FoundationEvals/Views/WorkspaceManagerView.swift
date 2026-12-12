@@ -38,7 +38,7 @@ struct WorkspaceManagerView: View {
                     }
                 }.frame(minWidth: 240)
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Suites").font(.headline)
+                    Text("Suites in \(store.selectedProject.name)").font(.headline).lineLimit(1)
                     List(selection: Binding(
                         get: { Optional(store.selectedSuiteID) },
                         set: { id in if let id { perform { try store.switchSuite(id: id) } } }
@@ -158,7 +158,7 @@ struct WorkspaceCreationView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text(isProject ? "New project" : "New suite").font(.title2.weight(.semibold))
-            Text(isProject ? "Keep the checks for one app together." : "Start with your own examples or an editable evaluation pack.")
+            Text(isProject ? "Keep the checks for one app together." : "Add a blank suite or editable examples to \(store.selectedProject.name).")
                 .font(.callout).foregroundStyle(.secondary)
             TextField(isProject ? "Project name" : "Suite name", text: $name)
                 .textFieldStyle(.roundedBorder).focused($nameFocused)

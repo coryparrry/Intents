@@ -202,8 +202,8 @@ struct FoundationEvalsApp: App {
                 .keyboardShortcut("3", modifiers: [.command])
 
                 Button("Add Test Case") {
-                    store.selection = .suite
-                    store.addCase()
+                    store.addCase(revealInEditor: true)
+                    openWindow(id: "evaluation-main", value: "main")
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(store.isRunning || store.isReassessing || store.isProcessingFiles)

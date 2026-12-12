@@ -408,8 +408,21 @@ final class WorkflowTraceUITests: XCTestCase {
     @MainActor
     func testReleaseReportFollowsTheSelectedRun() throws {
         try withFixtureApplication(openTrace: false, includeBaseline: true) { app in
+            /// Cancelling must leave each run unapproved, even when the Touch Bar mirrors the sheet buttons.
+            @MainActor func cancelBaselineApproval() {
+                let approve = app.buttons["Approve as baseline"]
+                approve.click()
+                let sheet = app.sheets.containing(.button, identifier: "Use as baseline").firstMatch
+                XCTAssertTrue(sheet.waitForExistence(timeout: 3))
+                sheet.buttons["Cancel"].click()
+                XCTAssertTrue(sheet.waitForNonExistence(timeout: 3))
+                XCTAssertTrue(approve.isEnabled, "Cancelling must not approve the selected run")
+            }
+            cancelBaselineApproval()
             let openReport = app.buttons["Release report"]
-            reveal(openReport, in: app)
+            app.buttons["Jump to release checks"].click()
+            XCTAssertTrue(openReport.waitForExistence(timeout: 3))
+            XCTAssertTrue(openReport.isHittable)
             openReport.click()
             let report = app.staticTexts.matching(NSPredicate(
                 format: "label CONTAINS %@ OR value CONTAINS %@", "Exit status:", "Exit status:"
@@ -423,6 +436,7 @@ final class WorkflowTraceUITests: XCTestCase {
             earlierRun.click()
             reveal(openReport, in: app)
             XCTAssertFalse(report.exists)
+            cancelBaselineApproval()
             openReport.click()
             XCTAssertTrue(report.waitForExistence(timeout: 5))
             let displayed = report.label + (report.value as? String ?? "")

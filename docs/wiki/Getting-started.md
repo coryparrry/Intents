@@ -25,7 +25,7 @@ run `brew update && brew upgrade --cask --greedy coryparrry/tap/intents`.
 
 ## Try an example
 
-1. Open **Overview** and select **Create example suite**.
+1. Open **Overview**. Before your first run, you can preview the example prompt and expected answer. Select **Create example suite** to open an editable copy.
 2. Read the prompt and expected answer in **Cases**. The example checks that the response is exactly `Paris` after removing surrounding whitespace.
 3. With **This Mac** selected as the run destination, select **Run**. If you can’t run yet, the suite shows what needs attention.
 4. When the run finishes, read its **Report** to see the expected answer, response, and verdict. **Exact text** checks the whole response, so `Paris.` fails if the expected answer is `Paris`.
