@@ -742,14 +742,14 @@ extension EvaluationReviewUITests {
     func testOperatorVerdictsAndReconciliation() throws {
         for scenario in ["error", "interrupted"] {
             try withReviewFixture(scenario) { app in
-                let disclosure = app.disclosureTriangles["Operator review"]
-                XCTAssertTrue(disclosure.waitForExistence(timeout: 15), app.debugDescription)
-                disclosure.click()
                 let interrupted = scenario == "interrupted"
                 let warning = interrupted ? "Verify what happened before assigning a verdict"
                     : "An execution error can only be marked as needing evidence."
-                let notice = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", warning, warning)).firstMatch
-                XCTAssertTrue(notice.waitForExistence(timeout: 5), app.debugDescription)
+                // WorkspaceNotice combines its title and detail into one accessibility element.
+                let notice = app.windows.firstMatch.descendants(matching: .any).matching(
+                    NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", warning, warning)
+                ).firstMatch
+                XCTAssertTrue(notice.waitForExistence(timeout: 15), app.debugDescription)
                 let reconcile = app.buttons["Reconcile verified action"]
                 let record = app.buttons["Record label"]
                 let adjudicate = app.buttons["Adjudicate"]

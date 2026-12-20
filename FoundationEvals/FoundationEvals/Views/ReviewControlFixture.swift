@@ -29,7 +29,11 @@ struct ReviewControlFixture: View {
                 if scenario == "batch" {
                     ProductionJobSheet(model: model, store: store)
                 } else {
-                    ScrollView { ProductionResultDetailView(model: model).padding() }
+                    ScrollView {
+                        ProductionResultDetailView(model: model)
+                            .disclosureGroupStyle(ExpandedReviewStyle())
+                            .padding()
+                    }
                 }
             } else {
                 ProgressView().task {
@@ -39,6 +43,14 @@ struct ReviewControlFixture: View {
             }
         }
         .padding()
+    }
+
+    /// Keep the verdict form visible without relying on the hit area of a macOS disclosure triangle.
+    private struct ExpandedReviewStyle: DisclosureGroupStyle {
+        /// Render the unmodified review controls directly in the test window.
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.content
+        }
     }
 
     /// Create real dataset revisions and a saved, assigned result in a fresh temporary directory.
