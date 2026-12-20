@@ -151,22 +151,37 @@ struct FoundationEvalsApp: App {
         #endif
     }
 
+    /// Compose the normal workspace and start its connector only for eligible launches.
+    private var workspace: some View {
+        ContentView(store: store, control: appControl)
+            .environment(runnerStore)
+            .task { await Self.sizeVerificationWindow() }
+            .task(id: mcpSettings.installationState) {
+                appDelegate.runtime = mcpRuntime
+                guard !Self.launchesProductionWorker, !Self.launchIsolation.isHostedTest,
+                      !ProcessInfo.processInfo.arguments.contains("--disable-mcp-autostart") else { return }
+                if Self.useExistingMCPCredential {
+                    await mcpSettings.startServer()
+                    return
+                }
+                guard mcpSettings.installationState == .installed else { return }
+                await mcpSettings.startServer()
+            }
+    }
+
     var body: some Scene {
         WindowGroup(id: "evaluation-main", for: String.self) { _ in
-            ContentView(store: store, control: appControl)
-                .environment(runnerStore)
-                .task { await Self.sizeVerificationWindow() }
-                .task(id: mcpSettings.installationState) {
-                    appDelegate.runtime = mcpRuntime
-                    guard !Self.launchesProductionWorker, !Self.launchIsolation.isHostedTest,
-                          !ProcessInfo.processInfo.arguments.contains("--disable-mcp-autostart") else { return }
-                    if Self.useExistingMCPCredential {
-                        await mcpSettings.startServer()
-                        return
-                    }
-                    guard mcpSettings.installationState == .installed else { return }
-                    await mcpSettings.startServer()
-                }
+            #if DEBUG
+            if Self.acceptanceStorageDirectory != nil,
+               let scenario = ProcessInfo.processInfo.environment["INTENTS_REVIEW_FIXTURE"],
+               ["cloud", "batch", "error", "interrupted"].contains(scenario) {
+                ReviewControlFixture(scenario: scenario, store: store)
+            } else {
+                workspace
+            }
+            #else
+            workspace
+            #endif
         } defaultValue: {
             "main"
         }

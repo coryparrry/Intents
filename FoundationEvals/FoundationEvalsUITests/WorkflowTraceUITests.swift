@@ -448,7 +448,7 @@ final class WorkflowTraceUITests: XCTestCase {
     /// Confirming a second run replaces the first approval instead of leaving both approved.
     @MainActor
     func testConfirmingBaselineReplacesPriorApproval() throws {
-        try withFixtureApplication(openTrace: false, includeBaseline: true) { app in
+        try withFixtureApplication(openTrace: false, includeBaseline: true, deterministicScoring: true) { app in
             let approve = app.buttons["Approve as baseline"]
             for id in [WorkflowTraceFixture.runID, "D0000000-0000-0000-0000-000000000003"] {
                 app.descendants(matching: .any)["Sidebar run \(id)"].firstMatch.click()
@@ -625,6 +625,7 @@ final class WorkflowTraceUITests: XCTestCase {
         longJudgeEvidence: Bool = false,
         openTrace: Bool = true,
         includeBaseline: Bool = false,
+        deterministicScoring: Bool = false,
         judgePassingScore: Int = 3,
         windowWidth: Int = 1_400,
         _ body: (XCUIApplication) throws -> Void
@@ -635,6 +636,7 @@ final class WorkflowTraceUITests: XCTestCase {
             to: storage,
             longJudgeEvidence: longJudgeEvidence,
             includeBaseline: includeBaseline,
+            deterministicScoring: deterministicScoring,
             judgePassingScore: judgePassingScore
         )
 
@@ -870,6 +872,7 @@ private enum WorkflowTraceFixture {
         to directory: URL,
         longJudgeEvidence: Bool = false,
         includeBaseline: Bool = false,
+        deterministicScoring: Bool = false,
         judgePassingScore: Int = 3
     ) throws {
         let runs = directory.appending(path: "Runs", directoryHint: .isDirectory)
@@ -889,11 +892,11 @@ private enum WorkflowTraceFixture {
             "suiteVersion": "fixture-v1",
             "instructions": "Trace inspector test fixture; no model or network request is executed.",
             "criteria": "Fixture response equals the expected text.",
-            "scoringMode": "modelJudge",
+            "scoringMode": deterministicScoring ? "exactMatch" : "modelJudge",
             "judgePromptVersion": "fixture-v1",
             "judgePassingScore": judgePassingScore,
             "repetitions": 1,
-            "plannedSampleCount": 4,
+            "plannedSampleCount": deterministicScoring ? 1 : 4,
             "startedAt": "2026-09-08T09:00:00Z",
             "completedAt": "2026-09-08T09:00:03Z",
             "cancelled": false,
@@ -904,7 +907,7 @@ private enum WorkflowTraceFixture {
                 "modelContextSize": 4096
             ],
             "attachments": [],
-            "results": [firstSample, legacySample, cancelledSample, overflowingSample]
+            "results": deterministicScoring ? [firstSample] : [firstSample, legacySample, cancelledSample, overflowingSample]
         ]
         let data = try JSONSerialization.data(withJSONObject: document, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: runs.appending(path: "\(runID).json"), options: .atomic)

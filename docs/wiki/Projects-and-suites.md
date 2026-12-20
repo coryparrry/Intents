@@ -49,7 +49,7 @@ Use **Field checks** for exact checks on fields in structured JSON. A case can a
 1. In **Cases**, select **Import Cases** beside **Add Case**.
 2. Select a UTF-8 **CSV** or **JSON Lines** file.
 3. Make sure that the selected format is correct.
-4. Map a **Prompt** column. You can also map **Name** and **Expected** columns.
+4. Map a **Prompt** column. For **Exact text** or **Contains text**, map **Expected** and supply an answer for every row. **Name** is optional.
 5. Read the preview and its warnings.
 6. Select **Import _N_ Cases** after the preview accepts the rows.
 

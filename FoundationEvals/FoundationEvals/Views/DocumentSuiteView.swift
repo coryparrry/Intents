@@ -93,8 +93,16 @@ struct DocumentSuiteView: View {
         if !draft.acceptedCases.isEmpty { return "Only accepted questions go into the new suite. Check coverage before creating it." }
         if !draft.cases.isEmpty { return "Check each answer against its source and accept the questions you want to keep." }
         if draft.selectedPassageIDs.isEmpty { return "Select the passages you want your questions to cover." }
-        if semanticJudge == nil { return "Choose a judge to check generated answers against the document." }
-        return "Review what the judge will receive, then generate drafts for the selected passages."
+        guard let semanticJudge else { return "Choose a judge to check generated answers against the document." }
+        return Self.generationStep(approval: draft.semanticApprovalDigest, disclosure: semanticJudge.disclosureDigest)
+    }
+
+    /// Direct the user to consent again whenever the selected judge's disclosure changes.
+    static func generationStep(approval: String?, disclosure: String) -> String {
+        guard approval == disclosure else {
+            return "Review what the judge will receive, then turn on “Allow sending” to enable draft generation."
+        }
+        return "Generate drafts for the selected passages."
     }
 
     private var importPanel: some View {

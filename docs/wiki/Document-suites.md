@@ -12,7 +12,7 @@ Inspect the extracted passages and choose which ones to consider. PDF page label
 
 ## Generate and review
 
-Select a configured semantic judge and authorize sending the complete extracted document, questions, reference answers, rubrics, citations, and prior questions to its displayed endpoint. The judge needs structured outputs, a declared context window, and its saved credential. This selection does not change suite scoring defaults.
+Select a configured semantic judge and authorize sending the complete extracted document, questions, reference answers, rubrics, citations, and prior questions to its displayed endpoint. The judge needs structured outputs, a declared context window, and its saved credential. If the disclosure changes, review it and turn on **Allow sending** again before generating drafts. This selection does not change suite scoring defaults.
 
 Request 5, 10, or 20 drafts. Generation uses the on-device model and may return fewer questions when the source cannot support enough distinct cases. **Stop generation** keeps completed drafts. **Save and close** retains progress; reopen the same project's document flow to resume. A model availability error does not switch generation to a cloud provider.
 

@@ -89,6 +89,7 @@ struct SelectedAssessmentCoverageTests {
         #expect(run.effectiveResults.dropFirst().allSatisfy { $0.status == .unscored && $0.judgeCost == nil })
     }
 
+    /// Missing explicit assessments warn in traces while unselected legacy runs retain raw outcomes.
     @Test func unresolvedExplicitSelectionFailsClosedWhileUnselectedLegacyRunsStayIntact() throws {
         let suite = suite()
         var run = run(suite: suite)

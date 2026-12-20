@@ -15,6 +15,14 @@ struct CaseImportView: View {
     @State private var errorMessage: String?
     @State private var acceptsPartialImport = false
 
+    /// Explain the same expected-answer requirement that applies when saving the suite.
+    static func instructions(for mode: ScoringMode) -> String {
+        let requirement = mode.needsExpected
+            ? "Each row needs a prompt and an expected answer for \(mode.title) scoring."
+            : "Only the prompt is required."
+        return "Choose a CSV with column headings or a JSONL file with one object per line. " + requirement
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 16) {
@@ -80,7 +88,7 @@ struct CaseImportView: View {
                         }
                     } else {
                         WorkspaceEmptyState(symbol: "tablecells", title: "Choose a case file",
-                                            detail: "Choose a CSV with column headings or a JSONL file with one object per line. Only the prompt is required.")
+                                            detail: Self.instructions(for: store.draftSuite.scoringMode))
                             .workspaceSurface()
                     }
 

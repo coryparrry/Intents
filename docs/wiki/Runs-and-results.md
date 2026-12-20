@@ -23,7 +23,7 @@ If **Retry Save** appears after a run, the app did not save it. Restore storage 
 1. Select a run in the suite's **Runs** page or the sidebar **Runs** list.
 2. Select **Report**, **Workflow trace** or **Performance** at the top of the run. The sidebar’s **Traces** page opens the timeline directly.
 
-Select a response in **Report** and choose **Inspect trace** to follow that same case and repetition. The trace preserves the original outcome. The report reflects the selected assessment, which can include later corrections.
+Select a response in **Report** and choose **Inspect trace** to follow that same case and repetition. The trace preserves the original outcome and warns when the selected assessment is unavailable. The report reflects the selected assessment, which can include later corrections.
 
 **Workflow trace** shows a timeline for one case and repetition. Expand a span and select it to read its time, metadata, and available input or output. Work can overlap on the timeline. Do not add nested durations together. The trace does not show hidden model reasoning or internal inference timing.
 

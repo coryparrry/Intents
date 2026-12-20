@@ -214,9 +214,9 @@ struct WorkspaceSidebar: View {
             HStack(spacing: 9) {
                 Image(systemName: "square.stack.3d.up.fill")
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .frame(width: 29, height: 29)
-                    .background(Color.accentColor.gradient, in: .rect(cornerRadius: 8))
+                    .background(Color.accentColor.opacity(0.14), in: .rect(cornerRadius: 8))
                 Text(store.selectedProject.name)
                     .font(.body.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
                     .contentTransition(.opacity)

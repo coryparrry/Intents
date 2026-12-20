@@ -4,6 +4,15 @@ struct WorkflowTraceView: View {
     let run: EvaluationRun
     @Binding var sampleID: UUID?
 
+    /// Distinguish a missing explicit assessment from a legacy run with only raw outcomes.
+    nonisolated static func assessmentNotice(for run: EvaluationRun) -> String? {
+        if run.selectedAssessment != nil {
+            return "This trace shows the original outcome. Open Report to see the selected assessment."
+        }
+        guard run.selectedAssessmentID != nil else { return nil }
+        return "The selected assessment is unavailable. This trace shows the original outcome."
+    }
+
     private var sample: EvaluationSampleResult? {
         run.results.first(where: { $0.id == sampleID }) ?? run.results.first
     }
@@ -38,8 +47,8 @@ struct WorkflowTraceView: View {
                     }
                 }
                 if let sample {
-                    if run.selectedAssessment != nil {
-                        Text("This trace shows the original outcome. Open Report to see the selected assessment.")
+                    if let notice = Self.assessmentNotice(for: run) {
+                        Text(notice)
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     LazyVGrid(
