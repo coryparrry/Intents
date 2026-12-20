@@ -5,6 +5,21 @@ import SwiftUI
 
 @MainActor
 struct WorkspacePresentationTests {
+    /// Match the import instructions to the expected-answer check applied on save.
+    @Test(arguments: ScoringMode.allCases)
+    func importRequirements(mode: ScoringMode) {
+        let message = CaseImportView.instructions(for: mode)
+        #expect(message.contains("expected answer") == mode.needsExpected)
+        #expect(message.contains("Only the prompt") != mode.needsExpected)
+    }
+
+    /// A previous judge's approval cannot authorize a new disclosure.
+    @Test(arguments: [nil, "old", "current"] as [String?])
+    func documentGenerationInstructions(approval: String?) {
+        let instruction = DocumentSuiteView.generationStep(approval: approval, disclosure: "current")
+        #expect(instruction.contains("Allow sending") == (approval != "current"))
+    }
+
     /// The menu command reveals only a newly inserted case, including at the suite capacity boundary.
     @Test(arguments: [0, 1, 25, 99, 100])
     func menuCaseSelectionRequiresInsertion(count: Int) throws {

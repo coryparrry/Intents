@@ -445,6 +445,26 @@ final class WorkflowTraceUITests: XCTestCase {
         }
     }
 
+    /// Confirming a second run replaces the first approval instead of leaving both approved.
+    @MainActor
+    func testConfirmingBaselineReplacesPriorApproval() throws {
+        try withFixtureApplication(openTrace: false, includeBaseline: true) { app in
+            let approve = app.buttons["Approve as baseline"]
+            for id in [WorkflowTraceFixture.runID, "D0000000-0000-0000-0000-000000000003"] {
+                app.descendants(matching: .any)["Sidebar run \(id)"].firstMatch.click()
+                XCTAssertTrue(approve.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+                approve.click()
+                let sheet = app.sheets.containing(.button, identifier: "Use as baseline").firstMatch
+                XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+                sheet.buttons["Use as baseline"].click()
+                XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+                XCTAssertTrue(approve.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+            }
+            app.descendants(matching: .any)["Sidebar run \(WorkflowTraceFixture.runID)"].firstMatch.click()
+            XCTAssertTrue(approve.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        }
+    }
+
     /// Verifies report controls and setup sections remain reachable at minimum window width.
     @MainActor
     func testNavigationKeepsControlsVisibleAtMinimumWidth() throws {

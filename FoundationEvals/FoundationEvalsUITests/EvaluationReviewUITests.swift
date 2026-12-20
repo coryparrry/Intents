@@ -705,3 +705,90 @@ final class EvaluationReviewUITests: XCTestCase {
         return storage
     }
 }
+
+extension EvaluationReviewUITests {
+    /// Runs an isolated Debug presentation with synthetic data and no provider requests.
+    @MainActor
+    private func withReviewFixture(_ scenario: String, check: (XCUIApplication) throws -> Void) throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "review-controls")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = XCUIApplication()
+        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.path]
+        app.launchEnvironment["INTENTS_REVIEW_FIXTURE"] = scenario
+        app.launch()
+        defer { app.terminate() }
+        try check(app)
+    }
+
+    /// Exercise the real status card with a controlled completion, independent of cloud entitlements.
+    @MainActor
+    func testCloudStatusWhileRefreshing() throws {
+        try withReviewFixture("cloud") { app in
+            let refresh = app.buttons["Refresh cloud status"]
+            XCTAssertTrue(app.staticTexts["Cloud metadata needed"].waitForExistence(timeout: 10))
+            XCTAssertTrue(refresh.isEnabled)
+            refresh.click()
+            XCTAssertTrue(app.staticTexts["Checking cloud model"].waitForExistence(timeout: 5))
+            XCTAssertFalse(refresh.isEnabled)
+            app.buttons["Complete refresh"].click()
+            XCTAssertTrue(app.staticTexts["Cloud model ready"].waitForExistence(timeout: 5))
+            XCTAssertTrue(refresh.isEnabled)
+        }
+    }
+
+    /// A matched reviewer with complete evidence must still respect error and interruption gates.
+    @MainActor
+    func testOperatorVerdictsAndReconciliation() throws {
+        for scenario in ["error", "interrupted"] {
+            try withReviewFixture(scenario) { app in
+                let disclosure = app.disclosureTriangles["Operator review"]
+                XCTAssertTrue(disclosure.waitForExistence(timeout: 15), app.debugDescription)
+                disclosure.click()
+                let interrupted = scenario == "interrupted"
+                let warning = interrupted ? "Verify what happened before assigning a verdict"
+                    : "An execution error can only be marked as needing evidence."
+                let notice = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", warning, warning)).firstMatch
+                XCTAssertTrue(notice.waitForExistence(timeout: 5), app.debugDescription)
+                let reconcile = app.buttons["Reconcile verified action"]
+                let record = app.buttons["Record label"]
+                let adjudicate = app.buttons["Adjudicate"]
+                XCTAssertEqual(reconcile.exists, interrupted)
+                for verdict in ["Fail", "Pass", "Needs evidence", "Pass"] {
+                    app.radioButtons[verdict].click()
+                    let allowed = verdict == "Needs evidence"
+                    XCTAssertEqual(record.isEnabled, allowed)
+                    XCTAssertEqual(adjudicate.isEnabled, allowed)
+                    if interrupted { XCTAssertEqual(reconcile.isEnabled, !allowed) }
+                }
+                if interrupted {
+                    reconcile.click()
+                    XCTAssertTrue(reconcile.waitForNonExistence(timeout: 10), app.debugDescription)
+                    XCTAssertFalse(notice.exists)
+                    XCTAssertTrue(app.staticTexts["Confirmed output"].firstMatch.waitForExistence(timeout: 5))
+                }
+            }
+        }
+    }
+
+    /// Switching datasets, trials and locale targets must update the count before submission.
+    @MainActor
+    func testPlannedBatchResponses() throws {
+        try withReviewFixture("batch") { app in
+            XCTAssertTrue(app.staticTexts["2 planned responses"].waitForExistence(timeout: 10))
+            app.popUpButtons["Batch dataset"].click()
+            app.menuItems["Other · 1 · 3"].click()
+            XCTAssertTrue(app.staticTexts["3 planned responses"].waitForExistence(timeout: 5))
+            app.incrementArrows.firstMatch.click()
+            XCTAssertTrue(app.staticTexts["6 planned responses"].waitForExistence(timeout: 5))
+            app.buttons["Batch advanced options"].click()
+            let locale = app.textFields["Second locale (optional)"]
+            locale.click()
+            locale.typeText("fr")
+            XCTAssertTrue(app.staticTexts["12 planned responses"].waitForExistence(timeout: 5))
+            locale.typeKey("a", modifierFlags: .command)
+            locale.typeKey(.delete, modifierFlags: [])
+            XCTAssertTrue(app.staticTexts["6 planned responses"].waitForExistence(timeout: 5))
+        }
+    }
+}

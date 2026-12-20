@@ -1,0 +1,2 @@
+# Acceptance
+Show a legible project glyph for light accents, warn for an unavailable selected assessment while keeping raw outcomes, guide missing or stale judge approval, and describe expected-answer requirements by scoring mode. Exercise baseline approval, error and unresolved verdict controls and reconciliation, cloud refresh status and batch estimates across datasets, repetitions and second locale. Use synthetic data without live provider calls.
