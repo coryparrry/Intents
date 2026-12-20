@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.8.0](https://github.com/coryparrry/Intents/compare/v1.7.0...v1.8.0) (2026-12-20)
+
+
+### Features
+
+* **batches:** see missing evidence, approval requirements and partial costs alongside batch results ([f195221](https://github.com/coryparrry/Intents/commit/f195221900699e3e0b85ff4d420654794739d0f8))
+* **intents:** check Direct Action inputs before running and find signing requirements during setup ([f195221](https://github.com/coryparrry/Intents/commit/f195221900699e3e0b85ff4d420654794739d0f8))
+* **releases:** confirm baseline replacement separately from checking the release policy ([f195221](https://github.com/coryparrry/Intents/commit/f195221900699e3e0b85ff4d420654794739d0f8))
+* **results:** follow a selected response between its report and workflow trace ([f195221](https://github.com/coryparrry/Intents/commit/f195221900699e3e0b85ff4d420654794739d0f8))
+* **review:** see saved review progress, clear filters and compare instruction versions before adopting a change ([f195221](https://github.com/coryparrry/Intents/commit/f195221900699e3e0b85ff4d420654794739d0f8))
+* **settings:** see effective telemetry sharing separately from model, tool and judge connections ([f195221](https://github.com/coryparrry/Intents/commit/f195221900699e3e0b85ff4d420654794739d0f8))
+* **setup:** jump directly to instructions, scoring, model settings and advanced options ([f195221](https://github.com/coryparrry/Intents/commit/f195221900699e3e0b85ff4d420654794739d0f8))
+* **workspace:** preview your first model check and see which suites need a fresh run ([f195221](https://github.com/coryparrry/Intents/commit/f195221900699e3e0b85ff4d420654794739d0f8))
+
+
+### Bug Fixes
+
+* **batches:** keep stop controls available when a job report cannot be loaded ([f195221](https://github.com/coryparrry/Intents/commit/f195221900699e3e0b85ff4d420654794739d0f8))
+* **import:** clarify the destination suite and which cases a partial import will omit ([f195221](https://github.com/coryparrry/Intents/commit/f195221900699e3e0b85ff4d420654794739d0f8))
+* **workspace:** restore the previous suite tab after review and open newly added cases in the editor ([f195221](https://github.com/coryparrry/Intents/commit/f195221900699e3e0b85ff4d420654794739d0f8))
+
 ## [1.7.0](https://github.com/coryparrry/Intents/compare/v1.6.0...v1.7.0) (2026-11-24)
 
 
