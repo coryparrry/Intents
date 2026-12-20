@@ -21,7 +21,9 @@ If **Retry Save** appears after a run, the app did not save it. Restore storage 
 ## Read a saved run
 
 1. Select a run in the suite's **Runs** page or the sidebar **Runs** list.
-2. Select **Workflow trace** or **Report** at the top of the run.
+2. Select **Report**, **Workflow trace** or **Performance** at the top of the run. The sidebar’s **Traces** page opens the timeline directly.
+
+Select a response in **Report** and choose **Inspect trace** to follow that same case and repetition. The trace preserves the original outcome and warns when the selected assessment is unavailable. The report reflects the selected assessment, which can include later corrections.
 
 **Workflow trace** shows a timeline for one case and repetition. Expand a span and select it to read its time, metadata, and available input or output. Work can overlap on the timeline. Do not add nested durations together. The trace does not show hidden model reasoning or internal inference timing.
 
@@ -51,7 +53,7 @@ The suite's **Runs** page shows the latest pass rate alongside scored/planned an
 
 Changes to cases, a rubric, or judge settings can limit a comparison.
 
-Under **Runs → Compare runs → Instruction experiments**, select **New Experiment**. Enter a name and proposed instructions. Select **Create experiment**. Then select **Run** on its row to run both versions. Read the results and use **Record decision**.
+Under **Runs → Compare runs → Instruction experiments**, select **New Experiment**. Enter a name and proposed instructions. Select **Create experiment**. Then select **Run** on its row to run both versions. Expand **Compare instructions** to read both versions. Read the results and use **Record decision**. **Adopt candidate** replaces the suite’s shared instructions.
 
 To generate suggestions, choose **Improve instructions** in **Runs → Compare runs → Instruction experiments** or **Setup → Instructions**. Intents tries two alternatives on Practice cases. If a suggestion improves the Practice pass rate, Intents compares the best suggestion with the original on reserved Final check cases. Review the comparison before applying any changes. [Improve suite instructions](../instruction-improvement.md).
 
@@ -61,13 +63,15 @@ Open completed instruction-improvement trials from run history to inspect their 
 
 ## Approve a baseline or read release requirements
 
-1. Open a saved run's **Report → Review and approval**.
+1. Open a saved run’s **Report** and choose **Review and release**.
 2. Read the run's responses and checks.
-3. If the evidence is suitable, select **Approve as baseline**.
+3. If the evidence is suitable, select **Approve as baseline**. Confirm the run and choose **Use as baseline** to replace the previous reference.
+
+A comparison selection in **Performance** is temporary. Only baseline approval changes the saved reference. Use **Release report** to evaluate the release policy.
 
 For an AI-assessed run, the selected assessment is part of the approval. The panel can also reassess saved responses with a configured judge. It can record a corrected judgment and preserve the original. Select **Release report** to read the run's release check. The open report updates when the run's evidence or baseline approval changes.
 
-Use **Setup → Scoring → Release requirements** to set limits for errors, pass-rate changes, latency, and critical cases. You can also require an approved baseline. A release report applies these saved limits. It does not replace a review of unclear evidence.
+Use **Setup → Scoring → Release requirements** to set limits for errors, pass-rate changes, latency, and critical cases. The suite checks the pass-rate drop when it requires a baseline. A batch with a comparison baseline also uses the configured limit. A release report applies these saved limits. It does not replace a review of unclear evidence.
 
 If you edit a suite after its latest run, run it again to update the status in **Overview**.
 

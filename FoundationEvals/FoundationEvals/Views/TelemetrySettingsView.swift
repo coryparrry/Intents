@@ -7,13 +7,23 @@ struct TelemetrySettingsView: View {
 
     var body: some View {
         Form {
+            Section("Sharing with PostHog") {
+                LabeledContent("Usage statistics", value: telemetry.isConfigured && telemetry.isEnabled ? "On" : "Off")
+                LabeledContent("Diagnostics", value: telemetry.isConfigured && telemetry.diagnosticsEnabled ? "On" : "Off")
+                if !telemetry.isConfigured {
+                    Text("Sharing is unavailable in this build or disabled by local policy. You can still copy a report on this Mac.")
+                        .foregroundStyle(.secondary)
+                }
+                Text("These settings cover telemetry only. Judges, model services and connected apps use separate settings.")
+                    .foregroundStyle(.secondary)
+            }
             Section("Usage statistics") {
                 Toggle("Share usage statistics", isOn: Binding(
                     get: { telemetry.isEnabled }, set: { telemetry.setEnabled($0) }
                 ))
                 .disabled(!telemetry.isConfigured)
                 .accessibilityIdentifier("Share usage statistics")
-                Text("On by default. Shares app sessions, first observed use, fixed screen names, completed features, app/build and macOS versions, and random installation/session identifiers with PostHog. No name, email, or Apple account.")
+                Text("On by default in configured builds. Shares app sessions, first observed use, fixed screen names, completed features, app/build and macOS versions, and random installation/session identifiers with PostHog. No name, email, or Apple account.")
                     .foregroundStyle(.secondary)
             }
             Section("Optional diagnostics") {
@@ -49,10 +59,6 @@ struct TelemetrySettingsView: View {
                     copiedReport = true
                 }
                 .accessibilityIdentifier("Copy diagnostic report")
-                if !telemetry.isConfigured {
-                    Text("Sharing is disabled by this Mac’s local policy, in development, tests, previews and demos, or when this build has no telemetry configuration. Local reports are still available.")
-                        .foregroundStyle(.secondary)
-                }
                 Text("Turning a sharing option off clears queued events and pending crash reports. Crashes recorded outside diagnostic consent are discarded. Data already received by PostHog is not deleted. Uploads are best effort; acceptance confirms the upload, not that it is already visible in a chart.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

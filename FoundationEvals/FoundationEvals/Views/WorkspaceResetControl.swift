@@ -31,7 +31,7 @@ struct WorkspaceResetControl: View {
                 }
             }
         } message: {
-            Text(action.detail)
+            Text("\(store.selectedProject.name) › \(store.draftSuite.name)\n\n\(action.detail)")
         }
     }
 

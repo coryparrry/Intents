@@ -2,7 +2,16 @@ import SwiftUI
 
 struct WorkflowTraceView: View {
     let run: EvaluationRun
-    @State private var sampleID: UUID?
+    @Binding var sampleID: UUID?
+
+    /// Distinguish a missing explicit assessment from a legacy run with only raw outcomes.
+    nonisolated static func assessmentNotice(for run: EvaluationRun) -> String? {
+        if run.selectedAssessment != nil {
+            return "This trace shows the original outcome. Open Report to see the selected assessment."
+        }
+        guard run.selectedAssessmentID != nil else { return nil }
+        return "The selected assessment is unavailable. This trace shows the original outcome."
+    }
 
     private var sample: EvaluationSampleResult? {
         run.results.first(where: { $0.id == sampleID }) ?? run.results.first
@@ -38,6 +47,10 @@ struct WorkflowTraceView: View {
                     }
                 }
                 if let sample {
+                    if let notice = Self.assessmentNotice(for: run) {
+                        Text(notice)
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                     LazyVGrid(
                         columns: Array(repeating: GridItem(.flexible(minimum: 96), spacing: 10), count: 5),
                         spacing: 10
@@ -46,6 +59,7 @@ struct WorkflowTraceView: View {
                             mark: sample.status == .passed ? .passed
                                 : sample.status == .unscored ? .idle
                                 : sample.status == .error ? .attention : .failed)
+                            .help("The outcome recorded during execution. Open Report for the selected assessment.")
                         TraceSummaryMetric(title: "Total time", value: WorkflowTracePresentation.duration(
                             sample.workflowTrace?.spans.first(where: { $0.kind == .sample })?.durationMilliseconds))
                             .help("The total time for this attempt, including preparation, the response, and scoring.")

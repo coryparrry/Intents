@@ -45,17 +45,10 @@ struct EmptyRunHistoryRow: View {
     let isSearching: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(isSearching ? "No matching runs" : "No runs yet")
-                .font(.callout.weight(.medium))
-                .foregroundStyle(.secondary)
-            Text(isSearching ? "Try a different suite name or version." : "Completed runs and their traces appear here.")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
+        Text(isSearching ? "No matching runs" : "No runs yet")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .help(isSearching ? "Try a different suite name or version." : "Completed runs and their traces appear here.")
     }
 }
 

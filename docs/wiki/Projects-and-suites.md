@@ -6,6 +6,8 @@ A **project** groups suites for one app or area of work. A **suite** contains sh
 
 ## Manage projects and suites
 
+**Review outputs** opens the selected suite’s **Review** tab. Select the suite name to return to its previous tab. Choosing **Cases**, **Runs** or **Setup** also highlights the suite in the sidebar.
+
 Use the **Project** menu at the top of the sidebar to change projects. This menu also has **New project…** and **Manage projects…**. The manager can create, rename, duplicate, and archive projects and suites.
 
 Select **New Suite** at the bottom of the sidebar or in **Overview**. To duplicate or archive an existing suite, open its sidebar context menu.
@@ -16,7 +18,7 @@ To recover archived work, open **Manage projects… → Archived projects and su
 
 Use **New Suite → From document…** to draft and review questions, reference answers, and case-specific rubrics from a local specification or guide. See [Document suites](Document-suites.md) for source review, context limits, and export behavior.
 
-**Overview** shows each active suite's latest check against its current definition. Search for a suite by name, or show only suites that need attention. Select a suite to open it. Select its play button to run it. Select **Refresh** to reload saved results.
+**Overview** shows each active suite's latest check against its current definition. Search for a suite by name, or show only suites that need attention. Select a suite to open it. Select its play button to run it. Select **Refresh** to reload saved results. The count beside **Suites** follows your search and filter. The project totals and pass-rate chart cover all active suites. Hover over the chart to see a scored run’s suite, date and pass rate.
 
 The sidebar **Runs** list belongs to the selected suite. Its filter accepts a suite name or version. The run context menu can delete a saved run. This deletes its results and trace from this Mac. The app cannot undo the deletion.
 
@@ -47,7 +49,7 @@ Use **Field checks** for exact checks on fields in structured JSON. A case can a
 1. In **Cases**, select **Import Cases** beside **Add Case**.
 2. Select a UTF-8 **CSV** or **JSON Lines** file.
 3. Make sure that the selected format is correct.
-4. Map a **Prompt** column. You can also map **Name** and **Expected** columns.
+4. Map a **Prompt** column. For **Exact text** or **Contains text**, map **Expected** and supply an answer for every row. **Name** is optional.
 5. Read the preview and its warnings.
 6. Select **Import _N_ Cases** after the preview accepts the rows.
 

@@ -70,10 +70,10 @@ struct ModelControlsSection: View {
                     onLoad: { await store.loadCoreAIModel() }
                 )
             } else if configuration.provider == .privateCloudCompute {
-                Button("Refresh cloud status") {
+                CloudStatusCard(status: store.modelStatus, refreshing: store.isRefreshingCloud,
+                                canRefresh: store.canRefreshCloudMetadata) {
                     Task { await store.refreshCloudMetadata() }
                 }
-                .disabled(store.isRefreshingCloud)
             }
         }
     }
@@ -260,5 +260,27 @@ struct ModelControlsSection: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .workspaceInset(radius: 9)
+    }
+}
+
+
+/// Presents cloud availability without initiating any provider requests on its own.
+struct CloudStatusCard: View {
+    let status: ModelStatus
+    let refreshing: Bool
+    let canRefresh: Bool
+    let refresh: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(status.label).font(.subheadline.weight(.medium))
+                Text(status.detail).font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if refreshing { ProgressView().controlSize(.small) }
+            Button("Refresh cloud status", action: refresh)
+                .disabled(refreshing || !canRefresh)
+        }.padding(12).workspaceInset()
     }
 }

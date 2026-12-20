@@ -19,7 +19,7 @@ struct MacIntentTestingView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        WorkspacePageHeader("App Intents", subtitle: "Test an action from a built macOS app.")
+                        WorkspacePageHeader("App Intents", subtitle: "Use Direct Action for one call with exact inputs. Use Siri Studio for a conversation.")
                         Picker("Testing mode", selection: $mode) {
                             Text("Direct Action").tag("direct")
                             Text("Siri Studio").tag("siri")
@@ -50,6 +50,13 @@ struct MacIntentTestingView: View {
             // Catalog ownership is shared by both modes, including when Studio is hidden.
             model.siri.load(model.catalog)
         }
+    }
+
+    /// Reuses the native test's parser so invalid input can be corrected before starting a test.
+    private var inputIssue: String? {
+        do { _ = try model.testCase() }
+        catch { return error.localizedDescription }
+        return nil
     }
 
     /// Guides Direct Action setup with numbered app selection and supported input/result details.
@@ -107,8 +114,14 @@ struct MacIntentTestingView: View {
                             }
                         }
                         Text("Inputs JSON · use the parameter identifiers above")
+                        Text("Enter one object, such as { \"city\": \"London\" }. For an action without inputs, leave {}.")
+                            .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                         TextEditor(text: $model.inputsJSON).font(.body.monospaced()).frame(minHeight: 100)
                             .accessibilityLabel("Inputs JSON")
+                        if let inputIssue {
+                            Label(inputIssue, systemImage: "exclamationmark.circle").foregroundStyle(.orange)
+                                .font(.callout).accessibilityIdentifier("Direct action input issue")
+                        }
                         Toggle("Compare returned value", isOn: $model.checksExpectedValue)
                             .toggleStyle(.switch)
                             .accessibilityLabel("Compare returned value")
@@ -134,14 +147,25 @@ struct MacIntentTestingView: View {
 
             stepCard(number: 3, title: "Run and result") {
                 if let catalog = model.catalog, !catalog.actions.isEmpty {
+                    if let action = model.selectedAction {
+                        Label("Running \(action.title) can change data in the selected app. Use test data.",
+                              systemImage: "exclamationmark.triangle").font(.callout)
+                    }
                     HStack {
-                        Button("Run native test") { model.start() }.disabled(model.isRunning || model.isLoading || model.siri.isBusy)
+                        Button("Run native test") { model.start() }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(inputIssue != nil || model.isRunning || model.isLoading || model.siri.isBusy)
+                        if !showsAdvancedOptions && !model.isRunning {
+                            Button("Review signing settings") { showsAdvancedOptions = true }
+                        }
                         Button("Cancel") { model.cancel() }.disabled(!model.isRunning)
                         if model.isRunning { ProgressView().controlSize(.small) }
                     }
                     if let result = model.result {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(result.succeeded ? "Test passed" : "Test did not pass").font(.headline)
+                            Label(result.succeeded ? "Test passed" : "Test did not pass",
+                                  systemImage: result.succeeded ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                .font(.headline).foregroundStyle(result.succeeded ? WorkspaceStyle.success : WorkspaceStyle.failure)
                             Text(result.summary).textSelection(.enabled)
                             if let identity = result.productIdentity {
                                 LabeledContent("Tested build", value: String(identity.sha256.prefix(16)))

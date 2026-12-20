@@ -16,10 +16,13 @@ struct WorkspaceOverviewView: View {
     private var isBusy: Bool { store.isRunning || store.isReassessing || store.isProcessingFiles || runners.executingRunID != nil }
     private var records: [EvaluationSuiteRecord] { store.suiteRecords.filter { !$0.isArchived } }
     private var summaries: [SuiteOverviewSummary] { records.compactMap { summary(for: $0) } }
+
+    private typealias SuiteEntry = (summary: SuiteOverviewSummary, tint: Color)
+
     /// Applies search and attention filtering to the current render's summaries without rebuilding saved history.
-    private func visibleRecords(summaries: [UUID: SuiteOverviewSummary]) -> [EvaluationSuiteRecord] {
+    private func visibleRecords(entries: [UUID: SuiteEntry]) -> [EvaluationSuiteRecord] {
         records.filter { record in
-            let value = summaries[record.id]
+            let value = entries[record.id]?.summary
             let name = value?.name ?? record.name
             return (search.isEmpty || name.localizedCaseInsensitiveContains(search))
                 && (!attentionOnly || value.map { $0.state.needsAttention } == true)
@@ -42,11 +45,10 @@ struct WorkspaceOverviewView: View {
 
     var body: some View {
         let summaries = summaries
-        let summariesByID = Dictionary(summaries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let isLoaded = summaries.count == records.count
         let hasAnyRun = summaries.contains { $0.lastCheckedAt != nil }
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 22) {
                 header
                 if let notice = store.migrationNotice {
                     WorkspaceNotice(.info, message: notice)
@@ -54,19 +56,17 @@ struct WorkspaceOverviewView: View {
                 Group {
                     if isLoaded, !hasAnyRun {
                         HomeOnboarding(
-                            selectedSuiteName: summariesByID[store.selectedSuiteID]?.name,
                             disabled: isBusy,
-                            createExample: createExample,
-                            openSuite: { open(store.selectedSuiteID) }
+                            createExample: createExample
                         )
                     } else {
-                        HomeHero(summaries: summaries, total: records.count, isLoaded: isLoaded, compact: availableWidth < 760)
+                        HomeHero(summaries: summaries, total: records.count, isLoaded: isLoaded, compact: availableWidth < 720)
                     }
                 }
                 .transition(.blurReplace)
-                gallery(summaries: summariesByID)
+                gallery(summaries: summaries)
                 if hasAnyRun {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
                         WorkspaceSectionTitle("Recent runs")
                         RecentRunsTimeline(summaries: summaries, disabled: isBusy, open: openRun)
                     }
@@ -103,20 +103,19 @@ struct WorkspaceOverviewView: View {
     }
 
     private var eyebrow: String {
-        guard let repository = store.selectedProject.repository else { return "Project" }
-        return "Project · " + URL(filePath: repository.rootPath).lastPathComponent
+        guard let repository = store.selectedProject.repository else { return "Overview" }
+        return "Overview · " + URL(filePath: repository.rootPath).lastPathComponent
     }
 
     private var header: some View {
         WorkspacePageHeader(
             store.selectedProject.name,
-            eyebrow: eyebrow,
-            subtitle: "Save prompts and expected answers together, then run them again after a change."
+            eyebrow: eyebrow
         ) {
             Button { isCreatingSuite = true } label: {
                 Label("New Suite", systemImage: "plus").labelStyle(.titleAndIcon)
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(.glass)
             .controlSize(.large)
             .disabled(isBusy)
         }
@@ -132,10 +131,13 @@ struct WorkspaceOverviewView: View {
     }
 
     /// Renders the suite rows from the same summary snapshot used by the overview hero and recent-run timeline.
-    private func gallery(summaries: [UUID: SuiteOverviewSummary]) -> some View {
-        let visibleRecords = visibleRecords(summaries: summaries)
-        return VStack(alignment: .leading, spacing: 14) {
-            WorkspaceSectionTitle("Suites", count: records.count) {
+    private func gallery(summaries: [SuiteOverviewSummary]) -> some View {
+        let entries = Dictionary(summaries.enumerated().map { index, summary in
+            (summary.id, SuiteEntry(summary, HomeTrendChart.seriesTint(at: index)))
+        }, uniquingKeysWith: { first, _ in first })
+        let visibleRecords = visibleRecords(entries: entries)
+        return VStack(alignment: .leading, spacing: 10) {
+            WorkspaceSectionTitle("Suites", count: visibleRecords.count) {
                 Picker("Show", selection: $attentionOnly) {
                     Text("All").tag(false)
                     Text("Needs attention").tag(true)
@@ -153,12 +155,13 @@ struct WorkspaceOverviewView: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(visibleRecords.enumerated()), id: \.element.id) { index, record in
-                        SuiteRow(summary: summaries[record.id], name: record.name,
+                        let entry = entries[record.id]
+                        SuiteRow(summary: entry?.summary, seriesTint: entry?.tint ?? .accentColor, name: record.name,
                                  isRunning: store.isRunning && record.id == store.selectedSuiteID,
                                  disabled: isBusy, open: { open(record.id) }, run: { open(record.id, run: true) })
                             .transition(.opacity)
                         if index < visibleRecords.count - 1 {
-                            Divider().padding(.leading, 56)
+                            Divider().padding(.leading, 52)
                         }
                     }
                 }

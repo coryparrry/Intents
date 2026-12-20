@@ -89,12 +89,15 @@ struct SelectedAssessmentCoverageTests {
         #expect(run.effectiveResults.dropFirst().allSatisfy { $0.status == .unscored && $0.judgeCost == nil })
     }
 
+    /// Missing explicit assessments warn in traces while unselected legacy runs retain raw outcomes.
     @Test func unresolvedExplicitSelectionFailsClosedWhileUnselectedLegacyRunsStayIntact() throws {
         let suite = suite()
         var run = run(suite: suite)
         let raw = try CanonicalJSON.data(for: run.results)
         #expect(run.passedCount == 3)
+        #expect(WorkflowTraceView.assessmentNotice(for: run) == nil)
         run.selectedAssessmentID = UUID()
+        #expect(WorkflowTraceView.assessmentNotice(for: run)?.contains("unavailable") == true)
         #expect(run.passedCount == 0)
         #expect(run.effectiveResults.allSatisfy { $0.status == .unscored && $0.judgeErrorCategory == "assessmentUnavailable" })
         #expect(try CanonicalJSON.data(for: run.results) == raw)

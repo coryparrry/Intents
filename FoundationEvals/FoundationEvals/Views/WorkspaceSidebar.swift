@@ -1,22 +1,5 @@
 import SwiftUI
 
-/// Finder-style colour belongs to the navigation symbol, not its readable label.
-private struct WorkspaceSidebarLabelStyle: LabelStyle {
-    let color: Color
-
-    /// Renders the symbol in a coloured badge while retaining the system text style.
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 9) {
-            configuration.icon
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(color)
-                .frame(width: 26, height: 26)
-                .background(color.opacity(0.13), in: .rect(cornerRadius: 7))
-            configuration.title
-        }
-    }
-}
-
 private enum WorkspaceDestination: Hashable {
     case overview
     case evaluations
@@ -93,23 +76,18 @@ struct WorkspaceSidebar: View {
         SidebarNavigationList(selection: destination) {
             Section {
                 Label("Overview", systemImage: "square.grid.2x2")
-                    .labelStyle(WorkspaceSidebarLabelStyle(color: .blue))
                     .accessibilityIdentifier("Sidebar overview")
                     .tag(WorkspaceDestination.overview)
                 Label("Review outputs", systemImage: "checklist")
-                    .labelStyle(WorkspaceSidebarLabelStyle(color: .green))
                     .accessibilityIdentifier("Sidebar evaluations")
                     .tag(WorkspaceDestination.evaluations)
                 Label("Batch runs", systemImage: "square.stack.3d.down.right")
-                    .labelStyle(WorkspaceSidebarLabelStyle(color: .orange))
                     .accessibilityIdentifier("Sidebar batch runs")
                     .tag(WorkspaceDestination.batchRuns)
                 Label("Traces", systemImage: "point.3.connected.trianglepath.dotted")
-                    .labelStyle(WorkspaceSidebarLabelStyle(color: .purple))
                     .accessibilityIdentifier("Sidebar traces")
                     .tag(WorkspaceDestination.traces)
                 Label("App Intents", systemImage: "app.badge.checkmark")
-                    .labelStyle(WorkspaceSidebarLabelStyle(color: .pink))
                     .accessibilityIdentifier("Sidebar app intents")
                     .tag(WorkspaceDestination.appIntentTesting)
             }
@@ -135,6 +113,7 @@ struct WorkspaceSidebar: View {
                             }
                             if filteredRuns.isEmpty {
                                 EmptyRunHistoryRow(isSearching: !runSearch.isEmpty)
+                                    .selectionDisabled()
                             } else {
                                 ForEach(displayedRuns) { run in
                                     RunSidebarRow(run: run)
@@ -160,7 +139,6 @@ struct WorkspaceSidebar: View {
                         }
                     } label: {
                         Label(isSelected ? store.draftSuite.name : suite.name, systemImage: "doc.text")
-                            .labelStyle(WorkspaceSidebarLabelStyle(color: .accentColor))
                             .lineLimit(1)
                             .contextMenu {
                                 Button("Duplicate suite", systemImage: "plus.square.on.square") {
@@ -187,9 +165,10 @@ struct WorkspaceSidebar: View {
             HStack(spacing: 8) {
                 Button { isCreatingSuite = true } label: {
                     Label("New Suite", systemImage: "plus")
-                        .font(.callout.weight(.medium))
+                        .font(.body.weight(.medium))
+                        .padding(.vertical, 4)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.borderless)
                 .help("Create a new evaluation suite in this project")
                 Spacer()
             }
@@ -208,7 +187,9 @@ struct WorkspaceSidebar: View {
                 runToDelete = nil
             }
         } message: {
-            Text("This removes the saved results and trace from this Mac. It cannot be undone.")
+            if let run = runToDelete {
+                Text("\(run.suiteName) · \(run.startedAt.formatted())\n\nThis removes the saved results and trace from this Mac. It cannot be undone.")
+            }
         }
     }
 
@@ -231,12 +212,13 @@ struct WorkspaceSidebar: View {
             Button("Manage projects…", systemImage: "folder.badge.gearshape") { isManagingWorkspace = true }
         } label: {
             HStack(spacing: 9) {
-                Image(systemName: "square.stack.3d.up")
+                Image(systemName: "square.stack.3d.up.fill")
                     .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 22)
+                    .foregroundStyle(.primary)
+                    .frame(width: 29, height: 29)
+                    .background(Color.accentColor.opacity(0.14), in: .rect(cornerRadius: 8))
                 Text(store.selectedProject.name)
-                    .font(.callout.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                    .font(.body.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
                     .contentTransition(.opacity)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.up.chevron.down")

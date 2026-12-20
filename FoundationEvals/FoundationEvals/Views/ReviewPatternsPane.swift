@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ReviewPatternsPane: View {
     @Bindable var store: EvaluationStore
+    let showSamples: () -> Void
     let openSample: (String, EvaluationReviewSample) -> Void
     private var patterns: [EvaluationFailurePattern] {
         EvaluationReviewWorkflow.patterns(samples: store.reviewSamples, state: store.suiteLocalState.review)
@@ -13,7 +14,8 @@ struct ReviewPatternsPane: View {
                 .font(.callout).foregroundStyle(.secondary)
             if patterns.isEmpty {
                 WorkspaceEmptyState(symbol: "square.stack.3d.up", title: "No confirmed patterns yet",
-                                    detail: "Review outputs in Samples and add a failure tag to a confirmed failure.")
+                                    detail: "Mark a sample as failed, add a failure tag and save the review.",
+                                    actionTitle: "Review samples", action: showSamples)
                     .workspaceSurface()
             }
             ForEach(patterns) { pattern in

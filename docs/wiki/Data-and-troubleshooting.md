@@ -44,7 +44,7 @@ The on-device Foundation Model runs locally. A selected cloud model uses Apple's
 
 Custom local HTTP providers and tools receive the content that they need for a call. These services control further use of that content. Spotlight search can give the selected model matching local file content. Read references and provider settings before you run a suite with sensitive data.
 
-**Settings → Privacy → Share usage statistics** controls optional telemetry. In a configured build, it is on by default. It sends app-open events, app and macOS versions, and a random installation ID. It does not send evaluations, inputs, outputs, results, suite names, files, or screen recordings.
+**Settings → Privacy** shows effective telemetry sharing separately from connections to models, tools and judges. **Share usage statistics** controls optional usage reporting. In a configured build, it is on by default. It shares app sessions, first observed use, fixed screen names, completed features, build and macOS versions, and random installation and session IDs. It does not send evaluations, inputs, outputs, results, suite names, files, or screen recordings.
 
 If you turn telemetry off, Intents stops new telemetry and clears queued events. It also resets the local analytics ID. It cannot delete events that the telemetry service already received. If the build has no telemetry settings, the control is unavailable.
 

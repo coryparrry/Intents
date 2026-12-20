@@ -115,17 +115,24 @@ struct JudgeConnectionsSettingsView: View {
                             Text("Choose the policy your service supports. Changing the model or URL keeps this policy. The limits above apply to each attempt and are saved in its trace.")
                         }
                     }
-                    if let issue = draft.validationIssue { Text(issue).font(.callout).foregroundStyle(.orange) }
-                    if let message {
-                        Text(message).font(.callout).textSelection(.enabled)
-                    } else if let checked = saved, checked == draft, apiKey.isEmpty, let date = checked.lastCheckedAt {
-                        Label("Checked \(date.formatted(date: .abbreviated, time: .shortened)): \(checked.lastCheckMessage ?? "Complete")", systemImage: "checkmark.circle")
-                            .font(.callout).foregroundStyle(.secondary)
-                    } else if hasChanges, saved != nil {
-                        Text("Save your changes before checking this connection.").font(.caption).foregroundStyle(.secondary)
-                    }
                 }.formStyle(.grouped).textFieldStyle(.roundedBorder)
                 Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    if let issue = draft.validationIssue {
+                        Label(issue, systemImage: "exclamationmark.circle").foregroundStyle(.orange)
+                    } else if let message {
+                        Text(message).textSelection(.enabled)
+                    } else if hasChanges {
+                        Text("Save the connection before testing it.")
+                    } else if let checked = saved, let date = checked.lastCheckedAt {
+                        Text("Last check · \(date.formatted(date: .abbreviated, time: .shortened)) · \(checked.lastCheckMessage ?? "Complete")")
+                    }
+                    Text("Check connection sends a test request to the saved endpoint without suite data.")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.callout)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.top, 12)
                 HStack {
                     if isChecking { ProgressView().controlSize(.small); Text("Checking…").font(.callout) }
                     Spacer()

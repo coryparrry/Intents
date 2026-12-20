@@ -5,17 +5,19 @@ struct CustomProviderControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Text("Local provider endpoint").font(.subheadline.weight(.medium))
             TextField("Local provider endpoint", text: $configuration.endpoint)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("Custom provider endpoint")
 
+            Text("Tokenizer endpoint (optional)").font(.subheadline.weight(.medium))
             TextField("Optional tokenizer endpoint", text: Binding(
                 get: { configuration.tokenizerEndpoint ?? "" },
                 set: { configuration.tokenizerEndpoint = $0.isEmpty ? nil : $0 }
             ))
             .textFieldStyle(.roundedBorder)
             .accessibilityIdentifier("Custom provider tokenizer endpoint")
-            Text("When configured, this endpoint receives the same JSON generation envelope and returns {\"inputTokens\": number} before generation.")
+            Text("The tokenizer receives the full model request, including prompt content, before generation. Leave this blank to avoid a second request.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 

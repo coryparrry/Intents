@@ -57,15 +57,18 @@ struct RunDetailView: View {
     @State private var exportTelemetry = TelemetryFileExportController()
     @State private var isExporting = false
     @State private var exportError: String?
+    @State private var selectedSampleID: UUID?
+    @State private var confirmingApproval = false
     @State private var selectedPage = RunPage.report
     @State private var selectedBaselineID: UUID?
 
     /// Seeds the comparison baseline and accepts a route back to the current case editor.
-    init(run: EvaluationRun, store: EvaluationStore, baselineRuns: [EvaluationRun], openCase: @escaping (UUID) -> Void) {
+    init(run: EvaluationRun, store: EvaluationStore, opensTrace: Bool = false, baselineRuns: [EvaluationRun], openCase: @escaping (UUID) -> Void) {
         self.run = run
         self.store = store
         self.baselineRuns = baselineRuns
         self.openCase = openCase
+        _selectedPage = State(initialValue: opensTrace ? .workflow : .report)
         _selectedBaselineID = State(initialValue: RunBaselineSelection.defaultID(for: run, candidates: baselineRuns))
     }
 
@@ -76,7 +79,7 @@ struct RunDetailView: View {
                 case .report:
                     report
                 case .workflow:
-                    WorkflowTraceView(run: run)
+                    WorkflowTraceView(run: run, sampleID: $selectedSampleID)
                         .id(run.id)
                 case .performance:
                     performance
@@ -88,6 +91,8 @@ struct RunDetailView: View {
         .workspacePageTransition(value: selectedPage)
         .navigationTitle(run.suiteName)
         .onChange(of: run.id) { _, _ in
+            selectedSampleID = nil
+            confirmingApproval = false
             selectedBaselineID = RunBaselineSelection.defaultID(for: run, candidates: baselineRuns)
         }
         .toolbar {
@@ -107,8 +112,8 @@ struct RunDetailView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 if selectedPage == .report {
-                    Button("Approve as baseline", systemImage: "checkmark.seal", action: approveAsBaseline)
-                        .buttonStyle(.glassProminent)
+                    Button("Approve as baseline", systemImage: "checkmark.seal") { confirmingApproval = true }
+                        .help("Choose this run as the reference for future release checks")
                         .disabled(store.isRunning || store.isReassessing || store.isProcessingFiles || isApprovedAssessment)
                         .accessibilityIdentifier("Approve as baseline")
                 }
@@ -122,8 +127,14 @@ struct RunDetailView: View {
                         exportError = error.localizedDescription
                     }
                 }
-                .help("Export this run as JSON")
+                .help("Export run data, including prompts and responses. Check for sensitive content before sharing.")
             }
+        }
+        .alert("Use this run as the suite baseline?", isPresented: $confirmingApproval) {
+            Button("Cancel", role: .cancel) {}
+            Button("Use as baseline", action: approveAsBaseline)
+        } message: {
+            Text("\(run.suiteName) · \(run.startedAt.formatted()) · \(run.passedCount) of \(run.scoredCount) scored responses passed. This replaces the current reference for release checks. Approval alone does not mean the release checks passed.")
         }
         .fileExporter(
             isPresented: $isExporting,
@@ -145,28 +156,38 @@ struct RunDetailView: View {
 
     private var report: some View {
         let caseID = RunReportPresentation(run: run).editableFailedCase(in: store.draftSuite)
-        return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
-                RunOverviewHeader(run: run)
-                if let execution = run.developerExecution {
-                    DeveloperExecutionSummary(execution: execution)
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    RunOverviewHeader(run: run)
+                    if let execution = run.developerExecution {
+                        DeveloperExecutionSummary(execution: execution)
+                    }
+                    RunReportSummary(run: run, editCase: caseID.map { id in { openCase(id) } })
+                    WorkspaceFlowLayout(spacing: 16, lineSpacing: 8) {
+                        Button("Review and release", systemImage: "checkmark.seal") {
+                            proxy.scrollTo("release", anchor: .top)
+                        }.accessibilityIdentifier("Jump to release checks")
+                        Button("Inspect trace", systemImage: "point.3.connected.trianglepath.dotted") { selectedPage = .workflow }
+                        Button("Compare performance", systemImage: "chart.xyaxis.line") { selectedPage = .performance }
+                    }.buttonStyle(.borderless).foregroundStyle(Color.accentColor)
+                    ResultsSection(run: run, selectedResultID: $selectedSampleID)
+                        .id(run.id)
+                    RunConfigurationSection(run: run)
+                        .padding(.top, 6)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Review and release")
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                        RunWorkflowPanel(store: store, run: run)
+                    }
+                    .accessibilityIdentifier("Run review and release section")
+                    .id("release")
                 }
-                RunReportSummary(run: run, editCase: caseID.map { id in { openCase(id) } })
-                ResultsSection(run: run)
-                    .id(run.id)
-                RunConfigurationSection(run: run)
-                    .padding(.top, 6)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Review and release")
-                        .font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    RunWorkflowPanel(store: store, run: run)
-                }
-                .accessibilityIdentifier("Run review and release section")
+                .workspacePage()
             }
-            .workspacePage()
+            .accessibilityIdentifier("Run report scroll")
         }
-        .accessibilityIdentifier("Run report scroll")
     }
 
     private var performance: some View {
@@ -391,7 +412,7 @@ private struct ResultsSection: View {
     let run: EvaluationRun
     @State private var filter = ResultFilter.all
     @State private var searchText = ""
-    @State private var selectedResultID: UUID?
+    @Binding var selectedResultID: UUID?
     @State private var showsExtraColumns = false
 
     private var results: [EvaluationSampleResult] {

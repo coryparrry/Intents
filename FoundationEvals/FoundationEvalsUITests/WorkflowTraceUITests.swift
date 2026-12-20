@@ -408,8 +408,21 @@ final class WorkflowTraceUITests: XCTestCase {
     @MainActor
     func testReleaseReportFollowsTheSelectedRun() throws {
         try withFixtureApplication(openTrace: false, includeBaseline: true) { app in
+            /// Cancelling must leave each run unapproved, even when the Touch Bar mirrors the sheet buttons.
+            @MainActor func cancelBaselineApproval() {
+                let approve = app.buttons["Approve as baseline"]
+                approve.click()
+                let sheet = app.sheets.containing(.button, identifier: "Use as baseline").firstMatch
+                XCTAssertTrue(sheet.waitForExistence(timeout: 3))
+                sheet.buttons["Cancel"].click()
+                XCTAssertTrue(sheet.waitForNonExistence(timeout: 3))
+                XCTAssertTrue(approve.isEnabled, "Cancelling must not approve the selected run")
+            }
+            cancelBaselineApproval()
             let openReport = app.buttons["Release report"]
-            reveal(openReport, in: app)
+            app.buttons["Jump to release checks"].click()
+            XCTAssertTrue(openReport.waitForExistence(timeout: 3))
+            XCTAssertTrue(openReport.isHittable)
             openReport.click()
             let report = app.staticTexts.matching(NSPredicate(
                 format: "label CONTAINS %@ OR value CONTAINS %@", "Exit status:", "Exit status:"
@@ -423,11 +436,32 @@ final class WorkflowTraceUITests: XCTestCase {
             earlierRun.click()
             reveal(openReport, in: app)
             XCTAssertFalse(report.exists)
+            cancelBaselineApproval()
             openReport.click()
             XCTAssertTrue(report.waitForExistence(timeout: 5))
             let displayed = report.label + (report.value as? String ?? "")
             XCTAssertTrue(displayed.contains(earlierID))
             XCTAssertFalse(displayed.contains(WorkflowTraceFixture.runID))
+        }
+    }
+
+    /// Confirming a second run replaces the first approval instead of leaving both approved.
+    @MainActor
+    func testConfirmingBaselineReplacesPriorApproval() throws {
+        try withFixtureApplication(openTrace: false, includeBaseline: true, deterministicScoring: true) { app in
+            let approve = app.buttons["Approve as baseline"]
+            for id in [WorkflowTraceFixture.runID, "D0000000-0000-0000-0000-000000000003"] {
+                app.descendants(matching: .any)["Sidebar run \(id)"].firstMatch.click()
+                XCTAssertTrue(approve.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+                approve.click()
+                let sheet = app.sheets.containing(.button, identifier: "Use as baseline").firstMatch
+                XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+                sheet.buttons["Use as baseline"].click()
+                XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+                XCTAssertTrue(approve.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+            }
+            app.descendants(matching: .any)["Sidebar run \(WorkflowTraceFixture.runID)"].firstMatch.click()
+            XCTAssertTrue(approve.wait(for: \.isEnabled, toEqual: true, timeout: 5))
         }
     }
 
@@ -591,6 +625,7 @@ final class WorkflowTraceUITests: XCTestCase {
         longJudgeEvidence: Bool = false,
         openTrace: Bool = true,
         includeBaseline: Bool = false,
+        deterministicScoring: Bool = false,
         judgePassingScore: Int = 3,
         windowWidth: Int = 1_400,
         _ body: (XCUIApplication) throws -> Void
@@ -601,6 +636,7 @@ final class WorkflowTraceUITests: XCTestCase {
             to: storage,
             longJudgeEvidence: longJudgeEvidence,
             includeBaseline: includeBaseline,
+            deterministicScoring: deterministicScoring,
             judgePassingScore: judgePassingScore
         )
 
@@ -836,6 +872,7 @@ private enum WorkflowTraceFixture {
         to directory: URL,
         longJudgeEvidence: Bool = false,
         includeBaseline: Bool = false,
+        deterministicScoring: Bool = false,
         judgePassingScore: Int = 3
     ) throws {
         let runs = directory.appending(path: "Runs", directoryHint: .isDirectory)
@@ -855,11 +892,11 @@ private enum WorkflowTraceFixture {
             "suiteVersion": "fixture-v1",
             "instructions": "Trace inspector test fixture; no model or network request is executed.",
             "criteria": "Fixture response equals the expected text.",
-            "scoringMode": "modelJudge",
+            "scoringMode": deterministicScoring ? "exactMatch" : "modelJudge",
             "judgePromptVersion": "fixture-v1",
             "judgePassingScore": judgePassingScore,
             "repetitions": 1,
-            "plannedSampleCount": 4,
+            "plannedSampleCount": deterministicScoring ? 1 : 4,
             "startedAt": "2026-09-08T09:00:00Z",
             "completedAt": "2026-09-08T09:00:03Z",
             "cancelled": false,
@@ -870,7 +907,7 @@ private enum WorkflowTraceFixture {
                 "modelContextSize": 4096
             ],
             "attachments": [],
-            "results": [firstSample, legacySample, cancelledSample, overflowingSample]
+            "results": deterministicScoring ? [firstSample] : [firstSample, legacySample, cancelledSample, overflowingSample]
         ]
         let data = try JSONSerialization.data(withJSONObject: document, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: runs.appending(path: "\(runID).json"), options: .atomic)

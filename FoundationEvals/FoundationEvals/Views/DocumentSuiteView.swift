@@ -24,7 +24,7 @@ struct DocumentSuiteView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Suite from a document").font(.title2.weight(.semibold))
-                    Text("Import → choose coverage → generate → review → create")
+                    Text(nextStep)
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -85,6 +85,24 @@ struct DocumentSuiteView: View {
         }
         .onAppear { selectedCaseID = controller.draft?.cases.first?.id }
         .onDisappear { controller.cancel() }
+    }
+
+    /// Highlights the next unfinished decision, including drafts restored after closing the sheet.
+    private var nextStep: String {
+        guard let draft = controller.draft else { return "Choose a source file or reopen an exported document suite." }
+        if !draft.acceptedCases.isEmpty { return "Only accepted questions go into the new suite. Check coverage before creating it." }
+        if !draft.cases.isEmpty { return "Check each answer against its source and accept the questions you want to keep." }
+        if draft.selectedPassageIDs.isEmpty { return "Select the passages you want your questions to cover." }
+        guard let semanticJudge else { return "Choose a judge to check generated answers against the document." }
+        return Self.generationStep(approval: draft.semanticApprovalDigest, disclosure: semanticJudge.disclosureDigest)
+    }
+
+    /// Direct the user to consent again whenever the selected judge's disclosure changes.
+    static func generationStep(approval: String?, disclosure: String) -> String {
+        guard approval == disclosure else {
+            return "Review what the judge will receive, then turn on “Allow sending” to enable draft generation."
+        }
+        return "Generate drafts for the selected passages."
     }
 
     private var importPanel: some View {
@@ -177,7 +195,9 @@ struct DocumentSuiteView: View {
                     set: { controller.draft?.semanticApprovalDigest = $0 ? judge.disclosureDigest : nil; controller.persist() }))
                     .font(.caption)
             } else {
-                Text("Configure a judge in Settings → Judges, then select it here. Generation requires semantic review.")
+                Text(store.judgeConnections.isEmpty
+                     ? "Save and close this draft. Add a connection in Settings → Judges, then return to From document."
+                     : "Choose a connection above. Generation needs a judge to check the answers.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }.disabled(controller.isBusy)

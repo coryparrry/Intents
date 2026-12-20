@@ -365,7 +365,9 @@ struct SiriStudioView: View {
                     resultTitle: studio.resultTitle(result), showsAdvanced: showsAdvanced, actions: catalog?.actions ?? [])
             } else {
                 WorkspaceEmptyState(symbol: "chart.bar.doc.horizontal", title: "No result yet",
-                    detail: "Run a conversation to review Siri’s replies and the actions it called.")
+                    detail: "Run a conversation to review Siri’s replies and the actions it called. Use Advanced to open a saved run.",
+                    actionTitle: hasSelectedDraft ? "Edit conversation" : "Open conversations",
+                    action: { page = .conversations })
             }
         }.padding(24).frame(maxWidth: .infinity, alignment: .leading).workspaceSurface()
     }
@@ -376,17 +378,22 @@ struct SiriStudioView: View {
             Toggle("Show advanced controls", isOn: $showsAdvanced)
             Button("Test an action directly", action: returnToDirectAction).disabled(busy)
             Divider()
-            Button("Export Swift…") { export(swift: true) }.disabled(busy || studio.validationError != nil || !hasSelectedDraft)
-            Button("Export all scenarios as Swift…") { export(swift: true, all: true) }.disabled(busy || studio.allValidationError != nil)
-            Button("Open scenario document…") { open(.document) }.disabled(busy || catalog == nil)
-            Button("Export scenario document…") { export(swift: false) }.disabled(busy || studio.document == nil)
-            Button("Import result bundle…") { open(.result) }.disabled(busy || studio.document == nil)
-            Button("Open saved run…") { open(.run) }.disabled(busy || catalog == nil)
-            if studio.run != nil {
-                Button("Export verdict summary…") { exportEvidence(transcripts: false) }.disabled(busy)
-                Button("Export run with transcripts…") { exportEvidence(transcripts: true) }.disabled(busy)
+            Section("Generate tests") {
+                Button("Export Swift…") { export(swift: true) }.disabled(busy || studio.validationError != nil || !hasSelectedDraft)
+                Button("Export all scenarios as Swift…") { export(swift: true, all: true) }.disabled(busy || studio.allValidationError != nil)
             }
-            Divider()
+            Section("Scenarios") {
+                Button("Open scenario document…") { open(.document) }.disabled(busy || catalog == nil)
+                Button("Export scenario document…") { export(swift: false) }.disabled(busy || studio.document == nil)
+            }
+            Section("Results") {
+                Button("Import result bundle…") { open(.result) }.disabled(busy || studio.document == nil)
+                Button("Open saved run…") { open(.run) }.disabled(busy || catalog == nil)
+                if studio.run != nil {
+                    Button("Export verdict summary…") { exportEvidence(transcripts: false) }.disabled(busy)
+                    Button("Export run with transcripts…") { exportEvidence(transcripts: true) }.disabled(busy)
+                }
+            }
             Button("Run all conversations") { start(all: true) }
                 .help(studio.allValidationError ?? prerequisite ?? "Run every conversation")
                 .disabled(busy || guideStep == .app || prerequisite != nil || studio.allValidationError != nil)

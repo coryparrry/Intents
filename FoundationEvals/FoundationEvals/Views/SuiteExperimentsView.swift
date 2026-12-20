@@ -123,9 +123,22 @@ private struct ExperimentRow: View {
             Text("\(experiment.executionOrder.count) samples across current and proposed instructions")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text(experiment.candidate.instructions)
-                .font(.callout)
-                .lineLimit(3)
+            DisclosureGroup("Compare instructions") {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Original").font(.subheadline.weight(.semibold))
+                    Text(experiment.current.instructions.isEmpty ? "No shared instructions" : experiment.current.instructions)
+                    Divider()
+                    Text("Proposed").font(.subheadline.weight(.semibold))
+                    Text(experiment.candidate.instructions)
+                }
+                .font(.callout).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12).workspaceInset()
+            }
+            if experiment.runIDs.count == 2 && experiment.decision == nil {
+                Text("Adopt candidate replaces the suite’s shared instructions. Other decisions leave them as they are.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             if experiment.runIDs.count == 2,
                let current = store.run(with: experiment.runIDs[0]),
                let candidate = store.run(with: experiment.runIDs[1]) {

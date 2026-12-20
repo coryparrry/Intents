@@ -438,8 +438,11 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         selectSetup("Model")
         let provider = app.popUpButtons["Model provider"]
         XCTAssertTrue(provider.waitForExistence(timeout: 3))
+        scrollIntoView(provider)
         provider.click()
-        app.menuItems["Custom local HTTP model"].click()
+        let custom = app.menuItems["Custom local HTTP model"]
+        XCTAssertTrue(custom.waitForExistence(timeout: 3))
+        custom.click()
 
         let endpoint = app.textFields["Custom provider endpoint"]
         XCTAssertTrue(endpoint.waitForExistence(timeout: 3))

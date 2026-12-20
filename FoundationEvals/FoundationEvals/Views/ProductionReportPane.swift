@@ -12,6 +12,15 @@ enum ProductionCohortDisplay {
     }
 }
 
+enum ProductionCostDisplay {
+    /// Formats the recorded cost and the number of responses with missing charges.
+    static func summary(amount: Double, completed: Int, missing: Int) -> String {
+        let total = amount == 0 && missing == completed ? "Unavailable" : String(format: "$%.4f", amount)
+        if missing > 0 { return "\(total) · partial · \(missing) missing" }
+        return completed == 0 && amount > 0 ? "\(total) · partial" : total
+    }
+}
+
 struct ProductionReportPane: View {
     @Bindable var model: ProductionWorkspaceStore
     @State private var search = ""
@@ -22,17 +31,46 @@ struct ProductionReportPane: View {
         VStack(alignment: .leading, spacing: 16) {
             if let report = model.report {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack { Text(report.job.name).font(.headline); Spacer(); Text(gateName(report.exitCode)).font(.callout.weight(.semibold)) }
-                    Text("\(report.completed) of \(report.planned) saved · \(report.counts.passed) passed · \(report.counts.failed) failed · \(report.counts.errors) errors · \(report.counts.unscored) unscored · \(report.counts.uncertain) uncertain").font(.callout)
-                    Text("Pass rate \(rate(report.counts.passRate)) · \(report.counts.distinctSources) distinct sources").font(.callout)
+                    HStack {
+                        Text(report.job.name).font(.title3.weight(.semibold))
+                        Spacer()
+                        Button("Manage batch") { model.pane = .jobs }
+                        Button("View results") { model.pane = .review }
+                    }
+                    Divider()
+                    HStack(alignment: .top, spacing: 12) {
+                        WorkspaceStatusMark(state: report.phase != "completed" || report.exitCode == 20 ? .attention :
+                                                report.exitCode == 0 ? .passed : .failed, size: 26)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(gateName(report.exitCode)).font(.headline)
+                            Text("\(report.phase.capitalized) · \(report.completed) of \(report.planned) saved · Minimum pass rate \(rate(report.job.configuration.gate.minimumPassRate))")
+                                .foregroundStyle(.secondary)
+                            ForEach(report.issues, id: \.self) { Text($0).font(.callout) }
+                        }
+                    }
+                    WorkspaceFlowLayout(spacing: 26, lineSpacing: 10) {
+                        WorkspaceFigure(title: "Scored pass rate", value: rate(report.counts.passRate))
+                        WorkspaceFigure(title: "Passed", value: report.counts.passed.formatted())
+                        WorkspaceFigure(title: "Failed", value: report.counts.failed.formatted())
+                        WorkspaceFigure(title: "Errors", value: report.counts.errors.formatted())
+                        WorkspaceFigure(title: "Unscored", value: report.counts.unscored.formatted())
+                        WorkspaceFigure(title: "Uncertain", value: report.counts.uncertain.formatted())
+                    }
+                    Text("\(report.counts.distinctSources) distinct sources · Only passes and failures count toward the rate. Repeated trials can come from the same source.")
+                        .font(.callout).foregroundStyle(.secondary)
                     Text(ProductionResultPresentation.sourcePassRateSummary(report))
                         .font(.callout).accessibilityIdentifier("Batch source pass rate")
                     Text(report.samplingNotice).font(.callout).foregroundStyle(.secondary)
-                    Text("P95 latency \(report.p95UpperMilliseconds.map { String(format: "%.0f ms (upper estimate)", $0) } ?? "Unavailable") · Reported cost $\(String(format: "%.4f", report.reportedCost)) · \(report.missingCostCount) costs unavailable").font(.caption).foregroundStyle(.secondary)
+                    LabeledContent("P95 latency", value: report.p95UpperMilliseconds.map { String(format: "%.0f ms (upper estimate)", $0) } ?? "Unavailable")
+                    LabeledContent("Reported cost", value: ProductionCostDisplay.summary(
+                        amount: report.reportedCost, completed: report.completed, missing: report.missingCostCount))
                     if let before = report.baselinePassRate {
                         Text(ProductionResultPresentation.baselineComparison(before: before, after: report.counts.passRate)).font(.callout)
                     }
-                    ForEach(report.issues, id: \.self) { Text($0).font(.callout).foregroundStyle(.secondary) }
+                    Divider()
+                    if report.baselineApproval == nil {
+                        Text(approvalGuidance(report)).font(.callout).foregroundStyle(.secondary)
+                    }
                     HStack {
                         Button("Export evidence…") { model.export() }.buttonStyle(.bordered)
                         Button("Approve as baseline…", systemImage: "checkmark.seal") {
@@ -47,7 +85,12 @@ struct ProductionReportPane: View {
                     WorkspacePanelHeader("Cohorts", count: report.cohorts.count)
                     WorkspaceSearchField(prompt: "Find a cohort", text: $search, identifier: "Search batch cohorts").padding(.horizontal,18).padding(.bottom,12)
                     Divider()
-                    ForEach(ProductionCohortDisplay.visibleKeys(Array(report.cohorts.keys), search: search, expanded: showsMoreCohorts), id: \.self) { key in
+                    let keys = ProductionCohortDisplay.visibleKeys(Array(report.cohorts.keys), search: search, expanded: showsMoreCohorts)
+                    if keys.isEmpty {
+                        Text(search.isEmpty ? "This batch has no groups to compare." : "No groups match this search.")
+                            .foregroundStyle(.secondary).padding(18)
+                    }
+                    ForEach(keys, id: \.self) { key in
                         if let cohort = report.cohorts[key] {
                             HStack {
                                 VStack(alignment: .leading, spacing: 3) { Text(key).font(.callout.weight(.medium)); Text("\(cohort.samples) trials · \(cohort.distinctSources) sources · \(cohort.errors) errors · \(cohort.unscored + cohort.uncertain) need review").font(.caption).foregroundStyle(.secondary) }
@@ -76,7 +119,10 @@ struct ProductionReportPane: View {
                     .workspaceSurface()
             }
         }
-        .onChange(of: model.report?.job.id) { _, _ in showsMoreCohorts = false }
+        .onChange(of: model.report?.job.id) { _, _ in
+            showsMoreCohorts = false
+            search = ""
+        }
         .alert("Approve this evidence as a baseline?", isPresented: Binding(get: { approvalReport != nil }, set: { if !$0 { approvalReport = nil } })) {
             TextField("Review note", text: $approvalNote)
             Button("Cancel", role: .cancel) { approvalReport = nil }
@@ -88,6 +134,15 @@ struct ProductionReportPane: View {
             Text("Approval applies to this batch's saved results and review history. Further reviews or control changes require approval again.")
         }
     }
+    /// Describes baseline eligibility separately from comparison with an older baseline.
+    private func approvalGuidance(_ report: ProductionReport) -> String {
+        if model.runningJobID != nil { return "Wait for the running batch to finish before approving evidence." }
+        if report.baselineEligible != true {
+            return "Approval needs a completed batch with no errors, no active work and passing checks on its own results."
+        }
+        return "Approval saves this evidence as a reference for future comparisons. It does not approve a release."
+    }
+
     /// Formats a fractional score as a percentage, using an unscored label when absent.
     private func rate(_ value: Double?) -> String { value.map { String(format: "%.1f%%", $0*100) } ?? "Unscored" }
     /// Translates production exit codes into their release-policy or execution-gate outcome labels.

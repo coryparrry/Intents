@@ -5,6 +5,77 @@ import SwiftUI
 
 @MainActor
 struct WorkspacePresentationTests {
+    /// Match the import instructions to the expected-answer check applied on save.
+    @Test(arguments: ScoringMode.allCases)
+    func importRequirements(mode: ScoringMode) {
+        let message = CaseImportView.instructions(for: mode)
+        #expect(message.contains("expected answer") == mode.needsExpected)
+        #expect(message.contains("Only the prompt") != mode.needsExpected)
+    }
+
+    /// A previous judge's approval cannot authorize a new disclosure.
+    @Test(arguments: [nil, "old", "current"] as [String?])
+    func documentGenerationInstructions(approval: String?) {
+        let instruction = DocumentSuiteView.generationStep(approval: approval, disclosure: "current")
+        #expect(instruction.contains("Allow sending") == (approval != "current"))
+    }
+
+    /// The menu command reveals only a newly inserted case, including at the suite capacity boundary.
+    @Test(arguments: [0, 1, 25, 99, 100])
+    func menuCaseSelectionRequiresInsertion(count: Int) throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        store.selection = .evaluations
+        store.draftSuite.cases = (0..<count).map {
+            EvaluationCase(name: "Example \($0)", prompt: "Check", expected: "Answer")
+        }
+        store.addCase(revealInEditor: true)
+        if count < EvaluationStore.maximumCases {
+            #expect(store.draftSuite.cases.count == count + 1)
+            #expect(store.caseToReveal == store.draftSuite.cases.last?.id)
+            #expect(store.selection == .suite)
+        } else {
+            #expect(store.caseToReveal == nil)
+            #expect(store.selection == .evaluations)
+        }
+    }
+
+    /// Every editor tab must identify its own sidebar destination without overriding another workspace.
+    @Test(arguments: SuiteEditorPage.allCases)
+    func editorSelectionFollowsVisiblePage(page: SuiteEditorPage) {
+        for source in [SidebarSelection.suite, .evaluations] {
+            let destination = page.sidebarSelection(from: source)
+            #expect(destination == (page == .review ? .evaluations : .suite))
+        }
+        for other in [SidebarSelection.overview, .batchRuns, .traces, .appIntentTesting, .run(UUID())] {
+            #expect(page.sidebarSelection(from: other) == other)
+        }
+    }
+
+    /// Losing a report must never prevent stopping a remote job or enable local execution.
+    @Test(arguments: [nil, "pending", "paused", "completed", "cancelled"] as [String?])
+    func savedJobControlsSeparateStoppingFromStarting(phase: String?) {
+        let controls = ProductionJobControls(phase: phase)
+        #expect(controls.canPause == (phase == nil || phase == "pending"))
+        #expect(controls.canCancel == (phase != "completed" && phase != "cancelled"))
+        #expect(controls.canStart == (phase == "pending" || phase == "paused"))
+    }
+
+    /// A billed retry can survive even when no committed response has a price.
+    @Test(arguments: [0, 1, 2, 10, 100])
+    func partialBatchCostPreservesRecordedCharges(completed: Int) {
+        for missing in 0...completed {
+            for amount in [0.0001, 0.25, 37.5] {
+                let text = ProductionCostDisplay.summary(amount: amount, completed: completed, missing: missing)
+                #expect(text.contains(String(format: "$%.4f", amount)))
+                #expect(text.contains("partial") == (missing > 0 || completed == 0))
+            }
+        }
+        let unknown = ProductionCostDisplay.summary(amount: 0, completed: completed, missing: completed)
+        #expect(unknown.contains("Unavailable"))
+    }
+
     /// Keeps overview counters and chart outcomes aligned with selected assessments, including original errors and invalid judge evidence.
     @Test(arguments: ["passed", "failed", "unscored", "subjectError", "judgeError", "missingAssessment", "duplicateAssessment"])
     func overviewOutcomeReductionPreservesAssessmentSemantics(scenario: String) throws {

@@ -16,6 +16,7 @@ enum SuiteReviewPage: String, WorkspacePane {
 
 struct SuiteReviewView: View {
     @Bindable var store: EvaluationStore
+    let showRuns: () -> Void
     let showCases: (UUID) -> Void
     let showCompare: () -> Void
     @State private var page = SuiteReviewPage.samples
@@ -27,16 +28,29 @@ struct SuiteReviewView: View {
         WorkspacePaneLayout(heading: "Review", selection: $page) {
             switch page {
             case .samples:
-                ReviewSamplesPane(store: store, selectedID: $selectedSampleID, selectedTag: $selectedTag, filter: $filter,
+                if store.reviewProjection.samples.isEmpty {
+                    WorkspaceEmptyState(symbol: "text.bubble", title: "Choose a saved output",
+                                        detail: "Run this suite or collect app responses first. You can then record a verdict for each output.",
+                                        actionTitle: "Show runs", action: showRuns)
+                        .workspaceSurface()
+                } else {
+                    ReviewSamplesPane(store: store, selectedID: $selectedSampleID, selectedTag: $selectedTag, filter: $filter,
                                   showCases: showCases, showCompare: showCompare)
+                }
             case .patterns:
-                ReviewPatternsPane(store: store) { tag, sample in
+                ReviewPatternsPane(store: store, showSamples: showSamples) { tag, sample in
                     selectedTag = tag; selectedSampleID = sample.id; filter = .failed; page = .samples
                 }
             case .judges:
-                ReviewJudgeChecksPane(store: store)
+                ReviewJudgeChecksPane(store: store, showSamples: showSamples)
             }
         }
+    }
+    /// Restores the full review queue when arriving from an empty follow-up page.
+    private func showSamples() {
+        selectedTag = nil
+        filter = .all
+        page = .samples
     }
 }
 
@@ -94,6 +108,8 @@ private struct ReviewSamplesPane: View {
                     .fixedSize().accessibilityIdentifier("Review filter")
                 Toggle("Diverse order", isOn: $diverse).toggleStyle(.checkbox)
                 Spacer()
+                Text("\(projection.currentAnnotationsByID.count) of \(projection.samples.count) reviewed")
+                    .monospacedDigit().foregroundStyle(.secondary)
             }
             Text("Diverse order mixes cases, models and locales. It does not estimate a production failure rate.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -112,10 +128,14 @@ private struct ReviewSamplesPane: View {
                     ReviewSampleEditor(store: store, sample: sample, showCases: showCases, showCompare: showCompare)
                         .id(sample.id + sample.sourceDigest)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    WorkspaceEmptyState(symbol: "text.bubble", title: "Choose a saved output",
-                                        detail: projection.samples.isEmpty ? "Run a suite or collect app feature responses to start reviewing." : "Select a sample to review its output and captured evidence.")
-                        .frame(maxWidth: .infinity).workspaceSurface()
+                } else if samples.isEmpty {
+                    WorkspaceEmptyState(symbol: "line.3.horizontal.decrease.circle", title: "No matching outputs",
+                                        detail: "Clear the search, verdict and tag to see all saved outputs.",
+                                        actionTitle: "Clear filters") {
+                        search = ""
+                        selectedTag = nil
+                        filter = .all
+                    }.workspaceSurface()
                 }
             }
         }

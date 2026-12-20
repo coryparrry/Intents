@@ -75,6 +75,10 @@ struct ReviewSampleEditor: View {
                 Picker("Human verdict", selection: $verdict) {
                     ForEach(EvaluationReviewVerdict.allCases) { Text($0.title).tag($0).disabled($0 != .needsEvidence && !sample.sample.hasCompleteSubjectEvidenceForJudging) }
                 }.accessibilityIdentifier("Human verdict")
+                if !sample.sample.hasCompleteSubjectEvidenceForJudging {
+                    Text("Evidence is incomplete. You can record what’s missing, but a pass or failure needs a complete response.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 Text("What went right or wrong?").font(.subheadline)
                 TextEditor(text: $note).workspaceTextWell(minHeight: 104).accessibilityIdentifier("Review note").accessibilityLabel("Review note")
                 TextField("Failure tags, separated by commas", text: $tags).accessibilityIdentifier("Review tags")
@@ -85,7 +89,13 @@ struct ReviewSampleEditor: View {
                     Button("Save review") { perform { try store.saveReview(makeAnnotation()); try store.reviewDrafts.clear(draftKey) } }
                         .buttonStyle(.borderedProminent).disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !isDirty)
                         .accessibilityIdentifier("Save review")
-                    if annotation != nil && !isDirty { Label("Saved", systemImage: "checkmark").font(.caption).foregroundStyle(.secondary) }
+                    if annotation != nil && !isDirty {
+                        Label("Saved", systemImage: "checkmark").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                             ? "Add a note to save your verdict." : "Draft only · Save to count this review.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     Spacer()
                 }
                 Button(showsJudge ? "Hide AI judgment" : "Reveal AI judgment") { showsJudge.toggle() }.buttonStyle(.borderless)
@@ -94,7 +104,10 @@ struct ReviewSampleEditor: View {
                     ReviewEvidenceBlock(title: "Automated judgment: \(result.status.rawValue)", text: result.rationale ?? "No automated explanation recorded.")
                     if let trace = result.judgeTrace { JudgeEvidenceSection(trace: trace) }
                 }
-                HStack {
+                Divider()
+                Text("Save a pass or failure to test a judge. You can also turn a saved failure into a regression case.")
+                    .font(.callout).foregroundStyle(.secondary)
+                WorkspaceFlowLayout(spacing: 8, lineSpacing: 8) {
                     Button("Create regression case", systemImage: "plus.square") { showsPromotion = true }
                         .disabled(annotation?.verdict != .failed || isDirty || store.isRunning || store.isReassessing)
                         .accessibilityIdentifier("Create regression case")
