@@ -316,6 +316,18 @@ struct TutorialTests {
         #expect(DebuggerPreview(draft).problem?.contains("Review") == false)
     }
 
+    /// The lesson must teach the same question and exact answer as the visible Try a prompt button.
+    @Test func firstGuideTeachesStarter() throws {
+        let lesson = TutorialGuide.firstTest.steps
+        let sample = try #require(EvaluationStarterPack.firstCheck.makeSuite().cases.first)
+        #expect(lesson[0].detail.contains("Ask the model"))
+        #expect(lesson[0].detail.contains("Try a prompt"))
+        #expect(lesson[0].check.contains("Next"))
+        #expect(lesson[0].check.contains(sample.expected))
+        #expect(lesson[2].detail.contains(sample.expected))
+        #expect(lesson[4].detail.contains(sample.expected))
+    }
+
     /// Each workspace is represented and the common control names remain discoverable.
     @Test func catalogCoverage() {
         let guides = TutorialGuide.all
