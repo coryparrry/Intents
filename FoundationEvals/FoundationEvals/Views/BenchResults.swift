@@ -58,7 +58,7 @@ struct BenchResults: View {
                         Text(mode.rawValue).tag(mode)
                     }
                 }
-            }.labelsHidden().fixedSize()
+            }.labelsHidden().fixedSize().accessibilityIdentifier("Comparison filter")
         }
         let pairs = Self.rows(in: report, matching: filter)
         if pairs.isEmpty {

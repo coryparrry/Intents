@@ -56,6 +56,7 @@ struct PlaygroundJSONTests {
         draft.features.outputFields = [.init(name: key, type: .string)]
         let source = try draft.swiftSource(for: .general)
         #expect(source.contains("schema: schema"))
+        #expect(source.contains("\\\"\(key)\\\":"))
         #expect(!source.contains("@Guide(key:"))
         #expect(throws: BenchError.self) { try PlaygroundJSON.swiftType(for: draft.features.outputFields) }
     }

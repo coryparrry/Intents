@@ -75,10 +75,7 @@ struct BenchView: View {
                     .disabled(session.busy)
             } else if let report = session.report {
                 BenchResults(report: report, running: session.running) { number in
-                    prepare {
-                        let recipe = try report.reproduction(example: number)
-                        return BenchExport(data: try recipe.json(), type: .json, filename: "example-\(number).json")
-                    }
+                    prepare { try BenchExport(report: report, example: number) }
                 }
                 .disabled(session.importing)
             }
@@ -166,6 +163,12 @@ struct BenchExport: FileDocument {
         self.data = data
         self.type = type
         self.filename = filename
+    }
+
+    /// Export the chosen example from the displayed report, even when the draft has changed.
+    init(report: BenchReport, example: Int) throws {
+        let recipe = try report.reproduction(example: example)
+        self.init(data: try recipe.json(), type: .json, filename: "example-\(example).json")
     }
 
     /// Imports use the bounded recipe reader instead.

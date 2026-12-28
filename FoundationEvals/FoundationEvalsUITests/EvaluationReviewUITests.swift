@@ -868,6 +868,25 @@ extension EvaluationReviewUITests {
         try check(app)
     }
 
+    /// Filter a two-pair report and inspect the clipboard and the bytes handed to the save panel.
+    @MainActor
+    func testComparisonResultActions() throws {
+        try withReviewFixture("comparison") { app in
+            let picker = app.popUpButtons["Comparison filter"]
+            XCTAssertTrue(picker.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Example 1"].exists)
+            picker.click()
+            app.menuItems["Regressions"].click()
+            XCTAssertTrue(app.staticTexts["Example 1"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Example 2"].waitForExistence(timeout: 5))
+            tryPlaygroundAction("Copy summary", in: app)
+            tryPlaygroundAction("Verify clipboard", in: app)
+            XCTAssertTrue(app.staticTexts["Summary matches"].waitForExistence(timeout: 5))
+            tryPlaygroundAction("Save example…", in: app)
+            XCTAssertTrue(app.staticTexts["Saved second example only"].waitForExistence(timeout: 5))
+        }
+    }
+
     /// Exercise the real status card with a controlled completion, independent of cloud entitlements.
     @MainActor
     func testCloudStatusWhileRefreshing() throws {

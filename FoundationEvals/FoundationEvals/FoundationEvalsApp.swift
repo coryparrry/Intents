@@ -174,7 +174,7 @@ struct FoundationEvalsApp: App {
             #if DEBUG
             if Self.acceptanceStorageDirectory != nil,
                let scenario = ProcessInfo.processInfo.environment["INTENTS_REVIEW_FIXTURE"],
-               ["cloud", "batch", "error", "interrupted"].contains(scenario) {
+               ["cloud", "batch", "error", "interrupted", "comparison"].contains(scenario) {
                 ReviewControlFixture(scenario: scenario, store: store)
             } else {
                 workspace
