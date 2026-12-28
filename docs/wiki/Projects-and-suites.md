@@ -42,7 +42,13 @@ Intents saves suite edits automatically. Before you leave the suite, read the sa
 
 The case field has a different label for each scoring method. **Exact text** uses **Expected response**. **Contains text** uses **Required text**. **AI rubric** has an optional **Reference answer**. **Collect only** has no expected-text field.
 
-Use **Field checks** for exact checks on fields in structured JSON. A case can also have **Conversation** settings for more than one turn. Read [Models, scoring, and tools](Models-scoring-and-tools.md) before you combine field checks, tools, and an AI rubric.
+In **Cases**, select the case and expand **More options** below the latest response. You can then do any of the following.
+
+- Use **Rewrite** or **Grammar** to preview a change to the prompt. Compare the suggestion with the original before choosing **Keep** or **Discard**.
+- Open **Field checks → Add Assertion** to verify structured JSON. For example, use the pointer `/city` and the JSON string `"Paris"` for an equality check. Keep the quotes.
+- Open **Conversation setup → Add Turn** to supply earlier messages. The case prompt remains the final scored turn.
+
+Read [Models, scoring, and tools](Models-scoring-and-tools.md) before you combine field checks, tools, and an AI rubric.
 
 ## Import many cases
 

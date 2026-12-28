@@ -35,6 +35,9 @@ struct ContentView: View {
         .background { SuiteAutosaveObserver(store: store) }
         .focusedSceneValue(tutorial)
         .environment(\.guideControl, tutorial.active?.step.target)
+        .onChange(of: discovery.scanning || !playground.canLeaveForTutorialAction) { _, busy in
+            if !busy { tutorial.blocked = false }
+        }
         .onChange(of: tutorial.pending) { openTutorialChoice() }
         .onChange(of: store.selectedProjectID) {
             tutorial.changedProject()
@@ -75,7 +78,7 @@ struct ContentView: View {
     /// Navigate this window only. Existing editors still own any replacement confirmation.
     private func openTutorialChoice() {
         guard let action = tutorial.takeRequest(),
-              let selection = playground.follow(action, tutorial: tutorial, from: store.selection) else { return }
+              let selection = playground.follow(action, tutorial: tutorial, from: store.selection, discovery: discovery) else { return }
         if case .run(let id) = selection, store.run(with: id) == nil {
             store.selection = .suite
         } else {
@@ -99,9 +102,11 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
         } detail: {
             VStack(spacing: 0) {
-                if tutorial.blocked {
+                if tutorial.blocked && (discovery.scanning || !playground.canLeaveForTutorialAction) {
                     HStack {
-                        Text("Finish or stop your Playground task before opening the tutorial.")
+                        Text(discovery.scanning
+                             ? "Wait for Project discovery to finish scanning before opening Tutorials."
+                             : "Finish or stop your Playground task before opening Tutorials.")
                         Spacer()
                         Button("Dismiss") { tutorial.blocked = false }
                     }.padding()

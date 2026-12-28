@@ -318,8 +318,11 @@ extension PlaygroundSession {
 
     /// Route only after an explicit choice. Loading a sample uses the ordinary replacement gates.
     func follow(_ destination: WorkspaceTutorial.Destination, tutorial: WorkspaceTutorial,
-                from selection: SidebarSelection = .overview) -> SidebarSelection? {
-        guard canLeaveForTutorialAction else { tutorial.blocked = true; return nil }
+                from selection: SidebarSelection = .overview, discovery: ProjectDiscovery? = nil) -> SidebarSelection? {
+        guard discovery?.scanning != true, canLeaveForTutorialAction else {
+            tutorial.blocked = true
+            return nil
+        }
         let source = tutorial.origin ?? selection
         let origin = TutorialTool.current(source, mode: tutorial.walking ? tutorial.mode : mode)
         tutorial.pause()

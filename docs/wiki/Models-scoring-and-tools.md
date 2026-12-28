@@ -21,7 +21,7 @@ For **AI rubric**, write one observable requirement per line. You can add up to 
 
 You can use a standalone `exact: "text"` requirement for exact equality within a rubric. Read AI judgments against examples that a person reviewed before you use them as a release gate.
 
-Set **Repetitions** from 1 to 5. If a run exceeds a suite or sample limit, read its readiness message. Use case-level **Field checks** for exact checks on structured JSON.
+Set **Repetitions** from 1 to 5. If a run exceeds a suite or sample limit, read its readiness message. Use **Cases → More options → Field checks** for exact checks on structured JSON.
 
 ## Select a model
 
@@ -58,7 +58,7 @@ Custom, reference, image, and Spotlight tools share the **Tool call limit per sa
 
 ## Set output, sessions, and performance
 
-- **Setup → Structured output** defines fields for generated JSON. You can set objects, arrays, choices, optional values, and constraints. With no fields, the model returns ordinary text. Add case-level Field checks for fields that must pass.
+- **Setup → Structured output** defines fields for generated JSON. You can set objects, arrays, choices, optional values, and constraints. With no fields, the model returns ordinary text. Use **Cases → More options → Field checks → Add Assertion** for fields that must pass.
 - **Setup → Session profile** sets behavior across model turns. It can require a tool before the final answer. It can also give instructions after a tool finishes. Read the trace to see the actual calls.
 - **Setup → Performance** can show partial response text and request prewarming. Time to first visible content means the first nonempty display update. It is not an exact first-token time. Prewarming does not guarantee lower latency.
 

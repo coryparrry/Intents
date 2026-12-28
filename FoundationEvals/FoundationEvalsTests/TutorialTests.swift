@@ -337,6 +337,10 @@ struct TutorialTests {
             #expect(guides.contains { $0.id == id && $0.matches(query) })
         }
         #expect(!guides.contains { $0.matches("SQZnotacontrol") })
+        for id in ["conversation", "turns"] {
+            #expect(guides.first { $0.id == id }?.steps.contains { $0.detail.contains("More options → Conversation setup") } == true)
+        }
+        #expect(guides.first { $0.id == "fields" }?.steps.contains { $0.detail.contains("More options → Field checks") } == true)
         #expect(guides.first { $0.id == "review" }?.steps.last?.target == .promote)
         #expect(guides.first { $0.id == "patterns" }?.steps.first?.target == .saveReview)
     }
@@ -436,8 +440,13 @@ struct TutorialTests {
         discovery.inspect(directory)
         defer { discovery.clear() }
         #expect(discovery.scanning)
-        let route = session.follow(.tools, tutorial: tutorial, from: .discovery)
+        let route = session.follow(.tools, tutorial: tutorial, from: .discovery, discovery: discovery)
         #expect(route == nil)
         #expect(!tutorial.showingTools && tutorial.blocked)
+        #expect(session.follow(.walkthrough, tutorial: tutorial, from: .discovery, discovery: discovery) == nil)
+        #expect(discovery.scanning && discovery.selection == directory)
+        discovery.clear()
+        #expect(session.follow(.tools, tutorial: tutorial, from: .discovery, discovery: discovery) == .overview)
+        #expect(tutorial.showingTools && !tutorial.blocked)
     }
 }
