@@ -62,7 +62,7 @@ In a development build, choose **Playground → Single prompt → Start from JSO
 
 To replace a shape later, use **Settings → Structured output → Start from JSON**. Review optional properties and numeric types. A missing or null property becomes optional if another object supplies its type. Give arrays a representative item. All-null, empty and incompatible shapes need a clearer sample. Use up to 32 KiB of JSON, eight fields per object, four levels and 32 schema nodes. Field names must use letters, digits and underscores and cannot start with a digit.
 
-Choose **View Swift** to copy a complete generation function. With a schema and no prompt, the function takes a prompt argument. Simple objects and arrays generate typed Swift. More advanced shapes, such as constrained numbers and reusable definitions, use the encoded generation schema and return `GeneratedContent`. Review generated code and any embedded text before adding it to your project.
+Choose **View Swift** to copy a complete generation function. With a schema and no prompt, the function takes a prompt argument. Simple objects and arrays generate typed Swift. Swift keywords use backticks to preserve the JSON key. For fields that conflict with generated members such as `generatedContent`, use **Use fields → View Swift**. These names, constrained numbers and reusable definitions use the encoded generation schema and return `GeneratedContent`. Review generated code and any embedded text before adding it to your project.
 
 ## Inspect an Xcode project
 

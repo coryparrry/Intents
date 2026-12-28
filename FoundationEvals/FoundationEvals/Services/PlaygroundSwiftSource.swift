@@ -71,7 +71,9 @@ private struct PlaygroundOutputSource {
 
     /// Avoid silently dropping a constraint, a choice, a custom null policy or a reusable definition.
     private static func supported(_ field: EvaluationSchemaField) -> Bool {
-        guard field.constraints == .init(), !field.representNilExplicitlyInGeneratedContent else { return false }
+        guard field.constraints == .init(), !field.representNilExplicitlyInGeneratedContent,
+              !["_", "self", "Self", "generatedContent", "generationSchema", "partiallyGenerated",
+                "PartiallyGenerated", "description", "hashValue"].contains(field.name) else { return false }
         switch field.type {
         case .string, .integer, .number, .boolean: return true
         case .array, .object: return !field.children.isEmpty && field.children.allSatisfy(supported)
@@ -84,35 +86,33 @@ private struct GenerableSource {
     var declarations = ""
     private var nextObject = 0
 
-    /// Emit nested types before their owner, using compiler-safe synthetic names for unusual JSON keys.
+    /// Emit nested types before their owner and keep each reviewed JSON key as its property name.
     mutating func declare(_ fields: [EvaluationSchemaField], name: String, description: String = "") {
         var properties = [String]()
-        for (index, field) in fields.enumerated() {
+        for field in fields {
             let type = swiftType(field)
-            let identifier = Self.property(field.name, index: index)
-            var guide = [String]()
-            if identifier != field.name { guide.append("key: " + BenchRecipe.literal(field.name)) }
-            if !field.description.isEmpty { guide.append("description: " + BenchRecipe.literal(field.description)) }
-            if !guide.isEmpty { properties.append("    @Guide(\(guide.joined(separator: ", ")))") }
+            let identifier = Self.property(field.name)
+            if !field.description.isEmpty {
+                properties.append("    @Guide(description: \(BenchRecipe.literal(field.description)))")
+            }
             properties.append("    var \(identifier): \(type)\(field.isOptional ? "?" : "")")
         }
         let metadata = description.isEmpty ? "" : "(description: \(BenchRecipe.literal(description)))"
         declarations += "@Generable\(metadata)\nstruct \(name) {\n" + properties.joined(separator: "\n") + "\n}\n\n"
     }
 
-    /// Validate ordinary property spelling independently of schema validation. Remap Swift keywords and macro members.
-    private static func property(_ key: String, index: Int) -> String {
+    /// Preserve the validated wire name without requiring the newer Guide key argument.
+    private static func property(_ key: String) -> String {
         let reserved: Set<String> = [
             "associatedtype", "class", "deinit", "enum", "extension", "fileprivate", "func", "import", "init", "inout",
             "internal", "let", "open", "operator", "private", "precedencegroup", "protocol", "public", "rethrows",
             "static", "struct", "subscript", "typealias", "var", "break", "case", "catch", "continue", "default",
             "defer", "do", "else", "fallthrough", "for", "guard", "if", "in", "repeat", "return", "switch",
             "where", "while", "as", "any", "false", "is", "nil", "self", "some", "super", "throw", "throws",
-            "true", "try", "await", "async", "isolated", "nonisolated", "generatedContent", "generationSchema",
-            "partiallyGenerated", "description", "hashValue", "type", "actor", "macro", "package", "borrowing", "consuming"
+            "true", "try", "await", "async", "isolated", "nonisolated",
+            "type", "sending", "actor", "macro", "package", "borrowing", "consuming"
         ]
-        guard key.wholeMatch(of: /[a-z][A-Za-z0-9_]*/) != nil, !reserved.contains(key) else { return "_value\(index + 1)" }
-        return key
+        return reserved.contains(key) ? "`\(key)`" : key
     }
 
     /// The source builder is only used after validating the complete schema and array item count.
