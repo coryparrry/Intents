@@ -19,11 +19,16 @@ struct PlaygroundBudget: View {
         let capacity: Int
     }
 
+    /// Filling the context exactly is allowed. Reserve the entire requested reply before generation.
+    static func exceedsContext(tokens: Int, replyLimit: Int, capacity: Int) -> Bool {
+        tokens > capacity - replyLimit
+    }
+
     var body: some View {
         let input = Input(instructions: instructions, prompt: prompt)
         VStack(alignment: .leading, spacing: 4) {
             if let count, count.input == input {
-                let over = count.tokens + limit > count.capacity
+                let over = Self.exceedsContext(tokens: count.tokens, replyLimit: limit, capacity: count.capacity)
                 Label("\(count.tokens) text + \(limit) max reply · \(count.capacity) context tokens",
                       systemImage: over ? "exclamationmark.triangle" : "gauge.with.dots.needle.50percent")
                     .foregroundStyle(over ? Color.orange : .secondary)

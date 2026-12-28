@@ -48,6 +48,13 @@ extension DebugReport {
               capture.candidates == capture.screens.map({ $0.patch.instruction }),
               let selected = capture.screens.last, selected.passed, selected.patch.instruction == capture.instruction
         else { throw unavailable }
+        // The selected patch must have passed the reduced failure and then the control.
+        guard let reduced = report.reduced else { throw unavailable }
+        for (trial, cell) in zip(selected.attempts, [reduced, report.cells[0]]) {
+            guard trial.example == cell.id + 1, trial.side == .b, trial.repetition == 1,
+                  trial.error == nil, let reply = trial.reply,
+                  plan.recipe.check.score(reply, expected: cell.expected) == .passed else { throw unavailable }
+        }
         for (cell, stored) in zip(report.cells, capture.cells) {
             guard cell.id == stored.id, cell.input.utf8.elementsEqual(stored.input.utf8),
                   cell.expected == stored.expected, cell.verification == stored.verification else { throw unavailable }

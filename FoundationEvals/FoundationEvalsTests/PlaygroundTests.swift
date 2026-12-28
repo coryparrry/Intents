@@ -5,6 +5,17 @@ import Testing
 
 @MainActor
 struct PlaygroundTests {
+    /// Warn only when the combined text and requested reply exceed the model's capacity.
+    @Test(arguments: [1, 512, 4096])
+    func tokenBudget(reply: Int) {
+        let space = 4096 - reply
+        #expect(!PlaygroundBudget.exceedsContext(tokens: space, replyLimit: reply, capacity: 4096))
+        #expect(PlaygroundBudget.exceedsContext(tokens: space + 1, replyLimit: reply, capacity: 4096))
+        if space > 0 {
+            #expect(!PlaygroundBudget.exceedsContext(tokens: space - 1, replyLimit: reply, capacity: 4096))
+        }
+    }
+
     /// Turning comparison on must offer two distinct destinations, without silently adding a cloud request.
     @Test(arguments: PlaygroundModel.allCases)
     func comparisonStartsReady(model: PlaygroundModel) {

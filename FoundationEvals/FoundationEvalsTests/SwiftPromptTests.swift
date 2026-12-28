@@ -3,6 +3,36 @@ import Testing
 @testable import FoundationEvals
 
 struct SwiftPromptTests {
+    /// Scan real Swift source and preview both kinds of finding with each keep-or-clear choice.
+    @MainActor @Test(arguments: [false, true])
+    func discoveryHandoff(keeping: Bool) throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let code = #"""
+        let session = LanguageModelSession(instructions: "Be brief")
+        session.respond(to: "Hello \(user.name)")
+        """#
+        try Data(code.utf8).write(to: folder.appending(path: "Greeting.swift"))
+        let inventory = try ProjectScanner.scan(folder)
+        var current = PlaygroundDraft()
+        current.primary = .cloud
+        current.prompt = "Old prompt"
+        current.instructions = "Old instructions"
+        for kind in [SwiftFinding.Kind.prompt, .instructions] {
+            let visible = inventory.filtered(kind: kind, search: "Greeting.swift")
+            #expect(visible.count == 1)
+            let finding = try #require(visible.first)
+            let literal = try #require(try ProjectScanner.preview(finding, in: inventory))
+            let draft = DiscoveredPromptSheet.draft(isPrompt: kind == .prompt,
+                                                    text: literal.render(["user.name": "Rae"]),
+                                                    keeping: keeping, from: current)
+            #expect(draft.prompt == (kind == .prompt ? "Hello Rae" : (keeping ? "Old prompt" : "")))
+            #expect(draft.instructions == (kind == .instructions ? "Be brief" : (keeping ? "Old instructions" : "")))
+            #expect(draft.primary == .general && draft.turns.isEmpty && !draft.compare)
+        }
+    }
+
     /// Resolve exactly the chosen argument, including two calls on the same line and Swift comments.
     @Test func exactSite() throws {
         let code = #"""

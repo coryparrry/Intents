@@ -31,6 +31,7 @@ public struct InputDebugger: Sendable {
         try Task.checkCancellation()
         run.report.phase = .finished
         await receive(run.report)
+        try Task.checkCancellation()
         return run.report
     }
 

@@ -24,6 +24,8 @@ class NativeRoutingTests(unittest.TestCase):
             self.assertIn(TARGET + "/DebuggerSessionTests", tests)
             self.assertIn(TARGET + "/TutorialTests", tests)
             self.assertIn(TARGET + "/PlaygroundTests", tests)
+            self.assertIn(TARGET + "/PlaygroundJSONTests", tests)
+            self.assertIn(TARGET + "/EntryPresentationTests", tests)
 
     def test_settings_select_their_hosted_contracts(self):
         tests = select_native_tests([APP + "Views/AppSettingsView.swift"], True, ROOT)

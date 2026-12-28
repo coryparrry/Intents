@@ -4,6 +4,27 @@ import Testing
 
 @MainActor
 struct BenchSessionTests {
+    /// The picker must pair alternating request order and keep errors separate from failed checks.
+    @Test func resultFilters() throws {
+        var report = BenchReport(recipe: try BenchStarter.refunds.load())
+        let trials: [(Int, BenchRecipe.Side, BenchTrial.Outcome, String?)] = [
+            (1, .a, .passed, "correct"), (1, .b, .failed, "wrong"),
+            (2, .b, .passed, "fixed"), (2, .a, .failed, "wrong"),
+            (3, .a, .error, nil), (3, .b, .passed, "correct"),
+        ]
+        for (index, side, outcome, reply) in trials {
+            report.append(.init(example: index, repetition: 1, side: side, outcome: outcome,
+                                milliseconds: 1, reply: reply, error: reply == nil ? "Offline" : nil))
+        }
+        let expected: [BenchResults.Filter: [Int]] = [
+            .all: [0, 1, 2], .different: [0, 1], .failures: [0, 1], .regressions: [0], .errors: [2],
+        ]
+        for filter in BenchResults.Filter.allCases {
+            let rows = BenchResults.rows(in: report, matching: filter)
+            #expect(rows.map { $0.index } == expected[filter])
+        }
+    }
+
     /// Verify resources from the actual app bundle, independent of SwiftPM's resource accessor.
     @Test(arguments: BenchStarter.allCases)
     func bundledExamples(starter: BenchStarter) throws {

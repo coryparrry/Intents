@@ -30,7 +30,10 @@ test('the published lesson reproduces the one-letter miss twice and verifies the
   assert.deepEqual(control.original.map(trial => trial.reply), ['$12.40', '$12.40']);
   assert.deepEqual(edit.original.map(trial => trial.reply), ['12.40', '12.40']);
   assert.equal(run.cells.length, 11);
-  assert.equal(run.cells.filter(cell => cell.verification).length, 2);
+  const holdouts = run.cells.filter(cell => cell.verification).map(cell => cell.input);
+  assert.equal(holdouts.length, 2);
+  assert.equal(new Set(holdouts).size, 2);
+  assert.ok(run.cells.every(cell => cell.verification || !holdouts.includes(cell.input)));
   assert.ok(run.cells.some(cell => cell.verification && run.original[cell.id] === 'failed'));
   for (const cell of run.cells) {
     assert.equal(run.patched[cell.id], 'passed');

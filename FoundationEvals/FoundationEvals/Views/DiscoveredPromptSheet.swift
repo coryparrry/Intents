@@ -108,10 +108,17 @@ struct DiscoveredPromptSheet: View {
     /// Hand off only the reviewed text and any explicitly retained counterpart.
     private func accept() {
         guard !incomplete else { return }
-        var fresh = PlaygroundDraft()
-        fresh.prompt = isPrompt ? resolved : (keepOther ? other : "")
-        fresh.instructions = isPrompt ? (keepOther ? other : "") : resolved
+        let fresh = Self.draft(isPrompt: isPrompt, text: resolved, keeping: keepOther, from: playground.draft)
         dismiss()
         open(fresh)
+    }
+
+    /// Hand off just the two reviewed strings, without retaining settings, prior turns or providers.
+    static func draft(isPrompt: Bool, text: String, keeping: Bool, from current: PlaygroundDraft) -> PlaygroundDraft {
+        let other = keeping ? (isPrompt ? current.instructions : current.prompt) : ""
+        var draft = PlaygroundDraft()
+        draft.prompt = isPrompt ? text : other
+        draft.instructions = isPrompt ? other : text
+        return draft
     }
 }

@@ -18,7 +18,7 @@ Shrink a failure to a reproducible edit. Test a repair on your Mac. Keep the reg
 
 A refund extractor returned `$12.40` on its own. Add an old email subject and it dropped the dollar sign. Intents tried smaller edits until the same wrong answer appeared with **one extra letter**.
 
-| Input | Original prompt | With the repair |
+| Input | Original reply | Repaired reply |
 |---|---|---|
 | `Could you refund $12.40 for the broken mug?` | `$12.40` | `$12.40` |
 | `RCould you refund $12.40 for the broken mug?` | `12.40` | `$12.40` |

@@ -76,7 +76,9 @@ The scan uses Swift spelling and cannot resolve custom wrappers, conditional com
 
 ## Try an example
 
-1. Open **Overview**. Before your first run, try the delivery example. Select **Try the correction** to compare two illustrative answers scored on your Mac. This adds the correction rule to your example. **Reset example** removes it. No model runs during this preview. Select **Create example suite** to open an editable copy. **More examples** creates a receipt or conversation suite.
+In the **1.8.0 installer**, open **Overview**, preview the example prompt and expected answer, then choose **Create example suite**. Continue at step 2. The interactive correction in step 1 requires a [development build](../../README.md#build-from-source).
+
+1. In the development build, open **Overview** before your first run and try the delivery example. Select **Try the correction** to compare two illustrative answers scored on your Mac. This adds the correction rule to your example. **Reset example** removes it. No model runs during this preview. Select **Create example suite** to open an editable copy. **More examples** creates a receipt or conversation suite.
 2. Read the prompt and expected answer in **Cases**. The example checks that the response is exactly `Paris` after removing surrounding whitespace.
 3. With **This Mac** selected as the run destination, select **Run**. If you can’t run yet, the suite shows what needs attention.
 4. When the run finishes, read its **Report** to see the expected answer, response, and verdict. **Exact text** checks the whole response, so `Paris.` fails if the expected answer is `Paris`.

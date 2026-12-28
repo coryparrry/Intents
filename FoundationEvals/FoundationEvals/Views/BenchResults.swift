@@ -8,7 +8,7 @@ struct BenchResults: View {
     @State private var copied = false
     @State private var filter = Filter.all
 
-    private enum Filter: String, CaseIterable {
+    enum Filter: String, CaseIterable {
         case all = "All pairs"
         case different = "Different replies"
         case failures = "Failed checks"
@@ -60,7 +60,7 @@ struct BenchResults: View {
                 }
             }.labelsHidden().fixedSize()
         }
-        let pairs = rows
+        let pairs = Self.rows(in: report, matching: filter)
         if pairs.isEmpty {
             if running {
                 ProgressView("Waiting for matching replies…").controlSize(.small)
@@ -102,7 +102,7 @@ struct BenchResults: View {
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading).workspaceInset()
     }
 
-    private struct Pair: Identifiable {
+    struct Pair: Identifiable {
         let index: Int
         let repetition: Int
         let a: BenchTrial?
@@ -112,7 +112,8 @@ struct BenchResults: View {
     }
 
     /// Pair by example and repetition despite alternating execution order.
-    private var rows: [Pair] {
+    static func rows(in report: BenchReport, matching filter: Filter) -> [Pair] {
+        let recipe = report.recipe
         var result: [Pair] = []
         for attempt in 1...recipe.repetitions {
             for index in recipe.examples.indices {

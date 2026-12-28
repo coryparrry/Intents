@@ -498,6 +498,69 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Resume tutorial"].exists)
     }
 
+    /// Exercise the Overview routes and inspect a recorded edit without starting a live model or Siri.
+    @MainActor
+    func testOverviewRoutesAndRecordedEdits() throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "playground-routes")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        launchWorkspace(app, windowWidth: 1_180)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar overview", in: app).click()
+        tryPlaygroundAction("Compare prompts", in: app)
+        XCTAssertTrue(app.buttons["Run 6 requests"].waitForExistence(timeout: 5))
+        sidebarDestination("Sidebar overview", in: app).click()
+        tryPlaygroundAction("Debug input", in: app)
+        tryPlaygroundAction("Skip to report", in: app)
+        XCTAssertTrue(app.staticTexts["Reduced input"].waitForExistence(timeout: 5))
+        let edit = app.descendants(matching: .any)["Add “R”"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        edit.click()
+        XCTAssertTrue(app.staticTexts["Input 1 of 8"].waitForExistence(timeout: 5))
+        let subject = app.descendants(matching: .any)["Old subject"].firstMatch
+        XCTAssertTrue(subject.waitForExistence(timeout: 5))
+        subject.click()
+        XCTAssertTrue(app.staticTexts["Input 2 of 8"].waitForExistence(timeout: 5))
+        tryPlaygroundAction("Edit inputs", in: app)
+        XCTAssertTrue(app.buttons["Show results"].waitForExistence(timeout: 5))
+        tryPlaygroundAction("Show results", in: app)
+        XCTAssertTrue(app.staticTexts["Input 2 of 8"].waitForExistence(timeout: 5))
+        sidebarDestination("Sidebar overview", in: app).click()
+        tryPlaygroundAction("Test Siri", in: app)
+        XCTAssertTrue(app.radioGroups["Siri Studio page"].waitForExistence(timeout: 5))
+    }
+
+    /// A second JSON sample requires confirmation before it replaces the existing output fields.
+    @MainActor
+    func testPlaygroundJSONReplacement() throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "sample-json")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        launchWorkspace(app)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar playground", in: app).click()
+        for title in ["Start from JSON", "Use sample receipt", "Copy @Generable", "Use fields",
+                      "Start from JSON…", "Use sample receipt", "Replace fields…"] {
+            tryPlaygroundAction(title, in: app)
+            if title == "Copy @Generable" {
+                XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 5))
+            }
+        }
+        tryPlaygroundAction("Replace schema", in: app)
+        XCTAssertTrue(app.buttons["Use sample receipt"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Start from JSON…"].exists)
+    }
+
+    /// Wait for the new page or sheet before activating its named action.
+    @MainActor
+    private func tryPlaygroundAction(_ title: String, in app: XCUIApplication) {
+        let button = app.buttons[title]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "Missing Playground action: \(title)")
+        button.click()
+    }
+
     /// First-use shortcuts should open the source picker page without invoking a model or a build.
     @MainActor
     func testProjectDiscoveryFromOverview() throws {
