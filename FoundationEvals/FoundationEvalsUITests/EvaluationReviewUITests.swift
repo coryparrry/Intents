@@ -482,18 +482,19 @@ final class EvaluationReviewUITests: XCTestCase {
         sidebarDestination("Sidebar overview", in: app).click()
         for title in ["Start tutorial", "Add “R”", "Close", "Resume tutorial",
                       "Try a clearer instruction", "Check a new message"] {
-            let action = app.buttons[title]
+            let action = app.windows.firstMatch.buttons[title]
             XCTAssertTrue(action.waitForExistence(timeout: 5), "Missing tutorial action: \(title)")
             action.click()
         }
-        XCTAssertTrue(app.buttons["Open full report"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.links["Open full report"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Compare A and B"].exists)
         let preview = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         preview.name = "Recorded tutorial verification"
         preview.lifetime = .keepAlways
         add(preview)
-        app.buttons["Done"].click()
-        XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5))
+        let done = app.windows.firstMatch.buttons["Done"]
+        done.click()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Start tutorial"].exists)
         XCTAssertFalse(app.buttons["Resume tutorial"].exists)
     }
@@ -512,13 +513,15 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Run 6 requests"].waitForExistence(timeout: 5))
         sidebarDestination("Sidebar overview", in: app).click()
         tryPlaygroundAction("Debug input", in: app)
-        tryPlaygroundAction("Skip to report", in: app)
+        let report = app.links["Skip to report"]
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        report.click()
         XCTAssertTrue(app.staticTexts["Reduced input"].waitForExistence(timeout: 5))
-        let edit = app.descendants(matching: .any)["Add “R”"].firstMatch
+        let edit = app.descendants(matching: .any)["Debugger reduced edit"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
         edit.click()
         XCTAssertTrue(app.staticTexts["Input 1 of 8"].waitForExistence(timeout: 5))
-        let subject = app.descendants(matching: .any)["Old subject"].firstMatch
+        let subject = app.descendants(matching: .any)["Debugger edit 1"].firstMatch
         XCTAssertTrue(subject.waitForExistence(timeout: 5))
         subject.click()
         XCTAssertTrue(app.staticTexts["Input 2 of 8"].waitForExistence(timeout: 5))
@@ -556,7 +559,7 @@ final class EvaluationReviewUITests: XCTestCase {
     /// Wait for the new page or sheet before activating its named action.
     @MainActor
     private func tryPlaygroundAction(_ title: String, in app: XCUIApplication) {
-        let button = app.buttons[title]
+        let button = app.windows.firstMatch.buttons[title]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "Missing Playground action: \(title)")
         button.click()
     }

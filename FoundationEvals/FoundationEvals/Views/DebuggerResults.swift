@@ -256,6 +256,7 @@ struct DebuggerResults: View {
                     Toggle(reduction.toggleTitle, isOn: Binding(get: { index == reduced.id }, set: { isOn in
                         selected = isOn ? reduced.id : 0
                     })).toggleStyle(.switch)
+                        .accessibilityIdentifier("Debugger reduced edit")
                     Spacer()
                     Text("Compare with the original").font(.callout).foregroundStyle(.secondary)
                 }
@@ -275,6 +276,7 @@ struct DebuggerResults: View {
                         Toggle(edit.title, isOn: Binding(get: { index & edit.id != 0 }, set: { active in
                             selected = active ? index | edit.id : index & ~edit.id
                         })).toggleStyle(.button).frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("Debugger edit \(edit.id)")
                     }
                 }
                 InputDiffText(grid: source, mask: index)

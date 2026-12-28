@@ -205,6 +205,10 @@ struct InputDiffText: View {
         Text(diff).font(.body.monospaced()).textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true).padding(12).workspaceInset()
-            .accessibilityLabel(input)
+            // AppKit can recurse when resolving a custom label on selectable attributed text.
+            // Expose the actual input without visually struck deletions or a native label override.
+            .accessibilityRepresentation {
+                Text(verbatim: input).textSelection(.disabled)
+            }
     }
 }
