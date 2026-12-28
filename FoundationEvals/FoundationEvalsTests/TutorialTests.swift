@@ -424,4 +424,20 @@ struct TutorialTests {
         _ = session.follow(.resume, tutorial: tutorial)
         #expect(tutorial.active?.guide == .firstTest && !tutorial.walking)
     }
+
+    /// Reproduce the workspace handoff while discovery owns an asynchronous scan.
+    @Test func protectScan() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let discovery = ProjectDiscovery()
+        let tutorial = WorkspaceTutorial()
+        let session = PlaygroundSession()
+        discovery.inspect(directory)
+        defer { discovery.clear() }
+        #expect(discovery.scanning)
+        let route = session.follow(.tools, tutorial: tutorial, from: .discovery)
+        #expect(route == nil)
+        #expect(!tutorial.showingTools && tutorial.blocked)
+    }
 }
