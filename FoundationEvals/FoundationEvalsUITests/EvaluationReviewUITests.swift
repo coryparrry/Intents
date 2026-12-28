@@ -472,7 +472,7 @@ final class EvaluationReviewUITests: XCTestCase {
 
     /// Exercise the real debugger switch, workspace picker and held-out comparison without a tutorial sheet.
     @MainActor
-    func testWalkthroughResumesAtTheChangedInput() throws {
+    func testWalkthroughResumesAtTheChangedInput() async throws {
         continueAfterFailure = false
         let storage = try UITestStorage.makeDirectory(prefix: "tutorial")
         defer { try? FileManager.default.removeItem(at: storage) }
@@ -486,9 +486,10 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
         XCTAssertEqual(app.sheets.count, 0)
         XCTAssertTrue(app.radioButtons["Input debugger"].exists)
+        try await captureTutorial("1 Add R", in: app)
         edit.click()
         XCTAssertTrue(recordedReply("12.40", in: app).waitForExistence(timeout: 5))
-        captureTutorial("Input debugger", in: app)
+        try await captureTutorial("2 Compare prompts", in: app)
         tryPlaygroundAction("Pause tutorial", in: app)
         overview.click()
         tryPlaygroundAction("Resume tutorial", in: app)
@@ -497,12 +498,13 @@ final class EvaluationReviewUITests: XCTestCase {
         let heldOut = app.radioButtons["Postage"]
         XCTAssertTrue(heldOut.waitForExistence(timeout: 5))
         XCTAssertTrue(recordedReply("$12.40", in: app).exists)
+        try await captureTutorial("3 Postage", in: app)
         heldOut.click()
         XCTAssertTrue(recordedReply("$6.85", in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(recordedReply("6.85", in: app).exists)
         XCTAssertEqual(app.sheets.count, 0)
         XCTAssertTrue(app.buttons["Try my own prompt"].exists)
-        captureTutorial("Compare prompts", in: app)
+        try await captureTutorial("4 Done", in: app)
         tryPlaygroundAction("Done", in: app)
         XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5))
         overview.click()
@@ -519,7 +521,9 @@ final class EvaluationReviewUITests: XCTestCase {
 
     /// Keep an image of the main window with its sidebar and the actual highlighted control.
     @MainActor
-    private func captureTutorial(_ name: String, in app: XCUIApplication) {
+    private func captureTutorial(_ name: String, in app: XCUIApplication) async throws {
+        // Capture the settled target after the 480 ms movement, before the idle nudge.
+        try await Task.sleep(for: .milliseconds(650))
         let preview = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         preview.name = "Tutorial · " + name
         preview.lifetime = .keepAlways

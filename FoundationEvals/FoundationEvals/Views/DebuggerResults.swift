@@ -276,7 +276,9 @@ struct DebuggerResults: View {
                     Toggle(reduction.toggleTitle, isOn: Binding(get: { index == reduced.id }, set: { isOn in
                         selected = isOn ? reduced.id : 0
                     })).toggleStyle(.switch)
+                        .fixedSize()
                         .accessibilityIdentifier("Debugger reduced edit")
+                        .tutorialTarget(.edit)
                     Spacer()
                     Text(guided ? "Insert one letter at the start" : "Compare with the original")
                         .font(.callout).foregroundStyle(.secondary)

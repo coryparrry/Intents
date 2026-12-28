@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import FoundationEvals
@@ -13,33 +14,54 @@ struct TutorialTests {
         session.bench.recipe.name = "My experiment"
         session.debugger.draft.recipe.a.instructions = "My instructions"
         let prior = session.debugger.selected
-        #expect(!tutorial.walking)
+        #expect(!tutorial.walking && tutorial.cursorTarget == nil)
         tutorial.open()
         let request = try #require(tutorial.takeRequest())
         #expect(request == .walkthrough && tutorial.takeRequest() == nil)
         #expect(session.follow(request, tutorial: tutorial) == .playground)
         #expect(tutorial.walking && tutorial.mode == .debugger && tutorial.selectedInput == 0)
         let lesson = try #require(tutorial.lesson)
+        #expect(tutorial.cursorTarget == .edit)
         tutorial.selectedInput = lesson.changed.id
-        #expect(tutorial.step == .change)
+        #expect(tutorial.step == .change && tutorial.cursorTarget == .compare)
         tutorial.selectMode(.versions, in: session)
-        #expect(tutorial.step == .repair && tutorial.mode == .versions)
+        #expect(tutorial.step == .repair && tutorial.mode == .versions && tutorial.cursorTarget == .postage)
         tutorial.selectedExample = lesson.separate.id
-        #expect(tutorial.step == .verify)
+        #expect(tutorial.step == .verify && tutorial.cursorTarget == .done)
         tutorial.selectedExample = lesson.changed.id
-        #expect(tutorial.step == .repair)
+        #expect(tutorial.step == .repair && tutorial.cursorTarget == .postage)
         tutorial.selectMode(.debugger, in: session)
-        #expect(tutorial.step == .change)
+        #expect(tutorial.step == .change && tutorial.cursorTarget == .compare)
         tutorial.selectedInput = 0
         #expect(tutorial.step == .original)
         tutorial.selectedInput = lesson.separate.id
         #expect(tutorial.step == .original)
         tutorial.navigated(to: .overview)
-        #expect(!tutorial.walking)
+        #expect(!tutorial.walking && tutorial.cursorTarget == nil)
         #expect(session.draft.prompt == "Keep this" && session.mode == .single)
         #expect(session.bench.recipe.name == "My experiment" && session.debugger.selected == prior)
         #expect(session.debugger.draft.recipe.a.instructions == "My instructions")
         #expect(!session.debugger.busy && !session.isRunning && !session.bench.busy)
+    }
+
+    /// Follow the selected segment when the control moves, changes size or uses right-to-left layout.
+    @Test func pointerGeometry() {
+        for bounds in [CGRect(x: 170, y: 35, width: 402, height: 26), CGRect(x: 7, y: 89, width: 171, height: 22)] {
+            for mirrored in [false, true] {
+                let compare = TutorialTarget.compare.frame(in: bounds, rightToLeft: mirrored)
+                #expect(compare.midX == bounds.midX && compare.width == bounds.width / 3)
+                let postage = TutorialTarget.postage.frame(in: bounds, rightToLeft: mirrored)
+                #expect(postage.width == bounds.width / 2)
+                #expect(postage.minX == (mirrored ? bounds.minX : bounds.midX))
+                for action in [TutorialTarget.edit, .compare, .postage, .done] {
+                    let frame = action.frame(in: bounds, rightToLeft: mirrored)
+                    if action == .edit || action == .done { #expect(frame == bounds) }
+                    let tip = action.tip(in: frame, rightToLeft: mirrored)
+                    #expect(frame.contains(tip))
+                    #expect(mirrored ? tip.x < frame.midX : tip.x > frame.midX)
+                }
+            }
+        }
     }
 
     /// Verify every displayed pair against the full report, including the held-out message absent from the export.
@@ -96,14 +118,17 @@ struct TutorialTests {
         welcome.selectedInput = lesson.changed.id
         welcome.selectMode(.versions, in: session)
         welcome.pause()
+        #expect(welcome.cursorTarget == nil)
         let resumed = WorkspaceTutorial(defaults: defaults)
         #expect(!resumed.walking && resumed.canResume && resumed.step == .repair && resumed.position == 3)
         #expect(defaults.string(forKey: WorkspaceTutorial.preference) == "repair")
         _ = session.follow(.walkthrough, tutorial: resumed)
+        #expect(resumed.cursorTarget == .postage)
         #expect(resumed.mode == .versions && resumed.selectedExample == lesson.changed.id)
         resumed.selectedExample = lesson.separate.id
         #expect(resumed.step == .verify && resumed.position == 4)
         resumed.finish()
+        #expect(resumed.cursorTarget == nil)
         let replay = WorkspaceTutorial(defaults: defaults)
         #expect(!replay.invited && replay.step == .original)
         _ = session.follow(.walkthrough, tutorial: replay)

@@ -6,6 +6,7 @@ struct PlaygroundView: View {
     @Bindable var store: EvaluationStore
     @Bindable var session: PlaygroundSession
     var tutorial: WorkspaceTutorial?
+    @State private var scrollPosition = ScrollPosition()
     @State private var pickingImage = false
     @State private var showingCode = false
     @State private var inferringSchema = false
@@ -48,6 +49,7 @@ struct PlaygroundView: View {
                         Text("Input debugger").tag(PlaygroundSession.Mode.debugger)
                     }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .tutorialTarget(.compare)
                     .disabled(busy || session.bench.busy || session.debugger.busy)
                 }
                 if let tutorial, tutorial.walking, let lesson = tutorial.lesson {
@@ -62,6 +64,11 @@ struct PlaygroundView: View {
                 }
             }
             .workspacePage()
+            .tutorialPointer(tutorial?.cursorTarget)
+        }
+        .scrollPosition($scrollPosition)
+        .onChange(of: tutorial?.cursorTarget) { _, target in
+            if target != nil { scrollPosition.scrollTo(edge: .top) }
         }
         .id(tutorial?.walking == true)
         .navigationTitle("Playground")

@@ -1,0 +1,3 @@
+# Show where to click
+
+On 28 December 2026 the maintainer tried the inline tutorial and requested a moving cursor showing where to click around the app. Codex recorded this revision at 14:38 UTC. Baseline [PR #215](https://github.com/coryparrry/Intents/pull/215) at `37d9a0040fe3ca74a9a44626f07c7acd20efdb3b` has [an interactive lesson](../2026-12-28-workspace-tutorial/plan.md) but gives only written directions. Keep that workspace, recorded replies and real actions. No tutorial popup or local UI tests. Do not move the actual mouse, press controls or change a user's project. No merge or release.

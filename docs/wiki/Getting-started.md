@@ -27,6 +27,8 @@ run `brew update && brew upgrade --cask --greedy coryparrry/tap/intents`.
 
 In the [development build](../../README.md#build-from-source), choose **Overview → Start tutorial**. The 1.8.0 installer predates the tutorial. Everything in the walkthrough comes from a recorded run on synthetic email. You can learn the controls without setting up a model.
 
+Follow the blue arrow to the outlined control. It waits for you to click and leaves your mouse free. With Reduce Motion on, the arrow stays still at each step.
+
 1. **Input debugger** opens inside Playground. Compare the recorded reply with the expected `$12.40`. Turn on **Add “R”**. You can switch it off again to see the original.
 2. **Inspect the miss.** The reply changed to `12.40`. An Exact check needs the whole reply to match after trimming surrounding whitespace. Select **Compare prompts** at the top of Playground.
 3. **Compare the instructions.** B adds a rule to preserve currency symbols. Compare both replies on the broken mug request, then choose **Postage**.

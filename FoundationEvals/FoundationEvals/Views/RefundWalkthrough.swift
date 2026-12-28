@@ -8,8 +8,8 @@ struct RefundWalkthrough: View {
 
     private var heading: String {
         switch tutorial.step {
-        case .original: "Switch on Add “R” below"
-        case .change: "Select Compare prompts above"
+        case .original: "Switch on Add “R”"
+        case .change: "Select Compare prompts"
         case .repair: "Choose Postage to check a new message"
         case .verify: "The fix worked on a second message"
         }
@@ -24,7 +24,7 @@ struct RefundWalkthrough: View {
         case .repair:
             "B keeps the dollar sign. See if the same instruction works for a different refund."
         case .verify:
-            "This email was kept out of the search. B returned \(lesson.separate.expected) twice. Try your own prompt or inspect the full recording."
+            "This email was kept out of the search. B returned \(lesson.separate.expected) twice. Choose Done to return to your work, or try your own prompt."
         }
     }
 
@@ -59,6 +59,7 @@ struct RefundWalkthrough: View {
                 Button("Open full report") { tutorial.open(.report) }.buttonStyle(.link)
                 if tutorial.step == .verify {
                     Button("Done") { tutorial.finish() }
+                        .tutorialTarget(.done)
                 } else {
                     Button("Pause tutorial") { tutorial.pause() }
                 }
@@ -73,10 +74,12 @@ struct RefundWalkthrough: View {
     private var comparison: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
+                Text("Message")
                 Picker("Message", selection: $tutorial.selectedExample) {
                     Text("Broken mug").tag(lesson.changed.id)
                     Text("Postage").tag(lesson.separate.id)
-                }.pickerStyle(.segmented).fixedSize()
+                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .tutorialTarget(.postage)
                 Spacer()
                 Picker("Attempt", selection: $attempt) {
                     Text("1").tag(1)
@@ -95,5 +98,143 @@ struct RefundWalkthrough: View {
                              title: tutorial.step == .verify ? "Held-out message" : "Changed input")
             }
         }
+    }
+}
+
+/// Each cue is attached to a real control in the Playground's scrolling content.
+enum TutorialTarget: Hashable {
+    case edit, compare, postage, done
+
+    /// The native segmented pickers divide their unlabelled control into equal-width segments.
+    func frame(in control: CGRect, rightToLeft: Bool) -> CGRect {
+        switch self {
+        case .edit, .done:
+            return control
+        case .compare:
+            let width = control.width / 3
+            return CGRect(x: control.minX + width, y: control.minY, width: width, height: control.height)
+        case .postage:
+            return CGRect(x: rightToLeft ? control.minX : control.midX, y: control.minY,
+                          width: control.width / 2, height: control.height)
+        }
+    }
+
+    /// Aim at the trailing part of the target, inside the hit region and clear of the label.
+    func tip(in frame: CGRect, rightToLeft: Bool) -> CGPoint {
+        let inset = min(frame.width * 0.22, 20)
+        return CGPoint(x: rightToLeft ? frame.minX + inset : frame.maxX - inset,
+                       y: frame.maxY - min(5, frame.height / 4))
+    }
+}
+
+extension WorkspaceTutorial {
+    var cursorTarget: TutorialTarget? {
+        guard walking else { return nil }
+        switch step {
+        case .original: return .edit
+        case .change: return .compare
+        case .repair: return .postage
+        case .verify: return .done
+        }
+    }
+}
+
+private struct TutorialAnchors: PreferenceKey {
+    static let defaultValue: [TutorialTarget: Anchor<CGRect>] = [:]
+
+    /// A step can point across sibling views, including the picker above the debugger.
+    static func reduce(value: inout [TutorialTarget: Anchor<CGRect>],
+                       nextValue: () -> [TutorialTarget: Anchor<CGRect>]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, newest in newest })
+    }
+}
+
+extension View {
+    /// Report layout without installing a gesture or changing the control's accessibility role.
+    func tutorialTarget(_ target: TutorialTarget) -> some View {
+        anchorPreference(key: TutorialAnchors.self, value: .bounds) { [target: $0] }
+    }
+
+    /// Resolve the selected control in a single coordinate space that scrolls with the page.
+    func tutorialPointer(_ target: TutorialTarget?) -> some View {
+        overlayPreferenceValue(TutorialAnchors.self) { anchors in
+            if let target, let anchor = anchors[target] {
+                GeometryReader { geometry in
+                    TutorialPointer(target: target, control: geometry[anchor])
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// Only this drawing moves. The user retains control of the mouse, keyboard and focus.
+private struct TutorialPointer: View {
+    let target: TutorialTarget
+    let control: CGRect
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var arrived = false
+    @State private var lifted = false
+
+    var body: some View {
+        let mirrored = layoutDirection == .rightToLeft
+        let rect = target.frame(in: control, rightToLeft: mirrored)
+        let tip = target.tip(in: rect, rightToLeft: mirrored)
+        let start = CGPoint(x: tip.x + (mirrored ? -94 : 94), y: tip.y + 68)
+        let point = arrived || reduceMotion ? tip : start
+        let nudge: CGFloat = lifted && !reduceMotion ? 5 : 0
+        let focus = RoundedRectangle(cornerRadius: min(11, rect.height / 2), style: .continuous)
+        ZStack(alignment: .topLeading) {
+            focus.fill(Color.accentColor.opacity(0.08))
+                .overlay { focus.stroke(Color.accentColor.opacity(0.18), lineWidth: 7) }
+                .overlay { focus.stroke(Color.accentColor, lineWidth: 2.5) }
+                .frame(width: rect.width + 6, height: rect.height + 6)
+                .position(x: rect.midX, y: rect.midY)
+
+            GuideArrow()
+                .fill(Color(red: 0.035, green: 0.29, blue: 0.91))
+                .overlay { GuideArrow().stroke(.white, style: StrokeStyle(lineWidth: 2.2, lineJoin: .round)) }
+                .frame(width: 25, height: 34)
+                .shadow(color: .black.opacity(0.36), radius: 2.5, y: 2)
+                .scaleEffect(x: mirrored ? -1 : 1, y: 1)
+                .offset(x: mirrored ? -nudge : nudge, y: nudge)
+                .position(x: point.x + (mirrored ? -12.5 : 12.5), y: point.y + 17)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.48), value: target)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.48), value: arrived)
+        }
+        .onAppear { arrived = true }
+        .task(id: reduceMotion || scenePhase != .active ? nil : target) {
+            lifted = false
+            guard !reduceMotion, scenePhase == .active else { return }
+            // Sleep between short nudges. Changing steps or leaving the lesson cancels this task.
+            do {
+                while !Task.isCancelled {
+                    try await Task.sleep(for: .seconds(2))
+                    withAnimation(.easeOut(duration: 0.32)) { lifted = true }
+                    try await Task.sleep(for: .milliseconds(350))
+                    withAnimation(.easeInOut(duration: 0.25)) { lifted = false }
+                }
+            } catch { return }
+        }
+    }
+}
+
+/// The path starts at the hotspot, which is also the origin of the drawing.
+private struct GuideArrow: Shape {
+    /// Draw the arrow from its tip down to its tail inside the proposed bounds.
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: .zero)
+        path.addLine(to: CGPoint(x: 0.08 * rect.width, y: 0.84 * rect.height))
+        path.addLine(to: CGPoint(x: 0.35 * rect.width, y: 0.63 * rect.height))
+        path.addLine(to: CGPoint(x: 0.60 * rect.width, y: rect.height))
+        path.addLine(to: CGPoint(x: 0.85 * rect.width, y: 0.91 * rect.height))
+        path.addLine(to: CGPoint(x: 0.60 * rect.width, y: 0.54 * rect.height))
+        path.addLine(to: CGPoint(x: rect.width, y: 0.53 * rect.height))
+        path.closeSubpath()
+        return path
     }
 }
