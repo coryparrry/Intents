@@ -6,6 +6,8 @@ Intents is a macOS app for testing Apple Foundation Models and features in your 
 
 ## Start here
 
+In the development app, try [the four-step tutorial](Getting-started.md#start-with-the-guided-example) from **Overview**. **Help → Find a Tool** gives directions for the task in front of you.
+
 1. [Install Intents and run your first suite](Getting-started.md)
 2. [Organize projects, suites, cases, and reference files](Projects-and-suites.md)
 3. [Read results, traces, comparisons, and release checks](Runs-and-results.md)
@@ -14,6 +16,9 @@ Intents is a macOS app for testing Apple Foundation Models and features in your 
 
 | I want to… | Read… |
 |---|---|
+| Find the edit that breaks a prompt and replay it in Swift Testing | [Input debugger](Input-debugger.md) |
+| Compare two prompts and generate a Swift test from source | [Prompt comparison](Prompt-comparison.md) |
+| Turn an example response into an `@Generable` type | [JSON to Swift](Getting-started.md#turn-json-into-swift) |
 | Create questions and scoring criteria from a PDF, Markdown, or text file | [Document suites](Document-suites.md) |
 | Compare suggested suite instructions on reserved cases before applying them | [Improve suite instructions](../instruction-improvement.md) |
 | Change the model, scoring, tools, structured output, or performance settings | [Models, scoring, and tools](Models-scoring-and-tools.md) |
@@ -36,4 +41,4 @@ Intents is a macOS app for testing Apple Foundation Models and features in your 
 
 Intents saves runs and reports on this Mac. A score, an Xcode test result, and a release check measure different things. Read the saved evidence before you approve a baseline or release a change. Human review and judge calibration do not themselves approve a baseline. Batch reports apply the frozen dataset and job policy; their source-grouped confidence does not establish real-world prevalence for curated data.
 
-The workflows on this page are available in Intents 1.6.0. Some require a model, judge, app runner, Xcode, or physical device.
+The input debugger, prompt comparison, JSON to Swift and project discovery require a development build. Some workflows require a model, judge, app runner, Xcode, or physical device.

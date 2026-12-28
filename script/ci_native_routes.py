@@ -14,7 +14,22 @@ SETTINGS_TESTS = {
     "TelemetryControllerTests", "TelemetryTransportTests", "TelemetryUsageTests",
     "TelemetryPayloadFilterTests", "TelemetryDiagnosticsTests",
 }
+PLAYGROUND_TESTS = {"BenchSessionTests", "DebuggerSessionTests", "PlaygroundTests", "PlaygroundJSONTests",
+                    "TutorialTests", "EntryPresentationTests"}
 DEPENDENCIES = {
+    **{path: PLAYGROUND_TESTS for path in (
+        "Views/PlaygroundView.swift", "Views/PlaygroundBudget.swift", "Views/BenchView.swift",
+        "Services/PlaygroundJSON.swift", "Services/PlaygroundSwiftSource.swift", "Views/PlaygroundJSONSheet.swift",
+        "Views/BenchEditor.swift", "Views/BenchResults.swift", "Stores/BenchSession.swift",
+        "Views/MacCheckSheet.swift", "Stores/MacCheckSession.swift",
+        "Views/InputDebuggerView.swift", "Views/DebuggerEditor.swift", "Views/DebuggerResults.swift", "Stores/DebuggerSession.swift",
+        "Stores/PlaygroundSession.swift",
+        "Stores/WorkspaceTutorial.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift",
+    )},
+    **{path: PLAYGROUND_TESTS | {"ProjectDiscoveryTests", "SwiftPromptTests"} for path in (
+        "Views/ProjectDiscoveryView.swift", "Views/DiscoveredPromptSheet.swift",
+        "Services/SwiftDiscovery.swift", "Services/ProjectScanner.swift", "Services/SwiftPromptLiteral.swift",
+    )},
     "Views/MCPSettingsView.swift": {"MCPDebugLaunchConfigurationTests"},
     "Views/JudgeConnectionsSettingsView.swift": {"JudgeCredentialBindingTests"},
     "Views/TelemetrySettingsView.swift": SETTINGS_TESTS - {
@@ -68,7 +83,8 @@ def select_native_tests(paths, native, root, full=False):
                 return [TARGET]
             selected.update(suites)
         elif path.startswith(APP):
-            suites = DEPENDENCIES.get(path.removeprefix(APP))
+            relative = path.removeprefix(APP)
+            suites = PLAYGROUND_TESTS if relative.startswith("PromptBench/") else DEPENDENCIES.get(relative)
             if suites is None:
                 return [TARGET]
             selected.update(suites)

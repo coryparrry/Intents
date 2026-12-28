@@ -1,6 +1,6 @@
 # Intents
 
-> Test Apple Foundation Models before you ship: a free, open-source native Mac workbench for repeatable cases, responses, traces, and saved comparisons.
+> Test Apple Foundation Models and Siri on Mac: a free, open-source native Mac workbench for repeatable cases, responses, traces, and saved comparisons.
 
 Project home (canonical human page): https://coryparry.dev/projects/intents
 
@@ -9,11 +9,13 @@ Project home (canonical human page): https://coryparry.dev/projects/intents
 - [Project page](https://coryparry.dev/projects/intents)
 - [Cory Parry project guides](https://coryparry.dev/llms.txt)
 
-Made by Cory Parry; MIT licensed. Intents was previously Foundation Evals. Search tip: older posts, downloads and screenshots use the name Foundation Evals. The released download is Intents 1.6.0, with document suites, instruction comparisons, and direct Mac App Intent tests.
+Made by Cory Parry; MIT licensed. Intents was previously Foundation Evals. Search tip: older posts, downloads and screenshots use the name Foundation Evals. The released download is Intents 1.8.0, with Siri Studio, document suites, instruction comparisons and direct Mac App Intent tests.
 
 macOS 27+. The default on-device model needs an Apple Intelligence-capable Apple silicon Mac, Apple Intelligence enabled, and its model downloaded. Xcode 27 is needed for source builds and Mac App Intent tests, not ordinary suites. Remote providers and judges use their configured services. The released app uses authenticated local MCP. Website examples are historical browser recreations, not model benchmarks.
 
 ## Product
+
+- [One-letter failure replay](https://intents-workbench.coryparry.chatgpt.site/examples/refund-replay) shows a recorded Foundation Models input regression, the reduced edit and a Swift test. The debugger requires the development source.
 
 - [Product overview](https://intents-workbench.coryparry.chatgpt.site/index.html.md): Release/source distinction, requirements, limitations, and historical example provenance.
 - [Getting started](https://intents-workbench.coryparry.chatgpt.site/getting-started.html.md): Choose a build, create a small evaluation, and inspect evidence.
@@ -22,10 +24,10 @@ macOS 27+. The default on-device model needs an Apple Intelligence-capable Apple
 ## Install
 
 - [Install with Homebrew](https://intents-workbench.coryparry.chatgpt.site/guides/install-intents-homebrew): `brew install --cask coryparrry/tap/intents`.
-- [Intents 1.6.0 DMG](https://github.com/coryparrry/Intents/releases/download/v1.6.0/Intents-1.6.0-macOS-arm64.dmg): Current Apple silicon installer.
+- [Intents 1.8.0 DMG](https://github.com/coryparrry/Intents/releases/download/v1.8.0/Intents-1.8.0-macOS-arm64.dmg): Current Apple silicon installer.
 
-- [Intents 1.6.0 release](https://github.com/coryparrry/Intents/releases/tag/v1.6.0): Published installer, notes, and checksums.
-- [v1.6.0 instructions](https://github.com/coryparrry/Intents/blob/v1.6.0/README.md): Released interface and MCP behavior.
+- [Intents 1.8.0 release](https://github.com/coryparrry/Intents/releases/tag/v1.8.0): Published installer, notes, and checksums.
+- [v1.8.0 instructions](https://github.com/coryparrry/Intents/blob/v1.8.0/README.md): Released interface and MCP behavior.
 
 ## Source docs
 

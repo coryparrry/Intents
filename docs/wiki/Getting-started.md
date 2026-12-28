@@ -23,9 +23,60 @@ brew install --cask coryparrry/tap/intents
 The cask requires Apple Silicon and macOS 27 or later. To upgrade with Homebrew,
 run `brew update && brew upgrade --cask --greedy coryparrry/tap/intents`.
 
+## Start with the guided example
+
+In the [development build](../../README.md#build-from-source), choose **Overview → Start tutorial**. The 1.8.0 installer predates the tutorial. Everything in the walkthrough comes from a recorded run on synthetic email. You can learn the controls without setting up a model.
+
+1. **Original** — Read the expected answer and the recorded reply. Both say `$12.40`. An Exact check needs the whole reply to match after trimming surrounding whitespace.
+2. **Edit input** — Select **Add “R”**. The extra letter is highlighted. The model returned `12.40` twice, so the answer fails the check. Choose **Back** to remove the letter.
+3. **Fix prompt** — Choose **Try a clearer instruction**. A is the original prompt. B adds a rule to preserve currency symbols. Compare their replies to the same message.
+4. **Verify** — Choose **Check a new message**. This email was kept out of the search for a fix. Both attempts with B now include the dollar sign on `$6.85`.
+
+**Close** saves your place in the first walkthrough. **Resume tutorial** picks it up from Overview. **Done** or the × on the invitation hides it. Reopen it with **Tutorial** at the bottom of the sidebar or **Help → Intents Tutorial**. The app remembers only your step or dismissal.
+
+### Choose your next task
+
+| I want to… | Start here |
+|---|---|
+| See the full experiment | Choose **Skip to report** or **Open full report**. Toggle edits or pick a square to inspect its recorded attempts. |
+| Try my own input | Choose **Use my own prompt**. Give the debugger an input and an answer it should return, then choose how to vary the input. |
+| Try both versions from the example | Choose **Compare A and B** at the end. Check both prompts and both inputs before running the eight requests. |
+| Just ask the model a question | Choose **Playground → Single prompt**. Enter a message, then choose **Run prompt**. |
+| Keep the example I wrote | In **Single prompt**, choose **Turn into a test**. A suite stores instructions, cases and scoring rules for future runs. |
+
+Use **Help → Find a Tool** for directions to these screens, Project discovery, Siri, review, batch runs and traces. Choose a task to open the tool with a short hint above its controls. Dismiss the hint with × or switch to a different screen. Opening a tool makes no model requests. Keep or replace an existing investigation or comparison when asked.
+
+## Explore in Playground
+
+For a recorded failure you can inspect without a model, open **Overview → Debug input** in a development build. [Follow the one-letter example](Input-debugger.md) to see the replies, test the same edit on your Mac and export a Swift regression test.
+
+In a development build, choose **Playground → Single prompt**. To compare instructions instead of models, open [Compare prompts](Prompt-comparison.md). Type a prompt or select **Try a prompt**. **Run prompt** streams the reply by default. **Add turn** moves the current prompt into the conversation history. Every run regenerates earlier turns, so their answers may change. Switch on **Compare** for side-by-side replies. Models run one at a time. The second reply shows **Waiting** while the first runs. **On device** and **Content tagging** run on your Mac. Private Cloud Compute requires an authorised build, a quota check and confirmation before sending data to Apple. If the cloud model is unavailable, select a local model to run. You can still save the test or view Swift.
+
+Choose **Settings** to adjust temperature or response length, define fields under **Structured output** or try a **Local tool** with a fixed reply. Close Settings to see a summary of your changes. Use **Add image** in the prompt area for image input. Expand a tool call in the answer to see its arguments and output. For a plain single-turn request on the default model, check the text token count and maximum reply before running. The model still needs room for session overhead. **View Swift** gives you an example that returns one complete response. Add image and tool handling separately.
+
+Choose **Turn into a test** to save the current inputs in a new suite. Give it a name or keep the suggested one. If you compared models, choose which one to save. Enter a verified answer to require an exact match or leave it blank to collect responses. A generated answer is never used as a reference automatically. Experiments stay in memory until you clear them, change projects or close the window. They do not populate Runs. **New conversation** asks before clearing prompts, settings and replies.
+
+## Turn JSON into Swift
+
+In a development build, choose **Playground → Single prompt → Start from JSON**. Paste an example object or choose **Use sample receipt**. Inspect the fields, then choose **Copy @Generable** for the type alone or **Use fields** to try guided generation. The sample values stay out of the prompt and the generated source. Field names are part of the schema, so check them before sharing.
+
+To replace a shape later, use **Settings → Structured output → Start from JSON**. Review optional properties and numeric types. A missing or null property becomes optional if another object supplies its type. Give arrays a representative item. All-null, empty and incompatible shapes need a clearer sample. Use up to 32 KiB of JSON, eight fields per object, four levels and 32 schema nodes. Field names must use letters, digits and underscores and cannot start with a digit.
+
+Choose **View Swift** to copy a complete generation function. With a schema and no prompt, the function takes a prompt argument. Simple objects and arrays generate typed Swift. More advanced shapes, such as constrained numbers and reusable definitions, use the encoded generation schema and return `GeneratedContent`. Review generated code and any embedded text before adding it to your project.
+
+## Inspect an Xcode project
+
+Choose **Project discovery** in a development build. Drop a local `.xcodeproj` or Swift source folder onto that page, or select **Choose project or folder**. Use **Change project** to inspect a different folder or project. For a workspace with several projects, choose one project at a time. The scanner reads the project’s groups and local Swift files. Selecting a folder checks its Swift tree, including files outside any build target.
+
+Open **All matches** to filter by model session, prompt, instruction, structured output, tool, App Intent or evaluation. Search by file or symbol. Each match has a relative file path and line number. **Show in Finder** reveals the source file. Rebuilds are unnecessary. Select **Scan again** after editing to refresh results with the same filters. Use **Clear** to forget the results.
+
+Use **Preview** next to a prompt or instruction. Intents checks the selected file against the scan, then reads the chosen literal. Enter sample values for simple interpolations like `\(customer.name)`. For a computed expression, paste the runtime text instead. **Open in Playground** starts a fresh on-device draft. You can explicitly keep the other prompt or instruction as you combine the two. Replacing a conversation requires confirmation. Nothing runs until you choose Run.
+
+The scan uses Swift spelling and cannot resolve custom wrappers, conditional compilation or target membership. Counts describe possible matches, including call sites and declarations. It skips links, hidden folders, external project paths and common build folders. A single Swift file may be up to 1 MiB. Scans stop at 4,000 files, 64 MiB of source or 2,000 findings. No project code runs or goes to a model. Opening Playground or App Intents leaves source in place. To test a real production feature, use the [Swift integration guide](../DEVELOPER_SWIFT_INTEGRATION.md).
+
 ## Try an example
 
-1. Open **Overview**. Before your first run, you can preview the example prompt and expected answer. Select **Create example suite** to open an editable copy.
+1. Open **Overview**. Before your first run, try the delivery example. Select **Try the correction** to compare two illustrative answers scored on your Mac. This adds the correction rule to your example. **Reset example** removes it. No model runs during this preview. Select **Create example suite** to open an editable copy. **More examples** creates a receipt or conversation suite.
 2. Read the prompt and expected answer in **Cases**. The example checks that the response is exactly `Paris` after removing surrounding whitespace.
 3. With **This Mac** selected as the run destination, select **Run**. If you can’t run yet, the suite shows what needs attention.
 4. When the run finishes, read its **Report** to see the expected answer, response, and verdict. **Exact text** checks the whole response, so `Paris.` fails if the expected answer is `Paris`.
@@ -49,7 +100,7 @@ run `brew update && brew upgrade --cask --greedy coryparrry/tap/intents`.
 
 If **Run** is disabled, read the reason under the suite name. Open **Run Details** from the destination menu for the planned requests and responses.
 
-For practice, use the prompt `Reply with only the capital of France` and the required text `Paris`. **Contains text** passes when the response includes that text. If extra words must cause a failure, use **Exact text**.
+For practice, use the prompt `Send my bag to Lyon. Correction, send it to Paris. Return only the final city.` and the required text `Paris`. **Contains text** passes when the response includes that text. If extra words must cause a failure, use **Exact text**.
 
 ## Understand the first result
 

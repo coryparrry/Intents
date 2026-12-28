@@ -4,7 +4,7 @@
 
 Apple's Foundation Models SDK for Python provides bindings for scripting and evaluating Foundation Models features with Python tooling. Intents is a native Mac workbench with no code needed for ordinary suites, plus saved runs, traces, Review and Batch runs. They are complementary: choose Python for programmable analysis and Intents for an interactive workspace around repeatable cases.
 
-| Detail | Intents 1.6.0 | Apple Python SDK |
+| Detail | Intents 1.8.0 | Apple Python SDK |
 | --- | --- | --- |
 | Interface | Native Mac workbench | Python scripts and notebooks |
 | Language | No code for ordinary suites; Swift source | Python bindings to Foundation Models |
@@ -55,9 +55,9 @@ No such integration is claimed. Intents and the Python SDK are separate ways to 
 
 Apple publishes the Python SDK source under Apache-2.0. Intents source is MIT licensed. Apple's framework use also has SDK terms.
 
-## Try Intents 1.6.0
+## Try Intents 1.8.0
 
-[Download for macOS · v1.6.0](https://github.com/coryparrry/Intents/releases/download/v1.6.0/Intents-1.6.0-macOS-arm64.dmg) · [Getting started](/getting-started)
+[Download for macOS · v1.8.0](https://github.com/coryparrry/Intents/releases/download/v1.8.0/Intents-1.8.0-macOS-arm64.dmg) · [Getting started](/getting-started)
 
 ```sh
 brew install --cask coryparrry/tap/intents
@@ -67,7 +67,7 @@ Free, MIT licensed, macOS 27+, Apple silicon. Enable Apple Intelligence and down
 
 ## Sources and corrections
 
-Facts checked 30 October 2026. [Intents release](https://github.com/coryparrry/Intents/releases/tag/v1.6.0) · [User guide](https://github.com/coryparrry/Intents/blob/v1.6.0/docs/wiki/Home.md) · [MCP guide](https://github.com/coryparrry/Intents/blob/v1.6.0/docs/wiki/Codex-and-MCP.md). [Report a correction](https://github.com/coryparrry/Intents/issues).
+Guide research from 30 October 2026. Intents installer link checked 28 December 2026. [Intents release](https://github.com/coryparrry/Intents/releases/tag/v1.8.0) · [User guide](https://github.com/coryparrry/Intents/blob/v1.8.0/docs/wiki/Home.md) · [MCP guide](https://github.com/coryparrry/Intents/blob/v1.8.0/docs/wiki/Codex-and-MCP.md). [Report a correction](https://github.com/coryparrry/Intents/issues).
 
 [All comparisons](/compare) · [Evaluate on a Mac](/guides/evaluate-apple-foundation-models-mac) · [Connect an agent](/guides/intents-mcp-coding-agents)
 

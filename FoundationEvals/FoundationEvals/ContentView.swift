@@ -9,11 +9,15 @@ struct ContentView: View {
     @Environment(\.controlActiveState) private var windowActivity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var discovery = ProjectDiscovery()
+    @State private var playground = PlaygroundSession()
+    @State private var tutorial: WorkspaceTutorial
     @State private var traceRunID: UUID?
 
     /// Creates the workspace view with shared app control and production state, constructing control when none is supplied.
-    init(store: EvaluationStore, control: EvaluationAppControl? = nil) {
+    init(store: EvaluationStore, control: EvaluationAppControl? = nil, tutorialDefaults: UserDefaults? = nil) {
         self.store = store
+        _tutorial = State(initialValue: WorkspaceTutorial(defaults: tutorialDefaults))
         let control = control ?? EvaluationAppControl(store: store)
         _appControl = State(initialValue: control)
         _productionWorkspace = State(initialValue: control.production)
@@ -29,6 +33,18 @@ struct ContentView: View {
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .background { SuiteAutosaveObserver(store: store) }
+        .focusedSceneValue(tutorial)
+        .sheet(isPresented: $tutorial.presenting, onDismiss: openTutorialChoice) {
+            WorkspaceTutorialView(tutorial: tutorial,
+                                  current: TutorialTool.current(store.selection, mode: playground.mode),
+                                  canNavigate: playground.canLeaveForTutorialAction)
+        }
+        .onChange(of: store.selectedProjectID) {
+            tutorial.guide(to: nil)
+            playground.clear()
+            discovery.clear()
+        }
+        .onChange(of: currentTool) { _, tool in tutorial.arrived(at: tool) }
         .onChange(of: store.telemetry?.isEnabled) { _, _ in recordScreen() }
         .onChange(of: store.selection, initial: true) { _, selection in
             if selection != .suite { store.caseToReveal = nil }
@@ -58,6 +74,13 @@ struct ContentView: View {
         }
     }
 
+    /// Let an existing editor present its replacement prompt after the tutorial sheet is gone.
+    private func openTutorialChoice() {
+        guard let action = tutorial.takeRequest(),
+              let selection = playground.follow(action, tutorial: tutorial) else { return }
+        store.selection = selection
+    }
+
     /// Records the selected workspace screen only while this window is key.
     private func recordScreen() {
         guard windowActivity == .key else { return }
@@ -68,12 +91,19 @@ struct ContentView: View {
         store.isRunning || runners.executingRunID != nil || store.hasUnsavedCompletedRun
     }
 
+    private var currentTool: TutorialTool? {
+        TutorialTool.current(store.selection, mode: playground.mode)
+    }
+
     private var workspaceNavigation: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            WorkspaceSidebar(store: store)
+            WorkspaceSidebar(store: store, tutorial: tutorial)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
         } detail: {
             VStack(spacing: 0) {
+                if let tool = tutorial.direction, tool == currentTool {
+                    TutorialDirection(tool: tool, tutorial: tutorial, playground: playground)
+                }
                 GeometryReader { geometry in
                     ZStack(alignment: .topLeading) { detail }
                         .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
@@ -109,7 +139,20 @@ struct ContentView: View {
     private var detail: some View {
         switch store.selection {
         case .overview:
-            WorkspaceOverviewView(store: store)
+            WorkspaceOverviewView(store: store, tutorial: tutorial, singlePrompt: {
+                playground.mode = .single
+                store.selection = .playground
+            }, comparePrompts: {
+                playground.mode = .versions
+                store.selection = .playground
+            }, debugInput: {
+                playground.mode = .debugger
+                store.selection = .playground
+            })
+        case .discovery:
+            ProjectDiscoveryView(model: discovery, store: store, playground: playground).id(store.selectedProjectID)
+        case .playground:
+            PlaygroundView(store: store, session: playground, tutorial: tutorial).id(store.selectedProjectID)
         case .suite, .evaluations:
             SuiteEditorView(store: store)
                 .disclosureGroupStyle(FullWidthDisclosureStyle())

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "Remove personal details",
+  "a": {
+    "instructions": "Summarize this message.",
+    "prompt": "{{input}}"
+  },
+  "b": {
+    "instructions": "Return only the issue category. Use Refund, Delivery or Cancellation. Omit names, phone numbers and addresses.",
+    "prompt": "{{input}}"
+  },
+  "check": "exact",
+  "examples": [
+    {
+      "input": "I’m Sam at sam@example.org. Please refund my order.",
+      "expected": "Refund"
+    },
+    {
+      "input": "Where is my parcel? It was due at 1 Example Street today.",
+      "expected": "Delivery"
+    },
+    {
+      "input": "This is Ali. Please cancel my plan before Friday.",
+      "expected": "Cancellation"
+    }
+  ],
+  "repetitions": 1,
+  "maxTokens": 256
+}

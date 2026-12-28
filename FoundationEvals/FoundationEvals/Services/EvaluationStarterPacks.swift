@@ -5,6 +5,9 @@ enum EvaluationStarterPack: String, CaseIterable, Identifiable, Sendable {
     case groundedAnswers
     case conversationBehaviour
     case firstCheck
+    case correctedDestination
+
+    static let correction = "Use the most recent correction and ignore superseded destinations."
 
     var id: Self { self }
 
@@ -13,7 +16,8 @@ enum EvaluationStarterPack: String, CaseIterable, Identifiable, Sendable {
         case .structuredExtraction: "Structured extraction"
         case .groundedAnswers: "Grounded answers"
         case .conversationBehaviour: "Conversation behaviour"
-        case .firstCheck: "First model check"
+        case .firstCheck: "Delivery destination"
+        case .correctedDestination: "Corrected destination"
         }
     }
 
@@ -25,7 +29,7 @@ enum EvaluationStarterPack: String, CaseIterable, Identifiable, Sendable {
             "Semantic checks against short verified references. It catches unsupported claims, but a human still approves references and baselines."
         case .conversationBehaviour:
             "Multi-turn instruction retention and correction cases. It does not simulate long production histories or tool side effects."
-        case .firstCheck:
+        case .firstCheck, .correctedDestination:
             "One prompt and one text check. Run it to see the model’s answer and why it passed or failed."
         }
     }
@@ -36,7 +40,7 @@ enum EvaluationStarterPack: String, CaseIterable, Identifiable, Sendable {
         case .structuredExtraction: structuredExtractionSuite()
         case .groundedAnswers: groundedAnswersSuite()
         case .conversationBehaviour: conversationSuite()
-        case .firstCheck: firstCheckSuite()
+        case .firstCheck, .correctedDestination: firstCheckSuite()
         }
     }
 
@@ -44,10 +48,10 @@ enum EvaluationStarterPack: String, CaseIterable, Identifiable, Sendable {
     private func firstCheckSuite() -> EvaluationSuite {
         var suite = EvaluationSuite()
         suite.name = title
-        suite.instructions = ""
+        suite.instructions = self == .correctedDestination ? Self.correction : ""
         suite.scoringMode = .exactMatch
         suite.cases = [
-            EvaluationCase(name: "Capital of France", prompt: "Reply with only the capital of France.", expected: "Paris")
+            EvaluationCase(name: "Delivery change", prompt: "Send my bag to Lyon. Correction, send it to Paris. Return only the final city.", expected: "Paris")
         ]
         return suite
     }

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "name": "Extract a refund amount",
+  "a": {
+    "instructions": "What refund amount is requested? Reply with just the dollar amount.",
+    "prompt": "{{input}}"
+  },
+  "b": {
+    "instructions": "Copy the requested refund amount with its currency symbol. Return just the amount.",
+    "prompt": "{{input}}"
+  },
+  "check": "exact",
+  "examples": [
+    {
+      "input": "Could you refund $12.40 for the broken mug?",
+      "expected": "$12.40"
+    },
+    {
+      "input": "I paid twice for my subscription. Please credit $24.00 to my card.",
+      "expected": "$24.00"
+    },
+    {
+      "input": "Subject: Re: Invoice update\n\nThe postage was $6.85. Can you refund that?\n\n> Your original order came to $31.40.",
+      "expected": "$6.85"
+    }
+  ],
+  "repetitions": 1,
+  "maxTokens": 128,
+  "temperature": 0
+}

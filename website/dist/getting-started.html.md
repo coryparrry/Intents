@@ -10,17 +10,17 @@ Intents is a free, open-source Mac workbench for Apple Foundation Models. Start 
 
 ## Choose a build
 
-### Install Intents 1.6.0
+### Install Intents 1.8.0
 
 Use the signed download on an Apple silicon Mac with macOS 27 or later. Intents was previously named Foundation Evals.
 
-[Download for macOS · v1.6.0](https://github.com/coryparrry/Intents/releases/download/v1.6.0/Intents-1.6.0-macOS-arm64.dmg) · [Release notes and checksums](https://github.com/coryparrry/Intents/releases/tag/v1.6.0)
+[Download for macOS · v1.8.0](https://github.com/coryparrry/Intents/releases/download/v1.8.0/Intents-1.8.0-macOS-arm64.dmg) · [Release notes and checksums](https://github.com/coryparrry/Intents/releases/tag/v1.8.0)
 
 ```sh
 brew install --cask coryparrry/tap/intents
 ```
 
-Open `Intents-1.6.0-macOS-arm64.dmg`, drag Intents to Applications, eject the disk image, and open the app. Follow the [v1.6.0 instructions](https://github.com/coryparrry/Intents/blob/v1.6.0/README.md#run-your-first-evaluation) for this interface.
+Open `Intents-1.8.0-macOS-arm64.dmg`, drag Intents to Applications, eject the disk image, and open the app. Follow the [v1.8.0 instructions](https://github.com/coryparrry/Intents/blob/v1.8.0/README.md#run-your-first-evaluation) for this interface.
 
 ### Development source: Intents
 
@@ -46,7 +46,7 @@ Compatible Core AI models and custom HTTP providers have their own requirements.
 
 Select **New Suite** at the bottom of the sidebar. Choose **Blank suite**, enter a name, and select **Create suite**. Open **Cases** and **Setup → Scoring**.
 
-- Name the case “Capital answer”. Enter the prompt `Reply with only the capital of France` and expected text `Paris`.
+- Name the case “Corrected destination”. Enter the prompt `Send my bag to Lyon. Correction, send it to Paris. Return only the final city.` and expected text `Paris`.
 
 - Choose **Exact text** to check the whole answer. Choose **Contains text** if extra words are allowed. Start with one repetition and no tools.
 
@@ -58,20 +58,22 @@ Inspect the actual answer alongside the score. A pass means the response met you
 
 Add a formatting failure, an ambiguous request, and a changed-preference case. Use repetitions to inspect variation. Small examples are not model benchmarks and do not establish statistical certainty. In the released app, [Review](https://github.com/coryparrry/Intents/blob/main/docs/EVAL_REVIEW_GUIDE.md) records human verdicts and verified regression cases; [Batch runs](https://github.com/coryparrry/Intents/blob/main/docs/PRODUCTION_EVALS_GUIDE.md) retains frozen datasets and resumable jobs.
 
-## Try the 1.6.0 evaluation workflows
+## Try the 1.8.0 evaluation workflows
 
-- Choose **New Suite → From document…** to draft questions, reference answers, and scoring criteria from a text-based PDF, Markdown, or UTF-8 text file. Review the source evidence and accept drafts before creating the suite. Generation uses Apple’s on-device model and a configured semantic judge you authorize to receive the document. [Document suite guide](https://github.com/coryparrry/Intents/blob/v1.6.0/docs/wiki/Document-suites.md).
-- Choose **Setup → Instructions → Improve instructions** to compare two suggested sets of instructions on Practice cases. If a suggestion improves the Practice pass rate, Intents checks the best one on reserved Final check cases. You choose whether to apply it. [Instruction comparison guide](https://github.com/coryparrry/Intents/blob/v1.6.0/docs/instruction-improvement.md).
+Choose App Intents → Siri Studio. Select your development-signed Mac app, write a request and a correction, then check the actions and parameters for each turn. Live runs need macOS and Xcode 27.3+, XcodeGen, matching development signing, a compatible app and Siri AI set up. [Siri Studio setup](https://github.com/coryparrry/Intents/blob/v1.8.0/docs/wiki/Siri-Studio.md)
+
+- Choose **New Suite → From document…** to draft questions, reference answers, and scoring criteria from a text-based PDF, Markdown, or UTF-8 text file. Review the source evidence and accept drafts before creating the suite. Generation uses Apple’s on-device model and a configured semantic judge you authorize to receive the document. [Document suite guide](https://github.com/coryparrry/Intents/blob/v1.8.0/docs/wiki/Document-suites.md).
+- Choose **Setup → Instructions → Improve instructions** to compare two suggested sets of instructions on Practice cases. If a suggestion improves the Practice pass rate, Intents checks the best one on reserved Final check cases. You choose whether to apply it. [Instruction comparison guide](https://github.com/coryparrry/Intents/blob/v1.8.0/docs/instruction-improvement.md).
 
 ## Test your Mac app’s actions
 
-Open **App Intent Testing** in the sidebar, choose a built macOS app, and select an action. Supply its JSON inputs and, optionally, the expected return value. The generated AppIntentsTesting runner needs Xcode 27 or later, XcodeGen, a normally installed and registered app, and matching development-team signatures. The check calls the action directly. [Mac App Intent setup and qualification](https://github.com/coryparrry/Intents/blob/v1.6.0/docs/wiki/Mac-App-Intent-tests.md).
+Open **App Intents → Advanced → Test an action directly** and choose a built macOS app, and select an action. Supply its JSON inputs and, optionally, the expected return value. The generated AppIntentsTesting runner needs Xcode 27 or later, XcodeGen, a normally installed and registered app, and matching development-team signatures. The check calls the action directly. [Mac App Intent setup and qualification](https://github.com/coryparrry/Intents/blob/v1.8.0/docs/wiki/Mac-App-Intent-tests.md).
 
 ## Help improve a failure case
 
 When [reporting an issue](https://github.com/coryparrry/Intents/issues), include your release or source commit, macOS and model, a minimal synthetic prompt, scoring rule, expected result, and actual response. Review exports for private content before attaching them. A reproducible case, documentation correction, or focused patch helps others test the same behavior. The source uses the [MIT licence](https://github.com/coryparrry/Intents/blob/main/LICENSE).
 
-Release details checked 6 November 2026. The homepage shows a recorded 17 September evaluation and a sample Mac App Intent JSON contract. Both are browser examples. The scores describe the recorded cases.
+Release details checked 28 December 2026. The homepage shows a recorded 17 September evaluation and a sample Mac App Intent JSON contract. Both are browser examples. The scores describe the recorded cases.
 
 [Return to the workbench showcase](/) · [Product overview in Markdown](/index.html.md)
 

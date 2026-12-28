@@ -2,9 +2,14 @@ import SwiftUI
 
 struct WorkspaceOverviewView: View {
     @Bindable var store: EvaluationStore
+    var tutorial: WorkspaceTutorial?
+    var singlePrompt: (() -> Void)?
+    var comparePrompts: (() -> Void)?
+    var debugInput: (() -> Void)?
     @Environment(DeveloperRunnerStore.self) private var runners
     @State private var savedSummaries: [SuiteOverviewSummary] = []
     @State private var loader = WorkspaceOverviewLoader()
+    @AppStorage("appIntentTesting.mode") private var intentMode = "siri"
     @State private var refresh = 0
     @State private var isCreatingSuite = false
     @State private var search = ""
@@ -50,6 +55,9 @@ struct WorkspaceOverviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
+                if let tutorial, tutorial.invited {
+                    TutorialInvitation(tutorial: tutorial)
+                }
                 if let notice = store.migrationNotice {
                     WorkspaceNotice(.info, message: notice)
                 }
@@ -57,7 +65,12 @@ struct WorkspaceOverviewView: View {
                     if isLoaded, !hasAnyRun {
                         HomeOnboarding(
                             disabled: isBusy,
-                            createExample: createExample
+                            showingTutorial: tutorial?.invited == true,
+                            createExample: { createStarter($0 ? .correctedDestination : .firstCheck) },
+                            discover: { store.selection = .discovery },
+                            explore: singlePrompt ?? { store.selection = .playground },
+                            openSiri: { intentMode = "siri"; store.selection = .appIntentTesting },
+                            createStarter: createStarter
                         )
                     } else {
                         HomeHero(summaries: summaries, total: records.count, isLoaded: isLoaded, compact: availableWidth < 720)
@@ -112,6 +125,20 @@ struct WorkspaceOverviewView: View {
             store.selectedProject.name,
             eyebrow: eyebrow
         ) {
+            if let debugInput {
+                let button = Button("Debug input", systemImage: "ant", action: debugInput)
+                    .controlSize(.large).fixedSize()
+                    .help("Explore a recorded failure or find the smallest edit that breaks your prompt")
+                if tutorial?.invited == true { button } else { button.buttonStyle(.borderedProminent) }
+            }
+            if let comparePrompts, availableWidth >= 715 {
+                Button("Compare prompts", systemImage: "rectangle.split.2x1", action: comparePrompts)
+                    .controlSize(.large).fixedSize()
+                    .help("Try two prompt versions against the same examples on this Mac")
+            } else if let comparePrompts {
+                Button("Compare prompts", systemImage: "rectangle.split.2x1", action: comparePrompts)
+                    .labelStyle(.iconOnly).controlSize(.large).help("Compare prompts")
+            }
             Button { isCreatingSuite = true } label: {
                 Label("New Suite", systemImage: "plus").labelStyle(.titleAndIcon)
             }
@@ -122,9 +149,8 @@ struct WorkspaceOverviewView: View {
     }
 
     /// Opens a new editable example without changing the current suite or starting a model request.
-    private func createExample() {
+    private func createStarter(_ pack: EvaluationStarterPack) {
         do {
-            let pack = EvaluationStarterPack.firstCheck
             try store.createSuite(name: pack.title, starter: pack)
             store.selection = .suite
         } catch { store.notice = error.localizedDescription }

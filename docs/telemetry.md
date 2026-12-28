@@ -51,6 +51,8 @@ on; it is not an installation or download count. Successful feature events carry
 only a fixed feature category, not results or diagnostic error details. Legacy
 evaluation telemetry names and automatic SDK events are rejected.
 
+The fixed screen names `playground` and `discovery` identify navigation only. Temporary prompts and project scans do not count as completed evaluations. No source symbols, search terms or project paths enter screen events.
+
 Feature adoption records completed work: `evaluation`, `suite_saved`,
 `document_generated`, `document_imported`, `suite_imported`, `references_imported`,
 `dataset_imported`, `suite_exported`, `results_exported`, `review_saved`, `batch_run`,

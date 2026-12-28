@@ -1,5 +1,28 @@
 # Contributing to Intents
 
+## Share a failing pair
+
+Start with two synthetic inputs where one passes and the other fails. Both must have the same independently verified answer. Use **Save original and smallest miss** in the input debugger or copy [Pair.json](../examples/OneLetter/Pair.json) and edit the instructions, inputs and expected answers.
+
+```sh
+cp examples/OneLetter/Pair.json my-pair.json
+# Edit my-pair.json, then validate it.
+swift run intents-bench check my-pair.json
+swift run intents-bench debug my-pair.json --pair --shrink
+```
+
+`--pair` checks version A. Both rows participate in the search, leaving no separate input for verification. A repeatable miss with a candidate that passed only the pair still exits with status 1. [Learn how to verify a repair](wiki/Input-debugger.md#investigate-your-own-input).
+
+Use [Report a prompt failure](https://github.com/coryparrry/Intents/issues/new?template=input-example.yml) to share the synthetic pair, OS version, verdicts and why the edit should preserve the answer. Review the complete JSON before posting. Keep private prompts, customer data and full replays out of public issues. A pair report does not require registering a new starter.
+
+## Contribute a prompt recipe
+
+Each bundled starter has **three examples and one repetition**. Pick a real failure pattern and write entirely synthetic inputs. Run `swift run intents-bench show @routing > my-recipe.json`, edit both versions and add a normal case, an edge case and a case that should keep working. Verify each expected answer independently. Choose Review if there is no single defensible string.
+
+- Validate the [recipe format](wiki/Prompt-comparison.md#write-a-recipe) with `swift run intents-bench check my-recipe.json`. The check requires no model.
+- If available, try `swift run intents-bench run my-recipe.json --markdown` on your Mac and include the counts, macOS version and any surprising result. Keep private data and raw responses out of the pull request.
+- For a bundled example, add `bench-<name>.json` to [Recipes](../FoundationEvals/FoundationEvals/PromptBench/Recipes), register its name in `BenchStarter` and its title and symbol in `BenchView.swift`. Keep the starter short. Run `swift test --filter PromptBenchTests` and the native `BenchSessionTests` to check both bundles.
+
 ## Scope and source of truth
 
 - Before drafting, editing, or building, inspect `git status` and trace the affected entry point through its implementation, tests, and CI. Read relevant issue and PR decisions, verify them against the current source and evidence, and summarize material findings or gaps. Preserve unrelated changes, untracked files, saved evaluations, credentials, and local configuration. Stage only the files belonging to the task.

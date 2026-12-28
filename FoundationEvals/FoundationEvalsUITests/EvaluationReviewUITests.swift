@@ -470,6 +470,84 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertEqual(name.value as? String, "Case 2")
     }
 
+    /// Resume the recorded failure after dismissing the sheet and reach the held-out example without inference.
+    @MainActor
+    func testWalkthroughResumesAtTheChangedInput() throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "tutorial")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        launchWorkspace(app)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar overview", in: app).click()
+        for title in ["Start tutorial", "Add “R”", "Close", "Resume tutorial",
+                      "Try a clearer instruction", "Check a new message"] {
+            let action = app.buttons[title]
+            XCTAssertTrue(action.waitForExistence(timeout: 5), "Missing tutorial action: \(title)")
+            action.click()
+        }
+        XCTAssertTrue(app.buttons["Open full report"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Compare A and B"].exists)
+        let preview = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        preview.name = "Recorded tutorial verification"
+        preview.lifetime = .keepAlways
+        add(preview)
+        app.buttons["Done"].click()
+        XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Start tutorial"].exists)
+        XCTAssertFalse(app.buttons["Resume tutorial"].exists)
+    }
+
+    /// First-use shortcuts should open the source picker page without invoking a model or a build.
+    @MainActor
+    func testProjectDiscoveryFromOverview() throws {
+        let storage = try UITestStorage.makeDirectory(prefix: "discovery")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar overview", in: app).click()
+        let shortcut = app.buttons["Inspect a project"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 5) && shortcut.isHittable)
+        shortcut.click()
+        XCTAssertTrue(app.buttons["Choose project or folder"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Run evaluation"].exists)
+    }
+
+    /// A Playground prompt survives navigation and creates a distinct editable case without model access.
+    @MainActor
+    func testPlaygroundCreatesEditableSuite() throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "playground")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar playground", in: app).click()
+        let example = app.buttons["Try a prompt"]
+        XCTAssertTrue(example.waitForExistence(timeout: 5))
+        app.menuBars.menuBarItems["Evaluation"].click()
+        XCTAssertFalse(app.menuItems["Run Evaluation"].isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
+        example.click()
+        sidebarDestination("Sidebar overview", in: app).click()
+        sidebarDestination("Sidebar playground", in: app).click()
+        let convert = app.buttons["Turn into a test"]
+        XCTAssertTrue(convert.waitForExistence(timeout: 5) && convert.isEnabled)
+        let preview = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        preview.name = "Playground"
+        preview.lifetime = .keepAlways
+        add(preview)
+        convert.click()
+        let save = app.buttons["Create test"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5) && save.isEnabled)
+        save.click()
+        let prompt = app.textViews["Case prompt"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        XCTAssertTrue((prompt.value as? String)?.contains("Lyon") == true)
+        XCTAssertFalse(app.buttons["Export Run as JSON"].exists)
+    }
+
     /// Opening the example shows one check with an editable expected answer and leaves execution to the user.
     @MainActor
     func testOverviewCreatesAnEditableFirstCheckWithoutRunningIt() throws {
@@ -490,7 +568,10 @@ final class EvaluationReviewUITests: XCTestCase {
         let promptText = (previewPrompt.value as? String) ?? previewPrompt.label
         let expectedText = (previewAnswer.value as? String) ?? previewAnswer.label
         XCTAssertEqual(expectedText, "Paris")
-        XCTAssertFalse(promptText.isEmpty)
+        XCTAssertTrue(promptText.contains("Lyon"))
+        app.buttons["Try the correction"].click()
+        XCTAssertTrue(app.staticTexts["Paris · Passed"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Lyon · Failed"].exists)
         let preview = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         preview.name = "First check preview"
         preview.lifetime = .keepAlways

@@ -29,6 +29,6 @@ test('Mac App Intent content explains the native contract and signing requiremen
 
 test('interactive contract discloses its execution limits', () => {
   const app = read('app.js');
-  assert.match(app, /Sample JSON contract\. Run the action on your Mac with App Intent Testing in Intents 1\.6\.0/);
+  assert.match(app, /Sample JSON contract\. Run the action on your Mac with App Intent Testing in Intents 1\.8\.0/);
   assert.match(app, /does not verify Siri/);
 });

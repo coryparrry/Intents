@@ -665,6 +665,8 @@ enum SidebarSelection: Hashable {
     case evaluations
     case batchRuns
     case traces
+    case playground
+    case discovery
     case appIntentTesting
     case suite
     case run(UUID)

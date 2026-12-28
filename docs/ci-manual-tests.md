@@ -1,5 +1,7 @@
 # Manual qualification
 
+`FoundationEvalsTests/PlaygroundTests/onDeviceSmokeWhenAvailable()` exercises a synthetic prompt on the Mac. Run it explicitly with Apple Intelligence ready.
+
 Ordinary CI runs surviving portable tests, native unit tests, and authored app UI
 checks selected by `script/ci_routes.py`. The optional stability worker repeats the
 settings accessibility check ten times. It does not qualify App Intent invocation.

@@ -153,7 +153,7 @@ struct FoundationEvalsApp: App {
 
     /// Compose the normal workspace and start its connector only for eligible launches.
     private var workspace: some View {
-        ContentView(store: store, control: appControl)
+        ContentView(store: store, control: appControl, tutorialDefaults: Self.launchDefaults)
             .environment(runnerStore)
             .task { await Self.sizeVerificationWindow() }
             .task(id: mcpSettings.installationState) {
@@ -188,6 +188,7 @@ struct FoundationEvalsApp: App {
         .defaultLaunchBehavior(.presented)
         .defaultSize(width: 1_180, height: 780)
         .commands {
+            TutorialCommands()
             CommandGroup(replacing: .newItem) { }
             // AppKit's Services scanner blocks accessibility menu inspection on a lower-QoS thread.
             CommandGroup(replacing: .systemServices) { }
@@ -237,7 +238,7 @@ struct FoundationEvalsApp: App {
                     catch { store.notice = error.localizedDescription }
                 }
                 .keyboardShortcut(.return, modifiers: [.command])
-                .disabled(!runnerStore.canStartRun(for: store))
+                .disabled(store.selection == .playground || store.selection == .discovery || !runnerStore.canStartRun(for: store))
 
                 Button("Cancel Run") {
                     runnerStore.cancelCurrentRun(for: store)

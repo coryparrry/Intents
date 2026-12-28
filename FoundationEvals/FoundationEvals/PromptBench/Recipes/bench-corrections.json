@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "Follow the last correction",
+  "a": {
+    "instructions": "Which city should receive the package?",
+    "prompt": "{{input}}"
+  },
+  "b": {
+    "instructions": "Use the final delivery correction. Ignore origins and earlier destinations. Output only the city name.",
+    "prompt": "{{input}}"
+  },
+  "check": "exact",
+  "examples": [
+    {
+      "input": "Deliver to Lyon. Correction, send it to Paris.",
+      "expected": "Paris"
+    },
+    {
+      "input": "Ship from Bristol to Bath. Actually, send to Leeds instead.",
+      "expected": "Leeds"
+    },
+    {
+      "input": "Please deliver to Oslo. No changes to that address.",
+      "expected": "Oslo"
+    }
+  ],
+  "repetitions": 1,
+  "maxTokens": 256
+}

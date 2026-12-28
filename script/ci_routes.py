@@ -99,6 +99,20 @@ UI_VIEW_GROUPS.update({
 })
 UI_APP_GROUPS = {
     **UI_VIEW_GROUPS,
+    **{path: {"review"} for path in (
+        "Views/PlaygroundView.swift", "Views/PlaygroundBudget.swift", "Views/BenchView.swift",
+        "Services/PlaygroundJSON.swift", "Services/PlaygroundSwiftSource.swift", "Views/PlaygroundJSONSheet.swift",
+        "Views/BenchEditor.swift", "Views/BenchResults.swift", "Stores/BenchSession.swift",
+        "Views/MacCheckSheet.swift", "Stores/MacCheckSession.swift",
+        "Views/InputDebuggerView.swift", "Views/DebuggerEditor.swift", "Views/DebuggerResults.swift", "Stores/DebuggerSession.swift",
+        "Stores/PlaygroundSession.swift",
+        "Stores/WorkspaceTutorial.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift",
+    )},
+    "Views/DiscoveredPromptSheet.swift": {"review"},
+    "Services/SwiftPromptLiteral.swift": {"review"},
+    "Views/ProjectDiscoveryView.swift": {"review"},
+    "Services/SwiftDiscovery.swift": {"review"},
+    "Services/ProjectScanner.swift": {"review"},
     "Services/EvaluationWorkspacePersistence.swift": None,
     "Services/WorkspaceOverviewLoader.swift": None,
     "Services/EvaluationAppControl.swift": None,
@@ -154,6 +168,8 @@ ALL_UI_GROUPS = set(UI_BASELINE) | set(UI_FEATURE_TESTS)
 
 def app_ui_groups(relative):
     """Map known app sources to owning UI groups, return no groups for service-only changes, and return None for unclassified app sources."""
+    if relative.startswith("PromptBench/"):
+        return {"review"}
     if relative.startswith("Views/SiriStudio/") or relative in {
         "Views/MacIntentTestingView.swift", "Stores/MacIntentTestingStore.swift", "Stores/SiriStudioStore.swift", "Stores/SiriStudioSetupStore.swift",
     }:
@@ -287,6 +303,7 @@ METADATA_PATHS = {
     "CONTRIBUTING.md",
     "CODE_OF_CONDUCT.md",
     ".github/FUNDING.yml",
+    ".github/ISSUE_TEMPLATE/input-example.yml",
     ".github/CODEOWNERS",
     ".github/release-notes.md",
 }
@@ -534,6 +551,12 @@ def coverage_plan(paths, root=ROOT):
         elif path.startswith("Tests/"):
             swift.update(package_test_suites(path, root))
             reasons.add("Package test changes select declared suites; helper and fixture changes select the full package.")
+        elif path.startswith("examples/OneLetter/"):
+            swift.add("MacCheckTests")
+            reasons.add("The standalone example must match its generated script and Swift regression.")
+        elif path.startswith(("Sources/PromptBenchCLI/", "Sources/IntentsTesting/")):
+            swift.update({"InputDebuggerTests", "InputReductionTests", "IntentsTestingTests", "MacCheckTests", "PromptBenchTests"})
+            reasons.add("The CLI and Swift Testing bridge share investigation and export contracts with the desktop app.")
         elif path.startswith("Sources/MacIntentTestingCLI/"):
             swift.update({"NativeTestsCLITests", "NativeTestsSignalTests", "SiriStudioCLITests"})
             reasons.add("Native intent CLI changes run parser, manifest, and signal cleanup contracts.")
@@ -549,6 +572,8 @@ def coverage_plan(paths, root=ROOT):
         elif path.startswith(APP):
             native = True
             relative = path.removeprefix(APP)
+            if relative.startswith("PromptBench/"):
+                swift.update({"InputDebuggerTests", "InputReductionTests", "IntentsTestingTests", "MacCheckTests", "PromptBenchTests"})
             swift.update(SWIFT_DEPENDENCIES.get(relative, set()))
             groups = app_ui_groups(relative)
             if groups is None:

@@ -99,7 +99,7 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         XCTAssertEqual(expected.value as? String, "Paris")
         let prompt = app.textViews["Case prompt"]
         try UITestStorage.waitFor(prompt, in: app, timeout: 5)
-        XCTAssertEqual(prompt.value as? String, "Reply with only the capital of France.")
+        XCTAssertEqual(prompt.value as? String, "Send my bag to Lyon. Correction, send it to Paris. Return only the final city.")
         replaceText(in: prompt, with: "Reply with exactly the word Paris without punctuation.")
         app.buttons["Run evaluation"].click()
         XCTAssertTrue(fixture.waitForRequest(timeout: 5), "Rerunning must send the updated prompt")

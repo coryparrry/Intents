@@ -1,14 +1,10 @@
 <div align="center">
 
-Formerly Foundation Evals · Project page: https://coryparry.dev/projects/intents · Showcase: https://intents-workbench.coryparry.chatgpt.site
-
 <img src=".github/assets/readme-banner.png" alt="Intents logo on a coral and turquoise background." width="960">
 
-**Put Apple's Foundation Models to the test.**
+**Find the input that breaks your Apple Foundation Models prompt.**
 
-Build an evaluation. Inspect the evidence. See what changed.
-
-<img src=".github/assets/foundation-evals-demo.gif" alt="Intents 1.7 walkthrough showing the evaluation dashboard, test reports, workflow traces, and saved run comparisons." width="960">
+Shrink a failure to a reproducible edit. Test a repair on your Mac. Keep the regression in Xcode.
 
 ![macOS 27+](https://img.shields.io/badge/macOS-27%2B-111827?style=flat-square&logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-F05138?style=flat-square&logo=swift&logoColor=white)
@@ -16,13 +12,97 @@ Build an evaluation. Inspect the evidence. See what changed.
 ![MCP](https://img.shields.io/badge/Agent_Integration-MCP-7c3aed?style=flat-square)
 [![MIT License](https://img.shields.io/badge/License-MIT-16a34a?style=flat-square)](LICENSE)
 
-[Install](#install) · [First evaluation](#run-your-first-evaluation) · [Review outputs](docs/EVAL_REVIEW_GUIDE.md) · [Batch runs](docs/PRODUCTION_EVALS_GUIDE.md) · [User wiki](docs/wiki/Home.md) · [Models and tools](#models-and-tools) · [Connect an agent](#connect-an-agent) · [Build from source](#build-from-source)
+[Replay the bug](#replay-the-one-letter-bug) · [Swift Testing](#catch-it-in-swift-testing) · [Install](#install) · [Try a comparison](#try-a-comparison-from-source) · [First evaluation](#run-your-first-evaluation) · [Review outputs](docs/EVAL_REVIEW_GUIDE.md) · [Batch runs](docs/PRODUCTION_EVALS_GUIDE.md) · [User wiki](docs/wiki/Home.md) · [Models and tools](#models-and-tools) · [Connect an agent](#connect-an-agent) · [Build from source](#build-from-source)
 
 </div>
 
-Intents is a native macOS workbench for testing Apple's Foundation Models. Create repeatable suites, inspect responses and execution traces, and compare saved runs as you refine prompts, settings, and tools. Review saved outputs, turn confirmed failures into regression cases, check a judge against held-out examples, and run resumable batches. Its authenticated MCP server lets a coding agent work with the same projects, suites, evidence, and batch store as the app.
+A refund extractor returned `$12.40` on its own. Add an old email subject and it dropped the dollar sign. Intents tried smaller edits until the same wrong answer appeared with **one extra letter**.
+
+| Input | Original prompt | With the repair |
+|---|---|---|
+| `Could you refund $12.40 for the broken mug?` | `$12.40` | `$12.40` |
+| `RCould you refund $12.40 for the broken mug?` | `12.40` | `$12.40` |
+
+Both replies repeated on one Mac running macOS 27.4. The synthetic example illustrates a specific failure. Your model may behave differently.
+
+## Replay the one-letter bug
+
+**New to the development app?** Choose **Overview → Start tutorial**. Add one letter, see a missed dollar sign and check a fix on another message. The [four-step walkthrough](docs/wiki/Getting-started.md#start-with-the-guided-example) uses saved replies. **Help → Find a Tool** takes you to the right screen for your task.
+
+Open the [recorded investigation](website/dist/examples/refund-replay.html) from a checkout in a modern browser. No installation, account, network connection or model required.
+
+```sh
+open website/dist/examples/refund-replay.html
+```
+
+Choose **Add “R”**. Follow the four steps or select **Skip to report**. In the full report, choose **Full trigger** to see the email subject that started it. Download the two-input reproduction or the Swift test from the replay.
+
+**Does it happen on your Mac?** The [standalone Swift file](examples/OneLetter/Check.swift) makes eight local requests. Review it, then run it with Swift 6.2 or later, macOS 26 or later and an available Apple Intelligence model. You can copy just that file.
+
+```sh
+swift examples/OneLetter/Check.swift > result.json
+```
+
+Choose **Compare Macs** in the replay and import `result.json`. A passing control and **Same miss** on the edit reproduce the bug. The file contains verdicts, the macOS version and an experiment ID. [Run the repair against all 11 inputs](examples/OneLetter/README.md#run-the-repair-in-swift-testing) with `swift test --package-path examples/OneLetter`.
+
+To run a fresh search on your own Mac, use the CLI.
+
+```sh
+swift run intents-bench debug @refunds --shrink --html > my-run.html
+```
+
+In the [development app](#build-from-source), choose **Overview → Debug input → Use my own prompt**. Enter a working example or paste two inputs with the same expected answer. [Learn how the debugger isolates edits and checks a repair](docs/wiki/Input-debugger.md).
+
+## Catch it in Swift Testing
+
+Add the checkout as a Swift package and link the `IntentsTesting` product to your **test target**. If the original prompt breaks, this check reports a failure at the calling line even when it finds a successful repair.
+
+```swift
+import IntentsTesting
+import Testing
+
+@Test func refundKeepsCurrency() async throws {
+    try await expectStablePrompt(
+        "What refund amount is requested? Reply with just the dollar amount.",
+        input: "Could you refund $12.40 for the broken mug?",
+        expected: "$12.40",
+        changes: .email,
+        verifyRepairOn: [("Please refund my $24.00 subscription.", "$24.00")],
+        maximumResponseTokens: 128,
+        shrink: true,
+        evidence: .replay
+    )
+}
+```
+
+The default is a summary without fixture text. **`.replay` attaches private inputs, replies and errors** to failed tests. Use synthetic data for shared CI. You can also [call your own app code](docs/wiki/Input-debugger.md#run-your-own-feature) inside the check.
+
+The input debugger, Swift Testing library and prompt comparisons are in the source checkout. **The 1.8.0 installer predates these workflows.** The released Mac app provides repeatable evaluations, traces, review, batch runs and Siri testing.
+
+## Try a comparison from source
+
+From a checkout, run the [ticket example](FoundationEvals/FoundationEvals/PromptBench/Recipes/bench-routing.json) without building the desktop app. The Swift package targets macOS 26 and uses Swift tools 6.2. The `run` step requires an available on-device Apple Intelligence model.
+
+```sh
+swift run intents-bench check @routing
+swift run intents-bench run @routing --markdown
+swift run intents-bench swift @routing B > TicketPromptTests.swift
+```
+
+In one local run, A returned explanatory sentences and passed **0 of 3** exact checks. B specified the three allowed labels and passed **3 of 3**. Model responses vary. Try the examples that matter in your own app.
+
+| Start with | Take away |
+|---|---|
+| **Overview → Debug input** | [A failure you can shrink and check on another Mac](docs/wiki/Input-debugger.md). |
+| **Overview → Compare prompts** | [Two prompt versions, one editable recipe](docs/wiki/Prompt-comparison.md), and a Markdown summary that omits your text. |
+| **Project discovery → Preview** | [A Swift literal with sample values](docs/wiki/Getting-started.md#inspect-an-xcode-project), ready to try locally. |
+| **Playground → Start from JSON** | [A copyable Swift type](docs/wiki/Getting-started.md#turn-json-into-swift) and editable fields for guided generation. |
+
+[Browse six starter recipes](FoundationEvals/FoundationEvals/PromptBench/Recipes) or [contribute one](docs/contributing.md#contribute-a-prompt-recipe). Found a failure? Start from [Pair.json](examples/OneLetter/Pair.json) and [share a synthetic example](docs/contributing.md#share-a-failing-pair).
 
 ## What you can do
+
+<img src=".github/assets/foundation-evals-demo.gif" alt="Intents 1.7 walkthrough showing the evaluation dashboard, test reports, workflow traces, and saved run comparisons." width="960">
 
 | Capability | What it gives you |
 |---|---|
@@ -69,9 +149,11 @@ Xcode 27+ is needed to build from source or run Mac App Intent tests. It is not 
 
 ## Run your first evaluation
 
-In **Overview**, select **Create example suite** to get one editable prompt and
-an exact-text check. Select **Run** on **This Mac**, then read the saved response
-and verdict. To use your own prompts, follow the steps below.
+In the development build, open **Overview** and try a delivery correction. The offline example shows why
+choosing Lyon fails after the customer changes the destination to Paris.
+Select **Try the correction** to preview the revised instruction, then **Create
+example suite** to open an editable copy. Select **Run** on **This Mac** to see
+the actual response and verdict. To use your own prompts, follow the steps below.
 
 1. Select **New Suite** at the bottom of the sidebar. Open **Cases** and add prompts with an expected response or reference answer where appropriate.
 2. Use **Setup → Instructions** for shared instructions and text, JSON, CSV, PDF, or image reference files.
@@ -205,6 +287,10 @@ GitHub CI classifies the complete pull request or `main` push diff, including de
 Manual runs, malformed events, and unavailable Git history select full coverage. Release PR version changes still require the complete source checks used by installer publication. The **Route changed files** summary lists the selected suites and the reasons for each decision. Empty selections run no unit tests; a selected Swift suite that cannot be discovered fails instead of silently passing with zero tests.
 
 The explicit portable-source dependency map lives in `script/ci_routes.py`. Update it when adding a suite or a shared dependency; catalog tests check it against `Package.swift` and the test suite names. The portable package shares production source and existing tests with Xcode without lowering the app’s deployment target. CI uses the hosted `xcode-27` macOS 27 runner and reuses one native build for core tests and UI jobs. Targeted UI coverage uses up to three jobs, and full UI coverage uses up to four. Selected script tests run in one Linux job. When simulator acceptance is selected, one job runs all seven scenarios with one fixture and simulator setup. These checks remain automatic and blocking; the ten-repeat picker stability check is opt-in. Run the interactive UI tests above before releasing. See the [release guide](docs/releasing.md) for signed releases through **Release Me** and local packaging.
+
+## Project links
+
+[Project page](https://coryparry.dev/projects/intents) · [Showcase](https://intents-workbench.coryparry.chatgpt.site) · [Contributing](docs/contributing.md) · [Release notes](CHANGELOG.md)
 
 ## License
 

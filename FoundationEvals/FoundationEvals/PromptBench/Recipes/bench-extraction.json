@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "Extract order numbers",
+  "a": {
+    "instructions": "Find the order number.",
+    "prompt": "{{input}}"
+  },
+  "b": {
+    "instructions": "Copy the order identifier starting with ORD- exactly. If none appears, reply with UNKNOWN. Do not use ticket IDs.",
+    "prompt": "{{input}}"
+  },
+  "check": "exact",
+  "examples": [
+    {
+      "input": "Ticket 731 concerns ORD-0042.",
+      "expected": "ORD-0042"
+    },
+    {
+      "input": "Order ORD-0911 is late.",
+      "expected": "ORD-0911"
+    },
+    {
+      "input": "Ticket 324 is pending. I lost the order ID.",
+      "expected": "UNKNOWN"
+    }
+  ],
+  "repetitions": 1,
+  "maxTokens": 256
+}

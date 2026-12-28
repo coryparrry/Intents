@@ -539,21 +539,38 @@ final class EvaluationStore {
         }
     }
 
+    /// Reuses the bounded import and image decoder without writing to the active suite.
+    nonisolated static func playgroundImage(_ url: URL) throws -> PreparedAttachment {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image),
+              let mime = type.preferredMIMEType else { throw ImportError.unsupportedType }
+        let data = try EvaluationAttachmentStorage.readImportFile(at: url, isImage: true, maximumBytes: maximumImageBytes)
+        return try prepareAttachment(id: UUID(), name: url.lastPathComponent, mediaType: mime, data: data)
+    }
+
     /// Creates and selects a fresh suite in the current project and returns its ID.
     /// Without a starter or document draft the suite is empty. Failed staging or catalog publication removes the new directory.
     @discardableResult
-    func createSuite(name: String, starter: EvaluationStarterPack? = nil, documentDraft: EvaluationDocumentDraft? = nil) throws -> UUID {
+    func createSuite(name: String, starter: EvaluationStarterPack? = nil, documentDraft: EvaluationDocumentDraft? = nil,
+                     playground: EvaluationSuite? = nil, image: PreparedAttachment? = nil) throws -> UUID {
         try requireIdle()
         try preserveCurrentDraftBeforeWorkspaceChange()
         if let documentDraft, documentDraft.projectID != selectedProjectID {
             throw EvaluationStoreError.invalidSuite("Open the document draft's original project before creating its suite.")
         }
-        var newSuite = try documentDraft?.makeSuite() ?? starter?.makeSuite() ?? EvaluationSuite()
-        if documentDraft == nil, starter == nil { newSuite.cases = [] }
+        var newSuite = try documentDraft?.makeSuite() ?? starter?.makeSuite() ?? playground ?? EvaluationSuite()
+        if let playground {
+            guard documentDraft == nil, starter == nil, playground.attachments == (image.map { [$0.attachment] } ?? []) else {
+                throw EvaluationStoreError.invalidSuite("The Playground snapshot no longer matches its inputs.")
+            }
+        } else if image != nil {
+            throw ImportError.unreadableImage
+        } else if documentDraft == nil, starter == nil { newSuite.cases = [] }
         if documentDraft == nil { newSuite.id = UUID() }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { newSuite.name = trimmed }
-        if documentDraft != nil, let issue = validationIssue(for: newSuite, includeModelReadiness: false) {
+        if documentDraft != nil || playground != nil, let issue = validationIssue(for: newSuite, includeModelReadiness: false) {
             throw EvaluationStoreError.invalidSuite(issue)
         }
         let now = Date()
@@ -587,6 +604,7 @@ final class EvaluationStore {
         }
         do {
             try EvaluationWorkspacePersistence.createSuiteDirectories(at: directory)
+            if let image { _ = try image.writeImage(in: directory.appending(path: "Attachments", directoryHint: .isDirectory)) }
             try CanonicalJSON.data(for: newSuite).write(to: directory.appending(path: "suite.json"), options: .atomic)
             try updateProject(selectedProjectID) { project in
                 project.suites.append(record)
@@ -5821,7 +5839,15 @@ private struct AttachmentInput: Sendable {
     var data: Data
 }
 
-private struct PreparedAttachment: Sendable {
+struct PreparedAttachment: Sendable, Equatable {
+    /// Writes validated bytes to a fresh image path within the specified private directory.
+    nonisolated func writeImage(in directory: URL) throws -> URL {
+        guard let imageData, let name = attachment.storedFilename else { throw ImportError.unreadableImage }
+        let url = try EvaluationAttachmentStorage.storedFileURL(filename: name, attachmentID: attachment.id, in: directory)
+        try imageData.write(to: url, options: .withoutOverwriting)
+        return url
+    }
+
     var attachment: EvaluationAttachment
     var imageData: Data?
     var truncated: Bool

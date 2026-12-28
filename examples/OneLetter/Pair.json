@@ -1,0 +1,26 @@
+{
+  "a" : {
+    "instructions" : "What refund amount is requested? Reply with just the dollar amount.",
+    "prompt" : "{{input}}"
+  },
+  "b" : {
+    "instructions" : "What refund amount is requested? Reply with just the dollar amount. Preserve the original notation exactly, including currency symbols, punctuation, and trailing zeroes. Output only the requested value.",
+    "prompt" : "{{input}}"
+  },
+  "check" : "exact",
+  "examples" : [
+    {
+      "expected" : "$12.40",
+      "input" : "Could you refund $12.40 for the broken mug?"
+    },
+    {
+      "expected" : "$12.40",
+      "input" : "RCould you refund $12.40 for the broken mug?"
+    }
+  ],
+  "maxTokens" : 128,
+  "name" : "Input regression",
+  "repetitions" : 2,
+  "temperature" : 0,
+  "version" : 1
+}

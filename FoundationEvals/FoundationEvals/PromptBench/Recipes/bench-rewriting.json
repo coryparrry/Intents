@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "Rewrite release notes",
+  "a": {
+    "instructions": "Rewrite for an app update.",
+    "prompt": "{{input}}"
+  },
+  "b": {
+    "instructions": "Write one short sentence in plain English for a nontechnical reader. Lead with the improvement and avoid new claims.",
+    "prompt": "{{input}}"
+  },
+  "check": "review",
+  "examples": [
+    {
+      "input": "Fixed stale thumbnails after account switching.",
+      "expected": ""
+    },
+    {
+      "input": "Reduced launch-time cache reads on large libraries.",
+      "expected": ""
+    },
+    {
+      "input": "VoiceOver now announces upload progress.",
+      "expected": ""
+    }
+  ],
+  "repetitions": 1,
+  "maxTokens": 256
+}
