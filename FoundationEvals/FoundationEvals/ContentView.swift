@@ -34,12 +34,9 @@ struct ContentView: View {
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .background { SuiteAutosaveObserver(store: store) }
         .focusedSceneValue(tutorial)
-        .sheet(isPresented: $tutorial.presenting, onDismiss: openTutorialChoice) {
-            WorkspaceTutorialView(tutorial: tutorial,
-                                  current: TutorialTool.current(store.selection, mode: playground.mode),
-                                  canNavigate: playground.canLeaveForTutorialAction)
-        }
+        .onChange(of: tutorial.pending) { openTutorialChoice() }
         .onChange(of: store.selectedProjectID) {
+            tutorial.pause()
             tutorial.guide(to: nil)
             playground.clear()
             discovery.clear()
@@ -47,6 +44,7 @@ struct ContentView: View {
         .onChange(of: currentTool) { _, tool in tutorial.arrived(at: tool) }
         .onChange(of: store.telemetry?.isEnabled) { _, _ in recordScreen() }
         .onChange(of: store.selection, initial: true) { _, selection in
+            tutorial.navigated(to: selection)
             if selection != .suite { store.caseToReveal = nil }
             if let traceRunID, selection != .run(traceRunID) { self.traceRunID = nil }
             recordScreen()
@@ -74,10 +72,10 @@ struct ContentView: View {
         }
     }
 
-    /// Let an existing editor present its replacement prompt after the tutorial sheet is gone.
+    /// Navigate this window only. Existing editors still own any replacement confirmation.
     private func openTutorialChoice() {
         guard let action = tutorial.takeRequest(),
-              let selection = playground.follow(action, tutorial: tutorial) else { return }
+              let selection = playground.follow(action, tutorial: tutorial, from: store.selection) else { return }
         store.selection = selection
     }
 
@@ -101,6 +99,13 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
         } detail: {
             VStack(spacing: 0) {
+                if tutorial.blocked {
+                    HStack {
+                        Text("Finish or stop your Playground task before opening the tutorial.")
+                        Spacer()
+                        Button("Dismiss") { tutorial.blocked = false }
+                    }.padding()
+                }
                 if let tool = tutorial.direction, tool == currentTool {
                     TutorialDirection(tool: tool, tutorial: tutorial, playground: playground)
                 }
@@ -139,16 +144,20 @@ struct ContentView: View {
     private var detail: some View {
         switch store.selection {
         case .overview:
-            WorkspaceOverviewView(store: store, tutorial: tutorial, singlePrompt: {
-                playground.mode = .single
-                store.selection = .playground
-            }, comparePrompts: {
-                playground.mode = .versions
-                store.selection = .playground
-            }, debugInput: {
-                playground.mode = .debugger
-                store.selection = .playground
-            })
+            if tutorial.showingTools {
+                WorkspaceTutorialView(tutorial: tutorial, canNavigate: playground.canLeaveForTutorialAction)
+            } else {
+                WorkspaceOverviewView(store: store, tutorial: tutorial, singlePrompt: {
+                    playground.mode = .single
+                    store.selection = .playground
+                }, comparePrompts: {
+                    playground.mode = .versions
+                    store.selection = .playground
+                }, debugInput: {
+                    playground.mode = .debugger
+                    store.selection = .playground
+                })
+            }
         case .discovery:
             ProjectDiscoveryView(model: discovery, store: store, playground: playground).id(store.selectedProjectID)
         case .playground:

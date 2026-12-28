@@ -487,19 +487,19 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertEqual(app.sheets.count, 0)
         XCTAssertTrue(app.radioButtons["Input debugger"].exists)
         edit.click()
-        XCTAssertTrue(app.staticTexts["12.40"].waitForExistence(timeout: 5))
+        XCTAssertTrue(recordedReply("12.40", in: app).waitForExistence(timeout: 5))
         captureTutorial("Input debugger", in: app)
         tryPlaygroundAction("Pause tutorial", in: app)
         overview.click()
         tryPlaygroundAction("Resume tutorial", in: app)
-        XCTAssertTrue(app.staticTexts["12.40"].waitForExistence(timeout: 5))
+        XCTAssertTrue(recordedReply("12.40", in: app).waitForExistence(timeout: 5))
         app.radioButtons["Compare prompts"].click()
         let heldOut = app.radioButtons["Postage"]
         XCTAssertTrue(heldOut.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["$12.40"].exists)
+        XCTAssertTrue(recordedReply("$12.40", in: app).exists)
         heldOut.click()
-        XCTAssertTrue(app.staticTexts["$6.85"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["6.85"].exists)
+        XCTAssertTrue(recordedReply("$6.85", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(recordedReply("6.85", in: app).exists)
         XCTAssertEqual(app.sheets.count, 0)
         XCTAssertTrue(app.buttons["Try my own prompt"].exists)
         captureTutorial("Compare prompts", in: app)
@@ -508,6 +508,13 @@ final class EvaluationReviewUITests: XCTestCase {
         overview.click()
         XCTAssertFalse(app.buttons["Start tutorial"].exists)
         XCTAssertFalse(app.buttons["Resume tutorial"].exists)
+    }
+
+    /// Match selectable replies by their complete value across native text roles.
+    @MainActor
+    private func recordedReply(_ text: String, in app: XCUIApplication) -> XCUIElement {
+        app.windows.firstMatch.descendants(matching: .any)
+            .matching(NSPredicate(format: "value == %@ OR label == %@", text, text)).firstMatch
     }
 
     /// Keep an image of the main window with its sidebar and the actual highlighted control.

@@ -5,13 +5,57 @@ import Testing
 /// Exercise the same transitions as the walkthrough without creating any windows or model requests.
 @MainActor
 struct TutorialTests {
-    /// Direct navigation must show the debugger, while an explicit tutorial asks the workspace to navigate.
-    @Test func workspaceEntry() {
+    /// Direct navigation shows the debugger. An explicit invitation selects Playground and preserves drafts.
+    @Test func workspaceEntry() throws {
         let tutorial = WorkspaceTutorial()
         let session = PlaygroundSession()
-        #expect(!tutorial.shouldTeach(session.debugger))
+        session.draft.prompt = "Keep this"
+        session.bench.recipe.name = "My experiment"
+        session.debugger.draft.recipe.a.instructions = "My instructions"
+        let prior = session.debugger.selected
+        #expect(!tutorial.walking)
         tutorial.open()
-        #expect(tutorial.takeRequest() != nil)
+        let request = try #require(tutorial.takeRequest())
+        #expect(request == .walkthrough && tutorial.takeRequest() == nil)
+        #expect(session.follow(request, tutorial: tutorial) == .playground)
+        #expect(tutorial.walking && tutorial.mode == .debugger && tutorial.selectedInput == 0)
+        let lesson = try #require(tutorial.lesson)
+        tutorial.selectedInput = lesson.changed.id
+        #expect(tutorial.step == .change)
+        tutorial.selectMode(.versions, in: session)
+        #expect(tutorial.step == .repair && tutorial.mode == .versions)
+        tutorial.selectedExample = lesson.separate.id
+        #expect(tutorial.step == .verify)
+        tutorial.selectedExample = lesson.changed.id
+        #expect(tutorial.step == .repair)
+        tutorial.selectMode(.debugger, in: session)
+        #expect(tutorial.step == .change)
+        tutorial.selectedInput = 0
+        #expect(tutorial.step == .original)
+        tutorial.selectedInput = lesson.separate.id
+        #expect(tutorial.step == .original)
+        tutorial.navigated(to: .overview)
+        #expect(!tutorial.walking)
+        #expect(session.draft.prompt == "Keep this" && session.mode == .single)
+        #expect(session.bench.recipe.name == "My experiment" && session.debugger.selected == prior)
+        #expect(session.debugger.draft.recipe.a.instructions == "My instructions")
+        #expect(!session.debugger.busy && !session.isRunning && !session.bench.busy)
+    }
+
+    /// Verify every displayed pair against the full report, including the held-out message absent from the export.
+    @Test func comparisonRows() throws {
+        let lesson = try #require(WorkspaceTutorial().lesson)
+        let rows = BenchResults.rows(in: lesson.comparison, matching: .all)
+        #expect(lesson.comparison.complete && rows.count == lesson.report.cells.count * 2)
+        for cell in [lesson.changed, lesson.separate] {
+            let example = lesson.comparison.recipe.examples[cell.id]
+            #expect(example.input == cell.input && example.expected == cell.expected)
+            let matching = rows.filter { $0.index == cell.id }
+            #expect(matching.map { $0.repetition } == [1, 2])
+            #expect(matching.compactMap { $0.a } == cell.original)
+            #expect(matching.compactMap { $0.b } == cell.patched)
+            #expect(matching.allSatisfy { $0.change == .fixed })
+        }
     }
 
     /// Recorded observations and the two-row export must tell the same story.
@@ -46,56 +90,65 @@ struct TutorialTests {
         let welcome = WorkspaceTutorial(defaults: defaults)
         #expect(welcome.invited && !welcome.canResume && welcome.position == 1)
         #expect(defaults.object(forKey: WorkspaceTutorial.preference) == nil)
-        welcome.move(forward: false)
-        #expect(welcome.step == .original)
-        welcome.move(forward: true)
-        welcome.move(forward: true)
+        let session = PlaygroundSession()
+        let lesson = try #require(welcome.lesson)
+        _ = session.follow(.walkthrough, tutorial: welcome)
+        welcome.selectedInput = lesson.changed.id
+        welcome.selectMode(.versions, in: session)
+        welcome.pause()
         let resumed = WorkspaceTutorial(defaults: defaults)
-        #expect(resumed.canResume && resumed.step == .repair && resumed.position == 3)
+        #expect(!resumed.walking && resumed.canResume && resumed.step == .repair && resumed.position == 3)
         #expect(defaults.string(forKey: WorkspaceTutorial.preference) == "repair")
-        resumed.move(forward: false)
-        #expect(resumed.step == .change)
-        for _ in 0..<5 { resumed.move(forward: true) }
+        _ = session.follow(.walkthrough, tutorial: resumed)
+        #expect(resumed.mode == .versions && resumed.selectedExample == lesson.changed.id)
+        resumed.selectedExample = lesson.separate.id
         #expect(resumed.step == .verify && resumed.position == 4)
         resumed.finish()
         let replay = WorkspaceTutorial(defaults: defaults)
         #expect(!replay.invited && replay.step == .original)
-        replay.open()
-        replay.move(forward: true)
-        #expect(replay.presenting && replay.step == .change)
+        _ = session.follow(.walkthrough, tutorial: replay)
+        replay.selectedInput = lesson.changed.id
+        #expect(replay.walking && replay.step == .change)
         #expect(!WorkspaceTutorial(defaults: defaults).invited)
         defaults.set("obsolete-progress", forKey: WorkspaceTutorial.preference)
         #expect(WorkspaceTutorial(defaults: defaults).step == .original)
     }
 
-    /// The native debugger's error, editing, import and replacement paths take priority over the walk-through.
+    /// Pending replacement and project changes take priority over tutorial navigation.
     @Test func firstVisit() throws {
         let tutorial = WorkspaceTutorial()
         let scratch = PlaygroundSession()
         let debugger = scratch.debugger
-        #expect(tutorial.shouldTeach(debugger))
-        debugger.editing = true
-        #expect(!tutorial.shouldTeach(debugger))
-        debugger.editing = false
-        debugger.issue = "Read failed"
-        #expect(!tutorial.shouldTeach(debugger))
-        debugger.issue = nil
         debugger.draft.recipe.a.instructions = "Keep this draft"
-        #expect(!tutorial.shouldTeach(debugger))
         debugger.propose(.example)
-        #expect(!tutorial.shouldTeach(debugger))
+        #expect(scratch.follow(.walkthrough, tutorial: tutorial) == nil)
+        #expect(tutorial.blocked && !tutorial.walking && debugger.pending == .example)
         #expect(scratch.follow(.blank, tutorial: tutorial) == nil)
-        #expect(debugger.pending == .example)
-        #expect(tutorial.invited)
         debugger.pending = nil
-        debugger.replace(with: .draft(.empty))
-        #expect(!tutorial.shouldTeach(debugger))
+        #expect(scratch.follow(.walkthrough, tutorial: tutorial) == .playground)
+        #expect(!tutorial.blocked && tutorial.walking)
+        tutorial.selectedInput = try #require(tutorial.lesson).changed.id
+        tutorial.open(.blank)
+        tutorial.pause()
         scratch.clear()
-        #expect(tutorial.shouldTeach(scratch.debugger))
-        _ = try #require(scratch.debugger.compareMacs())
-        #expect(!tutorial.shouldTeach(scratch.debugger))
-        tutorial.finish()
-        #expect(!tutorial.shouldTeach(DebuggerSession()))
+        #expect(tutorial.takeRequest() == nil && !tutorial.walking && tutorial.canResume)
+        #expect(scratch.debugger.recorded && !scratch.debugger.editing)
+    }
+
+    /// Entering from Help must not start a lesson over a search or cancel a running model task.
+    @Test func busyDebuggerKeepsItsSearch() async throws {
+        let tutorial = WorkspaceTutorial()
+        let session = PlaygroundSession()
+        session.mode = .debugger
+        session.debugger.run { _, _, _ in "synthetic" }
+        let search = try #require(session.debugger.task)
+        #expect(session.follow(.walkthrough, tutorial: tutorial, from: .playground) == nil)
+        #expect(tutorial.blocked && !tutorial.walking)
+        #expect(session.debugger.searching && !search.isCancelled)
+        session.debugger.stop()
+        await search.value
+        #expect(session.follow(.walkthrough, tutorial: tutorial) == .playground)
+        #expect(tutorial.walking && !tutorial.blocked)
     }
 
     /// Leaving the guide and opening a different tool do not rewrite any draft.
@@ -105,18 +158,16 @@ struct TutorialTests {
         scratch.draft.prompt = "My prompt"
         scratch.debugger.draft.recipe.a.instructions = "In progress"
         scratch.bench.recipe.name = "Current experiment"
-        tutorial.open()
-        tutorial.move(forward: true)
-        tutorial.presenting = false
-        #expect(tutorial.takeRequest() == nil)
-        #expect(tutorial.canResume)
-        tutorial.request(.blank)
-        #expect(tutorial.takeRequest() == nil)
+        _ = scratch.follow(.walkthrough, tutorial: tutorial)
+        tutorial.selectedInput = try #require(tutorial.lesson).changed.id
+        tutorial.navigated(to: .suite)
+        #expect(tutorial.canResume && !tutorial.walking)
         for tool in TutorialTool.allCases {
-            tutorial.open(.tools)
-            tutorial.request(.tool(tool))
+            #expect(scratch.follow(.tools, tutorial: tutorial, from: .suite) == .overview)
+            #expect(tutorial.showingTools && tutorial.toolOrigin == .suite)
+            tutorial.open(.tool(tool))
             let route = try #require(tutorial.takeRequest())
-            #expect(!tutorial.presenting && tutorial.takeRequest() == nil)
+            #expect(tutorial.takeRequest() == nil)
             let actual = try #require(scratch.follow(route, tutorial: tutorial))
             #expect(actual == tool.destination)
             #expect(TutorialTool.current(actual, mode: scratch.mode) == tool)
@@ -138,7 +189,7 @@ struct TutorialTests {
         let tutorial = WorkspaceTutorial()
         #expect(scratch.follow(.report, tutorial: tutorial) == .playground)
         #expect(scratch.mode == .debugger && scratch.debugger.recorded)
-        #expect(!tutorial.shouldTeach(scratch.debugger))
+        #expect(!tutorial.walking)
         #expect(scratch.debugger.selected == tutorial.lesson?.changed.id)
         #expect(scratch.follow(.pair, tutorial: tutorial) == .playground)
         #expect(scratch.mode == .versions && scratch.bench.recipe == tutorial.lesson?.pair)
@@ -155,8 +206,9 @@ struct TutorialTests {
         let tutorial = WorkspaceTutorial()
         scratch.bench.recipe.name = "Keep comparison"
         scratch.debugger.draft.recipe.a.instructions = "Keep investigation"
-        tutorial.move(forward: true)
-        tutorial.move(forward: true)
+        _ = scratch.follow(.walkthrough, tutorial: tutorial)
+        tutorial.selectedInput = try #require(tutorial.lesson).changed.id
+        tutorial.selectMode(.versions, in: scratch)
         #expect(scratch.follow(.pair, tutorial: tutorial) == .playground)
         #expect(scratch.bench.pending == tutorial.lesson?.pair)
         #expect(scratch.follow(.report, tutorial: tutorial) == nil)
@@ -178,7 +230,8 @@ struct TutorialTests {
     @Test func acceptedPair() throws {
         let scratch = PlaygroundSession()
         let tutorial = WorkspaceTutorial()
-        tutorial.move(forward: true)
+        _ = scratch.follow(.walkthrough, tutorial: tutorial)
+        tutorial.selectedInput = try #require(tutorial.lesson).changed.id
         scratch.bench.recipe.name = "Keep this"
         _ = scratch.follow(.pair, tutorial: tutorial)
         #expect(tutorial.canResume)
@@ -216,9 +269,9 @@ struct TutorialTests {
     @Test func unavailableRecording() throws {
         let tutorial = WorkspaceTutorial(recording: nil)
         tutorial.open()
-        #expect(!tutorial.invited && tutorial.presenting && tutorial.section == .tools)
+        #expect(!tutorial.invited && tutorial.takeRequest() == .tools)
         let scratch = PlaygroundSession()
-        #expect(!tutorial.shouldTeach(scratch.debugger))
+        #expect(!tutorial.walking)
         #expect(scratch.follow(.pair, tutorial: tutorial) == nil)
         #expect(scratch.follow(.tool(.compare), tutorial: tutorial) == .playground)
         let empty = DebugReport(plan: try #require(scratch.debugger.report).plan)

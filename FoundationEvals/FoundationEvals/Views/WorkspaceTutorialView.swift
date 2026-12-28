@@ -7,9 +7,9 @@ struct TutorialCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .help) {
             Button("Intents Tutorial") { tutorial?.open() }
-                .disabled(tutorial == nil || tutorial?.presenting == true)
+                .disabled(tutorial == nil || tutorial?.pending != nil)
             Button("Find a Tool") { tutorial?.open(.tools) }
-                .disabled(tutorial == nil || tutorial?.presenting == true)
+                .disabled(tutorial == nil || tutorial?.pending != nil)
         }
     }
 }
@@ -29,7 +29,7 @@ struct TutorialInvitation: View {
                     .font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Text(tutorial.canResume
                      ? "Step \(tutorial.position) of 4 · Pick up the recorded example where you left off."
-                     : "See one letter break a prompt and learn how to fix it. No setup or model needed.")
+                     : "Use Input debugger and Compare prompts to fix a missing dollar sign. No model needed.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("Find a tool") { tutorial.open(.tools) }.buttonStyle(.link)
             }
@@ -44,49 +44,25 @@ struct TutorialInvitation: View {
     }
 }
 
-/// Closing the sheet leaves the project untouched. Actions are handed off only after dismissal.
+/// The tool index keeps the sidebar available and routes each choice through the workspace.
 struct WorkspaceTutorialView: View {
-    @Bindable var tutorial: WorkspaceTutorial
-    let current: TutorialTool?
+    let tutorial: WorkspaceTutorial
     let canNavigate: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Label("Intents tutorial", systemImage: "book").font(.headline)
-                Spacer()
-                if tutorial.lesson != nil {
-                    Picker("Tutorial section", selection: $tutorial.section) {
-                        Text("Guided example").tag(WorkspaceTutorial.Section.walkthrough)
-                        Text("Find a tool").tag(WorkspaceTutorial.Section.tools)
-                    }.labelsHidden().pickerStyle(.segmented).fixedSize()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                WorkspacePageHeader("Find a tool") {
+                    if tutorial.lesson != nil {
+                        Button(tutorial.canResume ? "Resume tutorial" : "Start tutorial") { tutorial.open() }
+                    }
+                    Button("Back to overview") { tutorial.pause() }
                 }
-                Button(atEnd ? "Done" : "Close") {
-                    if atEnd { tutorial.finish() }
-                    tutorial.presenting = false
-                }.keyboardShortcut(.cancelAction)
-            }.padding(.horizontal, 20).padding(.vertical, 12)
-            Divider()
-            if !canNavigate {
-                Label("Finish or stop the current Playground task before switching tools.", systemImage: "info.circle")
-                    .font(.callout).foregroundStyle(.secondary).padding(.top, 12)
-            }
-            ScrollView {
-                if tutorial.section == .walkthrough, let lesson = tutorial.lesson {
-                    RefundWalkthrough(tutorial: tutorial, lesson: lesson,
-                                      canNavigate: canNavigate, choose: tutorial.request)
-                        .padding(16)
-                } else {
-                    directions.padding(18)
-                }
-            }
-            .id(tutorial.section)
+                directions
+            }.workspacePage()
         }
-        .frame(width: 706, height: 596)
-        .background(WorkspaceStyle.detailBackground)
+        .navigationTitle("Find a tool")
     }
-
-    private var atEnd: Bool { tutorial.section == .walkthrough && tutorial.step == .verify }
 
     private var directions: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -96,13 +72,13 @@ struct WorkspaceTutorialView: View {
             Text("What do you want to do?").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
             Text("Playground is for experiments. A suite saves your instructions, inputs and checks so you can run them again.")
                 .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
-            if let current {
-                Text("On this screen").font(.headline)
+            if let current = tutorial.toolOrigin {
+                Text("Return to your tool").font(.headline)
                 row(current).workspaceSurface()
                 Text("Other tools").font(.headline)
             }
             VStack(spacing: 0) {
-                let tools = TutorialTool.allCases.filter { $0 != current }
+                let tools = TutorialTool.allCases.filter { $0 != tutorial.toolOrigin }
                 ForEach(tools) { tool in
                     if tool != tools.first { Divider().padding(.leading, 48) }
                     row(tool)
@@ -113,7 +89,7 @@ struct WorkspaceTutorialView: View {
 
     /// Each direction names the actual destination and one action available there.
     private func row(_ tool: TutorialTool) -> some View {
-        Button { tutorial.request(.tool(tool)) } label: {
+        Button { tutorial.open(.tool(tool)) } label: {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: tool.symbol).frame(width: 22).font(.title3).foregroundStyle(.tint)
                 VStack(alignment: .leading, spacing: 4) {

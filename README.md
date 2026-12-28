@@ -27,7 +27,7 @@ Both replies repeated on one Mac running macOS 27.4. The synthetic example illus
 
 ## Replay the one-letter bug
 
-**New to the development app?** Choose **Overview → Start tutorial**. Add one letter, see a missed dollar sign and check a fix on another message. The [four-step walkthrough](docs/wiki/Getting-started.md#start-with-the-guided-example) uses saved replies. **Help → Find a Tool** takes you to the right screen for your task.
+**New to the development app?** Choose **Overview → Start tutorial**. Switch on **Add “R”** in Input debugger, select **Compare prompts** in Playground and choose **Postage** to check the fix on another message. The [four-step walkthrough](docs/wiki/Getting-started.md#start-with-the-guided-example) uses saved replies. **Help → Find a Tool** takes you to the right screen for your task.
 
 Open the [recorded investigation](website/dist/examples/refund-replay.html) from a checkout in a modern browser. No installation, account, network connection or model required.
 

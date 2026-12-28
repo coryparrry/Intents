@@ -5,6 +5,7 @@ struct DebuggerResults: View {
     let report: DebugReport
     let running: Bool
     @Binding var selected: Int?
+    var guided = false
     @State private var width: CGFloat = 800
 
     private var index: Int {
@@ -17,6 +18,14 @@ struct DebuggerResults: View {
     private var completed: Bool { report.phase == .finished }
 
     var body: some View {
+        if guided {
+            inspector
+        } else {
+            fullReport
+        }
+    }
+
+    private var fullReport: some View {
         VStack(alignment: .leading, spacing: 14) {
             overview
             if width >= 780 {
@@ -242,15 +251,26 @@ struct DebuggerResults: View {
         .accessibilityAddTraits(current ? .isSelected : [])
     }
 
+    private var inspectorHeading: some View {
+        HStack {
+            Text(index >= report.grid.count ? label(index) : "Toggle an edit").font(.headline)
+            Spacer()
+            if index < report.grid.count {
+                Text("Input \(index + 1) of \(report.grid.count)").font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var inspector: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(index >= report.grid.count ? label(index) : "Toggle an edit").font(.headline)
-                Spacer()
-                if index < report.grid.count {
-                    Text("Input \(index + 1) of \(report.grid.count)").font(.callout).foregroundStyle(.secondary)
-                }
+            if guided {
+                Text("Instructions").font(.headline)
+                Text(verbatim: report.plan.original.instructions).textSelection(.enabled)
+                Divider()
+            } else {
+                inspectorHeading
             }
+
             if let reduced = report.reduced, let reduction = report.reduction, index == 0 || index == reduced.id {
                 HStack {
                     Toggle(reduction.toggleTitle, isOn: Binding(get: { index == reduced.id }, set: { isOn in
@@ -258,14 +278,19 @@ struct DebuggerResults: View {
                     })).toggleStyle(.switch)
                         .accessibilityIdentifier("Debugger reduced edit")
                     Spacer()
-                    Text("Compare with the original").font(.callout).foregroundStyle(.secondary)
+                    Text(guided ? "Insert one letter at the start" : "Compare with the original")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
             }
             if index == report.reduced?.id, let reduction = report.reduction {
-                Text("Same wrong reply twice. Check that the shorter input still has the intended meaning.")
-                    .font(.callout).foregroundStyle(.secondary)
+                if !guided {
+                    Text("Same wrong reply twice. Check that the shorter input still has the intended meaning.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
                 InputDiffText(reduction: reduction, input: cell.input)
-                reductionSteps(reduction)
+                if !guided { reductionSteps(reduction) }
+            } else if guided {
+                InputDiffText(grid: source, mask: index)
             } else if cell.verification {
                 Text("Kept out of instruction selection").font(.callout).foregroundStyle(.secondary)
                 Text(verbatim: cell.input).font(.body.monospaced()).textSelection(.enabled)
@@ -291,7 +316,7 @@ struct DebuggerResults: View {
             }
             HStack(alignment: .top, spacing: 12) {
                 response(.a)
-                if report.patch != nil { response(.b) }
+                if !guided, report.patch != nil { response(.b) }
             }
             DisclosureGroup("Rendered input") {
                 Text(verbatim: report.plan.original.render(cell.input))

@@ -8,7 +8,7 @@ These features are in the development checkout. The published 1.8.0 installer pr
 
 ## Explore a recorded run
 
-New to the debugger? In the development app, choose **Overview → Start tutorial** to [walk through the saved replies](Getting-started.md#start-with-the-guided-example). The same four steps appear the first time you open **Overview → Debug input** with an untouched example. Choose **Skip to report** to jump straight to the inspector, or **Use my own prompt** to open an editor.
+New to the debugger? In the development app, choose **Overview → Start tutorial** to [walk through the saved replies](Getting-started.md#start-with-the-guided-example). Turn on **Add “R”** in the inspector, select **Compare prompts**, then choose **Postage**. **Overview → Debug input** always opens the regular debugger directly. During the tutorial, **Open full report** switches to the recorded investigation.
 
 Open `website/dist/examples/refund-replay.html` from the checkout. Follow the four steps or choose **Skip to report**. The **Tutorial** button reopens the guide from the full report. Personal HTML exports open the report directly. Verified exact checks with a reduced input, a separate check, instructions and a plain `{{input}}` template can also offer the guide.
 

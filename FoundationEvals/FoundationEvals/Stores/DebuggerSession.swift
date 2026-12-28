@@ -106,7 +106,6 @@ final class DebuggerSession {
         didSet { onReplacement = nil }
     }
     @ObservationIgnored private var onReplacement: (() -> Void)?
-    var prefersReport = false
     var issue: String?
     var editing = true
     var selected: Int?

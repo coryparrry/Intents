@@ -27,20 +27,20 @@ run `brew update && brew upgrade --cask --greedy coryparrry/tap/intents`.
 
 In the [development build](../../README.md#build-from-source), choose **Overview → Start tutorial**. The 1.8.0 installer predates the tutorial. Everything in the walkthrough comes from a recorded run on synthetic email. You can learn the controls without setting up a model.
 
-1. **Original** — Read the expected answer and the recorded reply. Both say `$12.40`. An Exact check needs the whole reply to match after trimming surrounding whitespace.
-2. **Edit input** — Select **Add “R”**. The extra letter is highlighted. The model returned `12.40` twice, so the answer fails the check. Choose **Back** to remove the letter.
-3. **Fix prompt** — Choose **Try a clearer instruction**. A is the original prompt. B adds a rule to preserve currency symbols. Compare their replies to the same message.
-4. **Verify** — Choose **Check a new message**. This email was kept out of the search for a fix. Both attempts with B now include the dollar sign on `$6.85`.
+1. **Input debugger** opens inside Playground. Compare the recorded reply with the expected `$12.40`. Turn on **Add “R”**. You can switch it off again to see the original.
+2. **Inspect the miss.** The reply changed to `12.40`. An Exact check needs the whole reply to match after trimming surrounding whitespace. Select **Compare prompts** at the top of Playground.
+3. **Compare the instructions.** B adds a rule to preserve currency symbols. Compare both replies on the broken mug request, then choose **Postage**.
+4. **Verify the fix.** This email was held back during the search. Compare A and B on it and switch between attempts 1 and 2. B returned `$6.85` twice.
 
-**Close** saves your place in the first walkthrough. **Resume tutorial** picks it up from Overview. **Done** or the × on the invitation hides it. Reopen it with **Tutorial** at the bottom of the sidebar or **Help → Intents Tutorial**. The app remembers only your step or dismissal.
+**Pause tutorial** returns to your own Playground. You can also use the sidebar at any time. **Resume tutorial** on Overview picks up where you left off. **Done** or the × on the invitation hides it. Reopen it with **Tutorial** at the bottom of the sidebar or **Help → Intents Tutorial**. The app remembers only your step or dismissal.
 
 ### Choose your next task
 
 | I want to… | Start here |
 |---|---|
-| See the full experiment | Choose **Skip to report** or **Open full report**. Toggle edits or pick a square to inspect its recorded attempts. |
-| Try my own input | Choose **Use my own prompt**. Give the debugger an input and an answer it should return, then choose how to vary the input. |
-| Try both versions from the example | Choose **Compare A and B** at the end. Check both prompts and both inputs before running the eight requests. |
+| See the full experiment | Choose **Open full report**. Toggle edits or pick a square to inspect its recorded attempts. |
+| Try my own input | Choose **Try my own prompt** at the end. Give the debugger an input and an answer it should return, then choose how to vary the input. |
+| Try both versions from the example | Choose **Edit A and B** at the end. Check both prompts and both inputs before running the eight requests. |
 | Just ask the model a question | Choose **Playground → Single prompt**. Enter a message, then choose **Run prompt**. |
 | Keep the example I wrote | In **Single prompt**, choose **Turn into a test**. A suite stores instructions, cases and scoring rules for future runs. |
 

@@ -27,12 +27,22 @@ struct PlaygroundView: View {
     private static let cloudSuite = PlaygroundDraft().suite(for: .cloud)
     private var hasWork: Bool { session.draft != PlaygroundDraft() || !session.responses.isEmpty }
 
+    private var mode: Binding<PlaygroundSession.Mode> {
+        Binding {
+            if let tutorial, tutorial.walking { return tutorial.mode }
+            return session.mode
+        } set: { target in
+            if let tutorial { tutorial.selectMode(target, in: session) }
+            else { session.mode = target }
+        }
+    }
+
     var body: some View {
         let cloudStatus = session.draft.models.contains(.cloud) ? store.modelStatus(for: Self.cloudSuite) : nil
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 WorkspacePageHeader("Playground") {
-                    Picker("Playground mode", selection: $session.mode) {
+                    Picker("Playground mode", selection: mode) {
                         Text("Single prompt").tag(PlaygroundSession.Mode.single)
                         Text("Compare prompts").tag(PlaygroundSession.Mode.versions)
                         Text("Input debugger").tag(PlaygroundSession.Mode.debugger)
@@ -40,24 +50,20 @@ struct PlaygroundView: View {
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                     .disabled(busy || session.bench.busy || session.debugger.busy)
                 }
-                if session.mode == .versions {
+                if let tutorial, tutorial.walking, let lesson = tutorial.lesson {
+                    RefundWalkthrough(tutorial: tutorial, lesson: lesson)
+                } else if session.mode == .versions {
                     BenchView(store: store, session: session.bench, investigate: session.investigate)
                 } else if session.mode == .debugger {
-                    if let tutorial, tutorial.shouldTeach(session.debugger), let lesson = tutorial.lesson {
-                        RefundWalkthrough(tutorial: tutorial, lesson: lesson,
-                                          canNavigate: session.canLeaveForTutorialAction) { destination in
-                            _ = session.follow(destination, tutorial: tutorial)
-                        }
-                    } else {
-                        InputDebuggerView(session: session.debugger, runningSuite: store.isRunning,
-                                          compare: session.compareInvestigation)
-                    }
+                    InputDebuggerView(session: session.debugger, runningSuite: store.isRunning,
+                                      compare: session.compareInvestigation)
                 } else {
                     conversation(cloudStatus)
                 }
             }
             .workspacePage()
         }
+        .id(tutorial?.walking == true)
         .navigationTitle("Playground")
         .fileImporter(isPresented: $pickingImage, allowedContentTypes: [.image]) { result in
             do { session.loadImage(try result.get(), store: store) }

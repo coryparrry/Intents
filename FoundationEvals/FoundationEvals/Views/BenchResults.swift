@@ -70,7 +70,7 @@ struct BenchResults: View {
         } else {
             LazyVStack(alignment: .leading, spacing: 12) {
                 ForEach(pairs) { pair in
-                    pairRow(pair)
+                    BenchPairRow(recipe: recipe, pair: pair, running: running, saveExample: saveExample)
                 }
             }
         }
@@ -134,12 +134,21 @@ struct BenchResults: View {
         return result
     }
 
-    /// The reference answer stays adjacent to the actual responses, even on review-only rows.
-    private func pairRow(_ pair: Pair) -> some View {
+}
+
+/// Keep the same input, expected answer, timings and A/B verdicts in the report and in practice.
+struct BenchPairRow: View {
+    let recipe: BenchRecipe
+    let pair: BenchResults.Pair
+    var running = false
+    var title: String?
+    var saveExample: ((Int) -> Void)?
+
+    var body: some View {
         let row = recipe.examples[pair.index]
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Example \(pair.index + 1)").font(.headline)
+                Text(title ?? "Example \(pair.index + 1)").font(.headline)
                 if recipe.repetitions > 1 { Text("Attempt \(pair.repetition)").foregroundStyle(.secondary) }
                 Spacer()
                 switch pair.change {
@@ -149,7 +158,7 @@ struct BenchResults: View {
                 case .changed: Text("Different replies").foregroundStyle(.secondary)
                 case .error, .pending: EmptyView()
                 }
-                if !running {
+                if !running, let saveExample {
                     Button("Save example…", systemImage: "square.and.arrow.down") { saveExample(pair.index + 1) }
                         .buttonStyle(.borderless)
                         .help("Export both prompts and this input and reference as JSON. Other rows and replies are excluded.")
