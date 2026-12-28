@@ -80,6 +80,22 @@ struct DebuggerSessionTests {
         session.stop()
     }
 
+    /// Pressing Return again must not replace an unsaved local check, even if the next requests all fail.
+    @Test(arguments: [false, true])
+    func preserveLocalCheckBeforeConfirmation(failing: Bool) async throws {
+        let state = try MacCheckSession(.recordedExample())
+        state.run { _, _, _ in "$12.40" }
+        await state.task?.value
+        let prior = try #require(state.local)
+        state.run { _, _, _ in
+            if failing { throw BenchError("Unavailable") }
+            return "other"
+        }
+        #expect(!state.busy)
+        await state.task?.value
+        #expect(state.local == prior)
+    }
+
     /// Workspace cancellation prevents a late check or import from replacing a completed local result.
     @Test func stopQuickCheck() async throws {
         let session = DebuggerSession()
