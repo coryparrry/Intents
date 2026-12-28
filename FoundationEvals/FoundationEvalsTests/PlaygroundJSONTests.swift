@@ -49,6 +49,17 @@ struct PlaygroundJSONTests {
         #expect(throws: BenchError.self) { try PlaygroundJSON.fields(from: text) }
     }
 
+    /// A schema member that would collide with macro output must retain its wire key in dynamic Swift.
+    @Test(arguments: ["generatedContent", "generationSchema", "partiallyGenerated", "_"])
+    func reservedProperties(key: String) throws {
+        var draft = PlaygroundDraft()
+        draft.features.outputFields = [.init(name: key, type: .string)]
+        let source = try draft.swiftSource(for: .general)
+        #expect(source.contains("schema: schema"))
+        #expect(!source.contains("@Guide(key:"))
+        #expect(throws: BenchError.self) { try PlaygroundJSON.swiftType(for: draft.features.outputFields) }
+    }
+
     /// Changes to editable fields must never turn constraints into an unconstrained Swift property.
     @Test func dynamicSchema() throws {
         var draft = PlaygroundDraft()
@@ -99,6 +110,10 @@ struct PlaygroundJSONTests {
         ]
         let typed = try draft.swiftSource(for: .general)
         #expect(typed.contains("@Generable"))
+        #expect(!typed.contains("@Guide(key:"))
+        #expect(typed.contains("var `class`: String?"))
+        #expect(typed.contains("var URL: Bool"))
+        #expect(typed.contains("var _value4: Int"))
         draft.features.outputFields[0].constraints.arrayMaximumCount = 10
         draft.prompt = "Output the requested data."
         let dynamic = try draft.swiftSource(for: .tagging)
