@@ -470,6 +470,41 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertEqual(name.value as? String, "Case 2")
     }
 
+    /// Follow the live controls across the save sheet without requiring a model on the hosted Mac.
+    @MainActor
+    func testGuideFollowsPromptIntoSuite() async throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "first-guide")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar overview", in: app).click()
+        tryPlaygroundAction("Start tutorial", in: app)
+        XCTAssertTrue(app.staticTexts["Write a question"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.sheets.count, 0)
+        try await captureTutorial("First prompt", in: app)
+        tryPlaygroundAction("Try a prompt", in: app)
+        tryPlaygroundAction("Next", in: app)
+        tryPlaygroundAction("Next", in: app)
+        tryPlaygroundAction("Turn into a test", in: app)
+        XCTAssertTrue(app.buttons["Create test"].waitForExistence(timeout: 5))
+        app.buttons["Create test"].click()
+        XCTAssertTrue(app.staticTexts["Run the saved case"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textViews["Case prompt"].waitForExistence(timeout: 5))
+        try await captureTutorial("Saved case", in: app)
+        tryPlaygroundAction("Pause tutorial", in: app)
+        tryPlaygroundAction("Tutorials", in: app)
+        let search = app.textFields["Search tutorials"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.click()
+        search.typeText("direct action")
+        XCTAssertTrue(app.buttons["Start Call a Mac App Intent with JSON"].waitForExistence(timeout: 5))
+        try await captureTutorial("Search guides", in: app)
+        tryPlaygroundAction("Resume tutorial", in: app)
+        XCTAssertTrue(app.staticTexts["Run the saved case"].waitForExistence(timeout: 5))
+    }
+
     /// Exercise the real debugger switch, workspace picker and held-out comparison without a tutorial sheet.
     @MainActor
     func testWalkthroughResumesAtTheChangedInput() async throws {
@@ -481,7 +516,7 @@ final class EvaluationReviewUITests: XCTestCase {
         defer { app.terminate() }
         let overview = sidebarDestination("Sidebar overview", in: app)
         overview.click()
-        tryPlaygroundAction("Start tutorial", in: app)
+        tryPlaygroundAction("Recorded example", in: app)
         let edit = app.descendants(matching: .any)["Debugger reduced edit"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
         XCTAssertEqual(app.sheets.count, 0)
@@ -492,7 +527,7 @@ final class EvaluationReviewUITests: XCTestCase {
         try await captureTutorial("2 Compare prompts", in: app)
         tryPlaygroundAction("Pause tutorial", in: app)
         overview.click()
-        tryPlaygroundAction("Resume tutorial", in: app)
+        tryPlaygroundAction("Resume example", in: app)
         XCTAssertTrue(recordedReply("12.40", in: app).waitForExistence(timeout: 5))
         app.radioButtons["Compare prompts"].click()
         let heldOut = app.radioButtons["Postage"]

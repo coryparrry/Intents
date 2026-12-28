@@ -6,199 +6,212 @@ struct TutorialCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .help) {
-            Button("Intents Tutorial") { tutorial?.open() }
+            Button("Intents Tutorials") { tutorial?.open(.tools) }
                 .disabled(tutorial == nil || tutorial?.pending != nil)
-            Button("Find a Tool") { tutorial?.open(.tools) }
-                .disabled(tutorial == nil || tutorial?.pending != nil)
+            Button("Recorded Refund Example") { tutorial?.open(.walkthrough) }
+                .disabled(tutorial?.lesson == nil || tutorial?.pending != nil)
         }
     }
 }
 
-/// One invitation stays available until skipped or completed, even in projects with saved results.
+/// Lead with real work. The independent, model-free recording is an optional practice exercise.
 struct TutorialInvitation: View {
     let tutorial: WorkspaceTutorial
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "book.pages").font(.title2).foregroundStyle(.tint)
-                .frame(width: 40, height: 40)
-                .background(Color.accentColor.opacity(0.10), in: .rect(cornerRadius: 10))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(tutorial.canResume ? "Continue your walkthrough" : "New to Intents?")
+            Image(systemName: "book.pages").font(.title2).foregroundStyle(.tint).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(tutorial.bookmark?.guide.title ?? "Run your first test")
                     .font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                Text(tutorial.canResume
-                     ? "Step \(tutorial.position) of 4 · Pick up the recorded example where you left off."
-                     : "Use Input debugger and Compare prompts to fix a missing dollar sign. No model needed.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Find a tool") { tutorial.open(.tools) }.buttonStyle(.link)
+                if let saved = tutorial.bookmark {
+                    Text("Step \(saved.index + 1) of \(saved.guide.steps.count) · \(saved.step.action)")
+                } else {
+                    Text("Try a prompt, save the answer you expect and check a real reply.")
+                }
+                HStack(spacing: 16) {
+                    Button("All tutorials") { tutorial.open(.tools) }
+                    if tutorial.lesson != nil {
+                        Button(tutorial.canResume ? "Resume example" : "Recorded example") { tutorial.open(.walkthrough) }
+                            .help("Inspect a refund failure without running a model")
+                    }
+                }.buttonStyle(.link)
             }
             Spacer(minLength: 0)
-            Button(tutorial.canResume ? "Resume tutorial" : "Start tutorial") { tutorial.open() }
-                .buttonStyle(.borderedProminent).controlSize(.large).fixedSize()
-            Button("Hide tutorial invitation", systemImage: "xmark") { tutorial.finish() }
+            Button(tutorial.bookmark == nil ? "Start tutorial" : "Resume tutorial") {
+                tutorial.open(tutorial.bookmark == nil ? .start(.firstTest) : .resume)
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large).fixedSize()
+            Button("Hide tutorial invitation", systemImage: "xmark") { tutorial.hideInvitation() }
                 .labelStyle(.iconOnly).buttonStyle(.borderless)
-                .help("Hide this introduction. Reopen the tutorial from the sidebar or Help.")
+                .help("Hide this invitation. Reopen Tutorials from the sidebar or Help.")
         }
         .padding(16).workspaceSurface()
     }
 }
 
-/// The tool index keeps the sidebar available and routes each choice through the workspace.
+/// The index and read-ahead pages live in the workspace, leaving the sidebar available.
 struct WorkspaceTutorialView: View {
     let tutorial: WorkspaceTutorial
     let canNavigate: Bool
+    @State private var query = ""
+    @State private var filter: TutorialTool?
+    @State private var preview: TutorialGuide?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                WorkspacePageHeader("Find a tool") {
+        VStack(alignment: .leading, spacing: 14) {
+            if let preview {
+                HStack {
+                    Button("All tutorials", systemImage: "chevron.left") { self.preview = nil }
+                    Spacer()
+                    Button("Start guide") { tutorial.open(.start(preview)) }
+                        .buttonStyle(.borderedProminent).disabled(!canNavigate)
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(preview.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                        Text(preview.prerequisite).foregroundStyle(.secondary)
+                        ForEach(preview.steps.indices, id: \.self) { index in
+                            let step = preview.steps[index]
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("\(index + 1). \(step.action)").font(.headline)
+                                Text(step.detail)
+                                Text(step.check).foregroundStyle(WorkspaceStyle.secondaryText)
+                            }.frame(maxWidth: .infinity, alignment: .leading).padding(14).workspaceSurface()
+                        }
+                    }.textSelection(.enabled).padding(.bottom)
+                }
+            } else {
+                WorkspacePageHeader("Tutorials") {
                     if tutorial.lesson != nil {
-                        Button(tutorial.canResume ? "Resume tutorial" : "Start tutorial") { tutorial.open() }
+                        Button(tutorial.canResume ? "Resume example" : "Recorded example") { tutorial.open(.walkthrough) }
+                            .disabled(!canNavigate)
                     }
-                    Button("Back to overview") { tutorial.pause() }
+                    Button("Return to work") { tutorial.open(.returnToWork) }
                 }
-                directions
-            }.workspacePage()
+                HStack {
+                    TextField("Search tasks, controls and settings", text: $query)
+                        .textFieldStyle(.roundedBorder).accessibilityIdentifier("Search tutorials")
+                    Picker("Topic", selection: $filter) {
+                        Text("All topics").tag(nil as TutorialTool?)
+                        ForEach(TutorialTool.allCases) { Text($0.rawValue).tag(Optional($0)) }
+                    }.labelsHidden().fixedSize()
+                }
+                if let saved = tutorial.bookmark {
+                    HStack {
+                        Text("Step \(saved.index + 1) · \(saved.guide.title)").font(.headline)
+                        Spacer()
+                        Button("Resume tutorial") { tutorial.open(.resume) }.disabled(!canNavigate)
+                    }.padding(12).workspaceInset()
+                }
+                catalog
+            }
         }
-        .navigationTitle("Find a tool")
+        .workspacePage()
+        .navigationTitle("Tutorials")
     }
 
-    private var directions: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if tutorial.lesson == nil {
-                Label("The recorded walkthrough is unavailable. You can still open any tool.", systemImage: "info.circle")
-            }
-            Text("What do you want to do?").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Text("Playground is for experiments. A suite saves your instructions, inputs and checks so you can run them again.")
-                .fixedSize(horizontal: false, vertical: true).foregroundStyle(.secondary)
-            if let current = tutorial.toolOrigin {
-                Text("Return to your tool").font(.headline)
-                row(current).workspaceSurface()
-                Text("Other tools").font(.headline)
-            }
-            VStack(spacing: 0) {
-                let tools = TutorialTool.allCases.filter { $0 != tutorial.toolOrigin }
-                ForEach(tools) { tool in
-                    if tool != tools.first { Divider().padding(.leading, 48) }
-                    row(tool)
+    private var catalog: some View {
+        let matches = TutorialGuide.all.filter { (filter == nil || filter == $0.tool) && $0.matches(query) }
+        let origin = tutorial.toolOrigin
+        let topics = [origin].compactMap { $0 } + TutorialTool.allCases.filter { $0 != origin }
+        return ScrollView {
+            if matches.isEmpty {
+                ContentUnavailableView {
+                    Label("No matching tutorials", systemImage: "magnifyingglass")
+                } actions: {
+                    Button("Clear filters") { query = ""; filter = nil }
                 }
-            }.workspaceSurface()
-        }
+            } else {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(topics) { topic in
+                        let guides = matches.filter { $0.tool == topic }
+                        if !guides.isEmpty {
+                            Text(topic.rawValue).font(.title3.weight(.semibold)).padding(.top, 4)
+                                .accessibilityAddTraits(.isHeader)
+                            VStack(spacing: 0) {
+                                ForEach(guides) { guide in
+                                    if guide.id != guides.first?.id { Divider() }
+                                    row(guide)
+                                }
+                            }.workspaceSurface()
+                        }
+                    }
+                }.padding(.bottom)
+            }
+        }.id(filter?.rawValue.appending(query) ?? query)
     }
 
-    /// Each direction names the actual destination and one action available there.
-    private func row(_ tool: TutorialTool) -> some View {
-        Button { tutorial.open(.tool(tool)) } label: {
-            HStack(alignment: .center, spacing: 12) {
-                Image(systemName: tool.symbol).frame(width: 22).font(.title3).foregroundStyle(.tint)
+    /// Show prerequisites and let the learner inspect every step before changing screens.
+    private func row(_ guide: TutorialGuide) -> some View {
+        HStack(spacing: 14) {
+            Button { preview = guide } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(tool.title).font(.headline)
-                    Text(tool.instruction).foregroundStyle(WorkspaceStyle.secondaryText)
+                    Text(guide.title).font(.headline)
+                    Text(guide.prerequisite).foregroundStyle(WorkspaceStyle.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "chevron.right").foregroundStyle(.secondary)
-            }
-            .padding(14).contentShape(.rect)
-        }
-        .buttonStyle(WorkspaceRowButtonStyle()).disabled(!canNavigate)
-        .accessibilityHint("Open \(tool.title)")
+                    Text("View \(guide.steps.count) steps").font(.callout).foregroundStyle(.tint)
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+            }.buttonStyle(.plain).accessibilityHint("Read all steps")
+            Button("Start") { tutorial.open(.start(guide)) }
+                .disabled(!canNavigate).accessibilityLabel("Start \(guide.title)")
+        }.padding(14)
     }
 }
 
-/// Keep the requested instructions beside the real controls until the user leaves this tool.
+/// Guidance survives navigation between tools. Only the user changes settings or starts requests.
 struct TutorialDirection: View {
-    let tool: TutorialTool
     let tutorial: WorkspaceTutorial
+    let active: TutorialBookmark
     let playground: PlaygroundSession
+    @State private var collapsed = false
 
-    private var next: String {
-        switch tool {
-        case .prompt where playground.isRunning:
-            "Watch the reply below. Stop ends the current request and keeps any partial output."
-        case .prompt where playground.snapshot == playground.draft && playground.responses.contains(where: { $0.sample != nil }):
-            "Choose Turn into a test to keep this prompt. Enter a known answer to check future replies."
-        case .compare where playground.bench.busy:
-            "Wait for the results or choose Stop to end the comparison."
-        case .compare where !playground.bench.editing:
-            "Inspect each pair of replies. To save a version, open Use in project and choose Create suite from A or B."
-        case .debug where playground.debugger.searching:
-            "Follow the recorded attempts as the search runs. Stop keeps the partial results."
-        case .debug where playground.debugger.editing:
-            "Keep the answer fixed as you change the input. Add a separate check to verify a fix, then choose Find a failure."
-        case .debug where !playground.debugger.recorded && playground.debugger.report?.phase == .finished:
-            "Choose a tile to inspect both replies. Open Use results to see the available exports."
-        case .debug where !playground.debugger.recorded:
-            "The search stopped early. Inspect the completed attempts or choose Edit inputs to change the experiment."
-        default: tool.instruction
+    private var guide: TutorialGuide { active.guide }
+    private var index: Int { active.index }
+    private var last: Bool { index == guide.steps.count - 1 }
+
+    private var checkpoint: String {
+        if guide == .firstTest && index <= 1 && playground.isRunning {
+            return "Wait for the reply. Stop interrupts the request."
         }
+        return active.step.check
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "book").foregroundStyle(.tint).accessibilityHidden(true)
-            Text(next).font(.callout).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            Button("Find a tool") { tutorial.open(.tools) }.buttonStyle(.link).fixedSize()
-            Button("Dismiss directions", systemImage: "xmark") { tutorial.guide(to: nil) }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).help("Dismiss directions")
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Button(collapsed ? "Show instructions" : "Hide instructions",
+                       systemImage: collapsed ? "chevron.right" : "chevron.down") { collapsed.toggle() }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                Menu("Step \(index + 1) of \(guide.steps.count)") {
+                    Text(guide.title)
+                    ForEach(guide.steps.indices, id: \.self) { number in
+                        Button("\(number + 1). \(guide.steps[number].action)") {
+                            tutorial.show(guide, at: number)
+                        }
+                    }
+                    Divider()
+                    Button("All tutorials") { tutorial.open(.tools) }
+                }.fixedSize()
+                Text(active.step.action).font(.headline).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button("Back") { tutorial.show(guide, at: index - 1) }.disabled(index == 0)
+                Button(last ? "Done" : "Next") {
+                    if last { tutorial.closeGuide(completed: true) }
+                    else { tutorial.show(guide, at: index + 1) }
+                }.buttonStyle(.borderedProminent)
+                Button("Pause tutorial", systemImage: "pause") { tutorial.closeGuide(completed: false) }
+                    .labelStyle(.iconOnly).help("Pause tutorial and keep your place")
+            }
+            if !collapsed {
+                Text(active.step.detail).fixedSize(horizontal: false, vertical: true)
+                Text(checkpoint).font(.callout).foregroundStyle(WorkspaceStyle.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .padding(.horizontal, WorkspaceStyle.pagePadding).padding(.vertical, 12)
+        .textSelection(.enabled)
+        .padding(.horizontal, WorkspaceStyle.pagePadding).padding(.vertical, 10)
         .background(Color.accentColor.opacity(0.07))
-        .accessibilityElement(children: .contain)
-    }
-}
-
-private extension TutorialTool {
-    var title: String {
-        switch self {
-        case .prompt: "Try a prompt · Playground"
-        case .compare: "Compare two versions · Compare prompts"
-        case .debug: "Find which input broke a reply · Input debugger"
-        case .suite: "Run saved tests · Current suite"
-        case .discover: "Find prompts in Swift · Project discovery"
-        case .intents: "Test Siri · App Intents"
-        case .review: "Check individual answers · Review outputs"
-        case .batch: "Evaluate a dataset · Batch runs"
-        case .traces: "Inspect a saved run · Traces"
-        }
-    }
-
-    var instruction: String {
-        switch self {
-        case .prompt:
-            "In Single prompt, enter a message and choose Run prompt. Choose Turn into a test to keep it in a new suite."
-        case .compare:
-            "Edit A and B above the same examples. Preview each prompt, then run both. Use in project can save either version as a suite."
-        case .debug:
-            "Choose Start → My prompt. Enter an input and an expected answer, choose edits, then select Find a failure."
-        case .suite:
-            "A case pairs an input with the answer you want. Review the cases in this suite, then run them to save a result."
-        case .discover:
-            "Choose a local project or folder. Preview a match to bring a prompt into Playground."
-        case .intents:
-            "Choose Siri Studio, then select a built Mac app. The guided setup walks you through your first conversation."
-        case .review:
-            "In Samples, choose a saved reply, add your verdict and a note, then choose Save review."
-        case .batch:
-            "In Datasets, choose Freeze current suite or import JSONL examples to prepare a repeatable batch."
-        case .traces:
-            "Open a saved run for the current suite to see its steps, inputs and timings."
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .prompt: "text.bubble"
-        case .compare: "rectangle.split.2x1"
-        case .debug: "ant"
-        case .suite: "doc.text"
-        case .discover: ProjectDiscovery.symbol
-        case .intents: "app.badge.checkmark"
-        case .review: "checklist"
-        case .batch: "square.stack.3d.down.right"
-        case .traces: "point.3.connected.trianglepath.dotted"
-        }
+        .onChange(of: active) { collapsed = false }
     }
 }

@@ -24,7 +24,7 @@ DEPENDENCIES = {
         "Views/MacCheckSheet.swift", "Stores/MacCheckSession.swift",
         "Views/InputDebuggerView.swift", "Views/DebuggerEditor.swift", "Views/DebuggerResults.swift", "Stores/DebuggerSession.swift",
         "Stores/PlaygroundSession.swift",
-        "Stores/WorkspaceTutorial.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift",
+        "Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift",
     )},
     **{path: PLAYGROUND_TESTS | {"ProjectDiscoveryTests", "SwiftPromptTests"} for path in (
         "Views/ProjectDiscoveryView.swift", "Views/DiscoveredPromptSheet.swift",

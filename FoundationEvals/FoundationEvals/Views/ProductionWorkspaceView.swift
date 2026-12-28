@@ -141,6 +141,7 @@ struct ProductionWorkspaceView: View {
                          : "\(suite.cases.count) \(suite.cases.count == 1 ? "case" : "cases") · Later suite edits won’t change this copy.")
                         .font(.callout).foregroundStyle(.secondary)
                     Button("Freeze current suite", systemImage: "snowflake") { model.snapshotDataset(store: store) }
+                        .guideControl(.freeze)
                         .buttonStyle(.bordered).disabled(suite.hasDocumentCases || suite.cases.isEmpty).padding(.top, 5)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Divider()

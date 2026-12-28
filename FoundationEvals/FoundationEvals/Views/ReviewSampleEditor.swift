@@ -89,6 +89,7 @@ struct ReviewSampleEditor: View {
                     Button("Save review") { perform { try store.saveReview(makeAnnotation()); try store.reviewDrafts.clear(draftKey) } }
                         .buttonStyle(.borderedProminent).disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !isDirty)
                         .accessibilityIdentifier("Save review")
+                        .guideControl(.saveReview)
                     if annotation != nil && !isDirty {
                         Label("Saved", systemImage: "checkmark").font(.caption).foregroundStyle(.secondary)
                     } else {
@@ -111,6 +112,7 @@ struct ReviewSampleEditor: View {
                     Button("Create regression case", systemImage: "plus.square") { showsPromotion = true }
                         .disabled(annotation?.verdict != .failed || isDirty || store.isRunning || store.isReassessing)
                         .accessibilityIdentifier("Create regression case")
+                        .guideControl(.promote)
                     Menu("Use as judge check") {
                         ForEach(EvaluationJudgeCheckPartition.allCases) { partition in
                             Button(partition.title) { perform { try store.addReviewToJudgeChecks(reviewID: reviewID, partition: partition) } }

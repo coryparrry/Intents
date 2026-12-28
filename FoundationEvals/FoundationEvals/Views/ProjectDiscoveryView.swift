@@ -123,6 +123,7 @@ struct ProjectDiscoveryView: View {
                     Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).textSelection(.enabled)
                 }
                 Button("Choose project or folder", action: choose)
+                    .guideControl(.discover)
                     .buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 6)
             }
         }

@@ -55,7 +55,7 @@ struct WorkspaceOverviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 header
-                if let tutorial, tutorial.invited {
+                if let tutorial, tutorial.showInvitation {
                     TutorialInvitation(tutorial: tutorial)
                 }
                 if let notice = store.migrationNotice {
@@ -65,7 +65,7 @@ struct WorkspaceOverviewView: View {
                     if isLoaded, !hasAnyRun {
                         HomeOnboarding(
                             disabled: isBusy,
-                            showingTutorial: tutorial?.invited == true,
+                            showingTutorial: tutorial?.showInvitation == true,
                             createExample: { createStarter($0 ? .correctedDestination : .firstCheck) },
                             discover: { store.selection = .discovery },
                             explore: singlePrompt ?? { store.selection = .playground },
@@ -129,7 +129,7 @@ struct WorkspaceOverviewView: View {
                 let button = Button("Debug input", systemImage: "ant", action: debugInput)
                     .controlSize(.large).fixedSize()
                     .help("Explore a recorded failure or find the smallest edit that breaks your prompt")
-                if tutorial?.invited == true { button } else { button.buttonStyle(.borderedProminent) }
+                if tutorial?.showInvitation == true { button } else { button.buttonStyle(.borderedProminent) }
             }
             if let comparePrompts, availableWidth >= 715 {
                 Button("Compare prompts", systemImage: "rectangle.split.2x1", action: comparePrompts)
@@ -145,6 +145,7 @@ struct WorkspaceOverviewView: View {
             .buttonStyle(.glass)
             .controlSize(.large)
             .disabled(isBusy)
+            .guideControl(.newSuite)
         }
     }
 

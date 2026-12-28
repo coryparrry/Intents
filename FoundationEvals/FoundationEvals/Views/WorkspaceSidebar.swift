@@ -61,7 +61,9 @@ struct WorkspaceSidebar: View {
                 guard let selection else { return }
                 do {
                     switch selection {
-                    case .overview: store.selection = .overview
+                    case .overview:
+                        if tutorial?.showingTools == true { tutorial?.pause() }
+                        store.selection = .overview
                     case .playground: store.selection = .playground
                     case .discovery: store.selection = .discovery
                     case .evaluations: store.selection = .evaluations
@@ -186,9 +188,9 @@ struct WorkspaceSidebar: View {
                 .disabled(isBusy)
                 Spacer()
                 if let tutorial {
-                    Button("Tutorial", systemImage: "book") { tutorial.open() }
+                    Button("Tutorials", systemImage: "book") { tutorial.open(.tools) }
                         .buttonStyle(.borderless).font(.body.weight(.medium))
-                        .help("Walk through a recorded example or find a tool")
+                        .help("Search step-by-step tutorials")
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 12)

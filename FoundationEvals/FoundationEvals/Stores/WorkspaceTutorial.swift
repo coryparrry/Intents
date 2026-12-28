@@ -45,14 +45,25 @@ struct RefundLesson {
 }
 
 /// The task picker navigates to existing tools without replacing their contents.
-enum TutorialTool: CaseIterable, Identifiable {
-    case prompt, compare, debug, suite, discover, intents, review, batch, traces
+enum TutorialTool: String, CaseIterable, Identifiable {
+    case prompt = "Single prompt"
+    case compare = "Compare prompts"
+    case debug = "Input debugger"
+    case discover = "Project discovery"
+    case overview = "Projects and suites"
+    case suite = "Cases, setup and runs"
+    case results = "Saved reports"
+    case traces = "Traces"
+    case review = "Review outputs"
+    case batch = "Batch runs"
+    case intents = "App Intents"
+    case settings = "Settings"
     var id: Self { self }
 
     /// Prioritize the user's current screen when they ask for directions.
-    static func current(_ selection: SidebarSelection, mode: PlaygroundSession.Mode) -> Self? {
+    static func current(_ selection: SidebarSelection, mode: PlaygroundSession.Mode) -> Self {
         switch selection {
-        case .overview: nil
+        case .overview: .overview
         case .playground:
             switch mode {
             case .single: .prompt
@@ -65,14 +76,19 @@ enum TutorialTool: CaseIterable, Identifiable {
         case .evaluations: .review
         case .batchRuns: .batch
         case .traces: .traces
-        case .run: nil
+        case .run: .results
         }
     }
 
-    var destination: SidebarSelection {
+    /// Only the in-memory report that opened the library may be reopened. Never guess a run.
+    func destination(from source: SidebarSelection) -> SidebarSelection {
         switch self {
         case .prompt, .compare, .debug: .playground
         case .suite: .suite
+        case .overview: .overview
+        case .results:
+            if case .run = source { source } else { .suite }
+        case .settings: source
         case .discover: .discovery
         case .intents: .appIntentTesting
         case .review: .evaluations
@@ -91,11 +107,25 @@ enum TutorialTool: CaseIterable, Identifiable {
     }
 }
 
-/// The only preference is a step name or a dismissal. The walkthrough has no access to project files.
+/// A bookmark never contains a prompt, project, run identifier or evidence of a successful action.
+struct TutorialBookmark: Equatable {
+    let guide: TutorialGuide
+    let index: Int
+    var step: TutorialStep { guide.steps[index] }
+
+    /// Validate both the stored ID and offset against the installed catalog.
+    init?(_ guide: TutorialGuide, index: Int) {
+        guard guide.steps.indices.contains(index) else { return nil }
+        self.guide = guide
+        self.index = index
+    }
+}
+
+/// The recording and the user's current how-to guide have independent progress.
 @Observable @MainActor
 final class WorkspaceTutorial {
     enum Step: String, CaseIterable { case original, change, repair, verify }
-    enum Destination: Equatable { case walkthrough, tools, report, blank, pair, tool(TutorialTool) }
+    enum Destination: Equatable { case walkthrough, tools, report, blank, pair, start(TutorialGuide), resume, returnToWork }
 
     static let preference = "Intents.refundTutorial.v1"
     private static let dismissed = "closed"
@@ -108,7 +138,20 @@ final class WorkspaceTutorial {
     private(set) var toolOrigin: TutorialTool?
     var blocked = false
     private(set) var pending: Destination?
-    private(set) var direction: TutorialTool?
+    private static let bookmarkKey = "Intents.featureTutorial.v1"
+    private(set) var bookmark: TutorialBookmark?
+    private var guiding = false
+    private var practiceSuiteID: UUID?
+    private(set) var origin: SidebarSelection?
+    var active: TutorialBookmark? { guiding ? bookmark : nil }
+    private(set) var invitationHidden: Bool
+    var showInvitation: Bool { !guiding && !invitationHidden }
+
+    /// Dismissing the card leaves both kinds of progress available through Help.
+    func hideInvitation() {
+        invitationHidden = true
+        defaults?.set(true, forKey: "Intents.hideTutorialInvitation")
+    }
 
     /// Production supplies its launch defaults. Previews and model tests are ephemeral unless explicitly isolated.
     init(defaults: UserDefaults? = nil, recording: DebugReport? = try? .recordedExample()) {
@@ -117,6 +160,12 @@ final class WorkspaceTutorial {
         let saved = defaults?.string(forKey: Self.preference)
         step = saved.flatMap(Step.init(rawValue:)) ?? .original
         invited = lesson != nil && saved != Self.dismissed
+        invitationHidden = saved == Self.dismissed || defaults?.bool(forKey: "Intents.hideTutorialInvitation") == true
+        if let entry = defaults?.dictionary(forKey: Self.bookmarkKey) as? [String: Int],
+           entry.count == 1, let (id, index) = entry.first,
+           let guide = TutorialGuide.all.first(where: { $0.id == id }) {
+            bookmark = TutorialBookmark(guide, index: index)
+        }
     }
 
     var position: Int { Step.allCases.prefix { $0 != step }.count + 1 }
@@ -137,23 +186,32 @@ final class WorkspaceTutorial {
     /// Display guidance alongside the selected tool without touching the user's Playground session.
     fileprivate func begin() {
         walking = lesson != nil
-        direction = nil
     }
 
     /// The index is an ordinary workspace page. Keep the starting tool first in the list.
-    fileprivate func showTools(from tool: TutorialTool?) {
+    fileprivate func showTools(from tool: TutorialTool, selection: SidebarSelection) {
+        origin = selection
         toolOrigin = tool
         showingTools = true
-        direction = nil
     }
 
     /// Retain the step for resumption but never carry an active guide to another project.
     func pause() {
         walking = false
+        guiding = false
+        origin = nil
         showingTools = false
         toolOrigin = nil
         pending = nil
         blocked = false
+    }
+
+    /// Keep only workspace-wide project instructions across a switch. Clear all transient return routes.
+    func changedProject() {
+        practiceSuiteID = nil
+        let managingProjects = active?.guide.id == "projects"
+        pause()
+        guiding = managingProjects
     }
 
     /// Sidebar navigation ends the active exercise without marking it complete.
@@ -208,20 +266,48 @@ final class WorkspaceTutorial {
     /// Hide the first-run invitation, keeping manual replay available from Help and the sidebar.
     func finish() {
         pause()
+        hideInvitation()
         invited = false
         step = .original
-        direction = nil
         defaults?.set(Self.dismissed, forKey: Self.preference)
     }
 
-    /// Pin the directions only for a tool requested in Help. Following normal sidebar links opts out.
-    func guide(to tool: TutorialTool?) {
-        direction = tool
+    /// Persist one explicit checkpoint. Going backwards never reverses actions in an editor.
+    func show(_ guide: TutorialGuide, at index: Int = 0) {
+        guard let next = TutorialBookmark(guide, index: index) else { return }
+        if guide != .firstTest || index < 3 { practiceSuiteID = nil }
+        bookmark = next
+        guiding = true
+        defaults?.set([guide.id: index], forKey: Self.bookmarkKey)
     }
 
-    /// Discard the hint when leaving its destination.
-    func arrived(at tool: TutorialTool?) {
-        if direction != tool { direction = nil }
+    /// Keep the active exercise synchronized with the saved report without assuming a verdict.
+    func openedReport(for suiteID: UUID) {
+        if active?.guide == .firstTest && active?.index == 3 && practiceSuiteID == suiteID {
+            show(.firstTest, at: 4)
+        }
+    }
+
+    /// Keep the saved place for Pause and forget it after Done.
+    func closeGuide(completed: Bool) {
+        guiding = false
+        if completed {
+            hideInvitation()
+            bookmark = nil
+            defaults?.removeObject(forKey: Self.bookmarkKey)
+        }
+    }
+
+    /// A fresh response for the current draft makes the save step relevant.
+    func receivedReply() {
+        if let active, active.guide == .firstTest, active.index <= 1 { show(.firstTest, at: 2) }
+    }
+
+    /// Track only this accepted save in memory. Opening an unrelated report cannot advance the exercise.
+    func savedTest(in suiteID: UUID) {
+        guard let active, active.guide == .firstTest, active.index <= 2 else { return }
+        practiceSuiteID = suiteID
+        show(.firstTest, at: 3)
     }
 }
 
@@ -234,19 +320,28 @@ extension PlaygroundSession {
     func follow(_ destination: WorkspaceTutorial.Destination, tutorial: WorkspaceTutorial,
                 from selection: SidebarSelection = .overview) -> SidebarSelection? {
         guard canLeaveForTutorialAction else { tutorial.blocked = true; return nil }
-        let origin = TutorialTool.current(selection, mode: tutorial.walking ? tutorial.mode : mode)
+        let source = tutorial.origin ?? selection
+        let origin = TutorialTool.current(source, mode: tutorial.walking ? tutorial.mode : mode)
         tutorial.pause()
         switch destination {
         case .walkthrough:
             guard tutorial.lesson != nil else { return nil }
             tutorial.begin()
         case .tools:
-            tutorial.showTools(from: origin)
+            tutorial.showTools(from: origin, selection: source)
             return .overview
-        case .tool(let tool):
-            if let target = tool.mode { mode = target }
-            tutorial.guide(to: tool)
-            return tool.destination
+        case .returnToWork:
+            return source
+        case .resume:
+            guard let saved = tutorial.bookmark else { return source }
+            tutorial.show(saved.guide, at: saved.index)
+            if saved.guide == .firstTest && saved.index >= 3 { return source }
+            if let target = saved.guide.tool.mode { mode = target }
+            return saved.guide.tool.destination(from: source)
+        case .start(let guide):
+            if let target = guide.tool.mode { mode = target }
+            tutorial.show(guide)
+            return guide.tool.destination(from: source)
         case .report:
             debugger.propose(.example, onAccepted: tutorial.finish)
             mode = .debugger

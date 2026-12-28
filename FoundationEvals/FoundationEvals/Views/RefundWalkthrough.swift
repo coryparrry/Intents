@@ -50,7 +50,7 @@ struct RefundWalkthrough: View {
     private var guidance: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 10) {
-                Label("Recorded tutorial", systemImage: "book")
+                Label("Recorded example", systemImage: "book")
                     .font(.callout.weight(.medium)).foregroundStyle(.tint)
                 Text("Step \(tutorial.position) of 4").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                 ProgressView(value: Double(tutorial.position), total: 4)
@@ -104,11 +104,14 @@ struct RefundWalkthrough: View {
 /// Each cue is attached to a real control in the Playground's scrolling content.
 enum TutorialTarget: Hashable {
     case edit, compare, postage, done
+    case prompt, runPrompt, saveTest, turn, settings, swift, preview, startDebug
+    case newSuite, importCases, discover, saveReview, promote, freeze, advanced, model, scoring, instructions
 
     /// The native segmented pickers divide their unlabelled control into equal-width segments.
     func frame(in control: CGRect, rightToLeft: Bool) -> CGRect {
         switch self {
-        case .edit, .done:
+        case .edit, .done, .prompt, .runPrompt, .saveTest, .turn, .settings, .swift, .preview, .startDebug,
+             .newSuite, .importCases, .discover, .saveReview, .promote, .freeze, .advanced, .model, .scoring, .instructions:
             return control
         case .compare:
             let width = control.width / 3
@@ -149,7 +152,35 @@ private struct TutorialAnchors: PreferenceKey {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var guideControl: TutorialTarget? = nil
+}
+
+/// Standalone buttons draw in their own scroll container, so a cue cannot float over another pane.
+private struct GuideControl: ViewModifier {
+    let target: TutorialTarget
+    @Environment(\.guideControl) private var active
+
+    /// The overlay supplies no gestures and never changes the button's layout or identity.
+    func body(content: Content) -> some View {
+        content.overlay {
+            if target == active {
+                GeometryReader { geometry in
+                    TutorialPointer(target: target, control: CGRect(origin: .zero, size: geometry.size))
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
 extension View {
+    /// Attach a workspace guide to an existing action outside the Playground canvas.
+    func guideControl(_ target: TutorialTarget) -> some View {
+        modifier(GuideControl(target: target))
+    }
+
     /// Report layout without installing a gesture or changing the control's accessibility role.
     func tutorialTarget(_ target: TutorialTarget) -> some View {
         anchorPreference(key: TutorialAnchors.self, value: .bounds) { [target: $0] }

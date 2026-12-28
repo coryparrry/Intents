@@ -30,7 +30,7 @@ struct BenchEditor: View {
             HStack {
                 Text("Use {{input}} once in each prompt.").foregroundStyle(.secondary)
                 Button("Preview", systemImage: "eye") { preview = preview == nil ? 0 : nil }
-                    .buttonStyle(.borderless).disabled((try? recipe.validate()) == nil)
+                    .buttonStyle(.borderless).disabled((try? recipe.validate()) == nil).tutorialTarget(.preview)
                 Spacer()
                 Button("Swap A and B", systemImage: "arrow.left.arrow.right") {
                     (recipe.a, recipe.b) = (recipe.b, recipe.a)

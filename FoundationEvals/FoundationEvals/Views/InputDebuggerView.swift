@@ -30,7 +30,7 @@ struct InputDebuggerView: View {
                     Button("Open reproduction JSON…", systemImage: "folder") { picking = true }
                     Divider()
                     Button("Recorded refund example", systemImage: "play.rectangle") { session.propose(.example) }
-                }.fixedSize().disabled(session.busy)
+                }.fixedSize().disabled(session.busy).tutorialTarget(.startDebug)
                 if session.report != nil {
                     Button(session.editing ? "Show results" : "Edit inputs",
                            systemImage: session.editing ? "chart.bar" : "pencil") {

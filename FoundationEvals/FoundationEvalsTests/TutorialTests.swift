@@ -187,19 +187,20 @@ struct TutorialTests {
         tutorial.selectedInput = try #require(tutorial.lesson).changed.id
         tutorial.navigated(to: .suite)
         #expect(tutorial.canResume && !tutorial.walking)
-        for tool in TutorialTool.allCases {
+        for guide in TutorialGuide.all {
+            let tool = guide.tool
             #expect(scratch.follow(.tools, tutorial: tutorial, from: .suite) == .overview)
             #expect(tutorial.showingTools && tutorial.toolOrigin == .suite)
-            tutorial.open(.tool(tool))
+            tutorial.open(.start(guide))
             let route = try #require(tutorial.takeRequest())
             #expect(tutorial.takeRequest() == nil)
             let actual = try #require(scratch.follow(route, tutorial: tutorial))
-            #expect(actual == tool.destination)
-            #expect(TutorialTool.current(actual, mode: scratch.mode) == tool)
-            tutorial.arrived(at: tool)
-            #expect(tutorial.direction == tool)
-            tutorial.arrived(at: nil)
-            #expect(tutorial.direction == nil)
+            #expect(actual == tool.destination(from: .suite))
+            #expect(tutorial.active?.guide == guide)
+            tutorial.navigated(to: .suite)
+            #expect(tutorial.active?.index == 0)
+            tutorial.closeGuide(completed: false)
+            #expect(tutorial.active == nil && tutorial.bookmark?.guide == guide)
         }
         #expect(scratch.draft.prompt == "My prompt")
         #expect(scratch.debugger.draft.recipe.a.instructions == "In progress")
@@ -286,8 +287,8 @@ struct TutorialTests {
 
     /// A saved report has its own screen. Tool directions must not conflate it with the trace index.
     @Test func reportLocation() {
-        #expect(TutorialTool.current(.run(UUID()), mode: .single) == nil)
-        #expect(TutorialTool.current(.overview, mode: .versions) == nil)
+        #expect(TutorialTool.current(.run(UUID()), mode: .single) == .results)
+        #expect(TutorialTool.current(.overview, mode: .versions) == .overview)
     }
 
     /// The tool index remains functional if the asset is missing or does not match the explanation.
@@ -298,7 +299,7 @@ struct TutorialTests {
         let scratch = PlaygroundSession()
         #expect(!tutorial.walking)
         #expect(scratch.follow(.pair, tutorial: tutorial) == nil)
-        #expect(scratch.follow(.tool(.compare), tutorial: tutorial) == .playground)
+        #expect(scratch.follow(.start(.firstTest), tutorial: tutorial) == .playground)
         let empty = DebugReport(plan: try #require(scratch.debugger.report).plan)
         #expect(RefundLesson(empty) == nil)
     }
@@ -313,5 +314,114 @@ struct TutorialTests {
         draft.recipe.examples[0].expected = "$12.40"
         draft.recipe.examples.append(.init(input: "What did you pay?"))
         #expect(DebuggerPreview(draft).problem?.contains("Review") == false)
+    }
+
+    /// Each workspace is represented and the common control names remain discoverable.
+    @Test func catalogCoverage() {
+        let guides = TutorialGuide.all
+        #expect(Set(guides.map(\.tool)) == Set(TutorialTool.allCases))
+        #expect(Set(guides.map(\.id)).count == guides.count)
+        #expect(Set(guides.map(\.title)).count == guides.count)
+        for guide in guides {
+            #expect(!guide.prerequisite.isEmpty && guide.steps.count >= 3)
+            #expect(guide.matches("  "))
+            for step in guide.steps {
+                #expect(!step.action.isEmpty && !step.detail.isEmpty && !step.check.isEmpty)
+            }
+        }
+        for (id, query) in ["direct": "direct ACTION", "discover": "swift preview",
+                            "fields": "json pointer", "report": "edit case", "document": "PDF",
+                            "siri": "Siri Studio", "traces": "expand spans", "dataset": "freeze current",
+                            "judge-checks": "held-out judge", "privacy": "diagnostic report",
+                            "release": "APPROVE baseline", "json": "copy @generable", "mcp": "Codex"] {
+            #expect(guides.contains { $0.id == id && $0.matches(query) })
+        }
+        #expect(!guides.contains { $0.matches("SQZnotacontrol") })
+        #expect(guides.first { $0.id == "review" }?.steps.last?.target == .promote)
+        #expect(guides.first { $0.id == "patterns" }?.steps.first?.target == .saveReview)
+    }
+
+    /// The index can return to today's report. Bookmarks cannot open a report from a different session.
+    @Test func returnToReport() throws {
+        let session = PlaygroundSession()
+        let tutorial = WorkspaceTutorial()
+        let report = SidebarSelection.run(UUID())
+        let guide = try #require(TutorialGuide.all.first { $0.id == "report" })
+        #expect(session.follow(.tools, tutorial: tutorial, from: report) == .overview)
+        #expect(tutorial.toolOrigin == .results)
+        #expect(session.follow(.returnToWork, tutorial: tutorial) == report)
+        _ = session.follow(.tools, tutorial: tutorial, from: report)
+        #expect(session.follow(.start(guide), tutorial: tutorial) == report)
+        tutorial.pause()
+        #expect(tutorial.origin == nil && tutorial.active == nil)
+        #expect(session.follow(.resume, tutorial: tutorial) == .suite)
+    }
+
+    /// Progress is independent of the recording. Ignore unknown identifiers and invalid step offsets.
+    @Test func guideBookmarks() throws {
+        let domain = "Intents.GuideTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let session = PlaygroundSession()
+        let tutorial = WorkspaceTutorial(defaults: defaults, recording: nil)
+        #expect(tutorial.showInvitation && !tutorial.invited)
+        #expect(session.follow(.start(.firstTest), tutorial: tutorial) == .playground)
+        #expect(tutorial.active?.step.target == .prompt)
+        tutorial.show(.firstTest, at: -1)
+        #expect(tutorial.active?.index == 0)
+        tutorial.show(.firstTest, at: 1)
+        #expect(tutorial.active?.step.target == .runPrompt)
+        tutorial.receivedReply()
+        #expect(tutorial.active?.step.target == .saveTest)
+        tutorial.closeGuide(completed: false)
+        tutorial.savedTest(in: UUID())
+        #expect(tutorial.active == nil && tutorial.bookmark?.index == 2)
+        let resumed = WorkspaceTutorial(defaults: defaults)
+        #expect(resumed.active == nil && resumed.bookmark?.index == 2)
+        #expect(session.follow(.resume, tutorial: resumed) == .playground)
+        let savedSuite = UUID()
+        resumed.savedTest(in: savedSuite)
+        resumed.navigated(to: .suite)
+        #expect(resumed.active?.index == 3)
+        resumed.openedReport(for: UUID())
+        #expect(resumed.active?.index == 3)
+        resumed.openedReport(for: savedSuite)
+        resumed.show(.firstTest, at: 5)
+        #expect(resumed.active?.index == 4)
+        resumed.closeGuide(completed: true)
+        #expect(resumed.bookmark == nil && !resumed.showInvitation)
+        #expect(WorkspaceTutorial(defaults: defaults).bookmark == nil)
+        for invalid in [["first-test": -1], ["first-test": Int.max], ["retired": 0], ["json": 0, "run": 1]] {
+            defaults.set(invalid, forKey: "Intents.featureTutorial.v1")
+            #expect(WorkspaceTutorial(defaults: defaults).bookmark == nil)
+        }
+    }
+
+    /// Project management crosses projects by design. Other guide state must pause at this boundary.
+    @Test func projectChange() throws {
+        let tutorial = WorkspaceTutorial()
+        let projects = try #require(TutorialGuide.all.first { $0.id == "projects" })
+        tutorial.show(projects)
+        tutorial.changedProject()
+        #expect(tutorial.active?.guide == projects)
+        tutorial.show(.firstTest)
+        tutorial.changedProject()
+        #expect(tutorial.active == nil && tutorial.bookmark?.guide == .firstTest)
+    }
+
+    /// Never steal focus from a pending replacement or turn the refund recording into a user draft.
+    @Test func guideRespectsPendingWork() throws {
+        let session = PlaygroundSession()
+        let tutorial = WorkspaceTutorial()
+        session.mode = .versions
+        session.debugger.pending = .example
+        #expect(session.follow(.start(.firstTest), tutorial: tutorial) == nil)
+        #expect(session.mode == .versions && tutorial.active == nil && tutorial.blocked)
+        session.debugger.pending = nil
+        _ = session.follow(.start(.firstTest), tutorial: tutorial)
+        _ = session.follow(.walkthrough, tutorial: tutorial)
+        #expect(tutorial.walking && tutorial.active == nil)
+        _ = session.follow(.resume, tutorial: tutorial)
+        #expect(tutorial.active?.guide == .firstTest && !tutorial.walking)
     }
 }

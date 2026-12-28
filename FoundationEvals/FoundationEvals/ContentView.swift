@@ -34,17 +34,17 @@ struct ContentView: View {
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .background { SuiteAutosaveObserver(store: store) }
         .focusedSceneValue(tutorial)
+        .environment(\.guideControl, tutorial.active?.step.target)
         .onChange(of: tutorial.pending) { openTutorialChoice() }
         .onChange(of: store.selectedProjectID) {
-            tutorial.pause()
-            tutorial.guide(to: nil)
+            tutorial.changedProject()
             playground.clear()
             discovery.clear()
         }
-        .onChange(of: currentTool) { _, tool in tutorial.arrived(at: tool) }
         .onChange(of: store.telemetry?.isEnabled) { _, _ in recordScreen() }
         .onChange(of: store.selection, initial: true) { _, selection in
             tutorial.navigated(to: selection)
+            if case .run(let id) = selection, let run = store.run(with: id) { tutorial.openedReport(for: run.suiteID) }
             if selection != .suite { store.caseToReveal = nil }
             if let traceRunID, selection != .run(traceRunID) { self.traceRunID = nil }
             recordScreen()
@@ -76,7 +76,11 @@ struct ContentView: View {
     private func openTutorialChoice() {
         guard let action = tutorial.takeRequest(),
               let selection = playground.follow(action, tutorial: tutorial, from: store.selection) else { return }
-        store.selection = selection
+        if case .run(let id) = selection, store.run(with: id) == nil {
+            store.selection = .suite
+        } else {
+            store.selection = selection
+        }
     }
 
     /// Records the selected workspace screen only while this window is key.
@@ -87,10 +91,6 @@ struct ContentView: View {
 
     private var showsWorkspaceStatus: Bool {
         store.isRunning || runners.executingRunID != nil || store.hasUnsavedCompletedRun
-    }
-
-    private var currentTool: TutorialTool? {
-        TutorialTool.current(store.selection, mode: playground.mode)
     }
 
     private var workspaceNavigation: some View {
@@ -106,8 +106,8 @@ struct ContentView: View {
                         Button("Dismiss") { tutorial.blocked = false }
                     }.padding()
                 }
-                if let tool = tutorial.direction, tool == currentTool {
-                    TutorialDirection(tool: tool, tutorial: tutorial, playground: playground)
+                if let active = tutorial.active {
+                    TutorialDirection(tutorial: tutorial, active: active, playground: playground)
                 }
                 GeometryReader { geometry in
                     ZStack(alignment: .topLeading) { detail }

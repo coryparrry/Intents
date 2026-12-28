@@ -1,0 +1,3 @@
+# Teach the app through real tasks
+
+On 28 December 2026 the maintainer asked for useful tutorials for all app features. The previous lesson feels like an example. Codex recorded this request at 15:23 UTC. Build on PR #215 at dec95102d855ee81a82088d307eb15b0c645cad9 and the [cursor](../2026-12-28-tutorial-cursor/intent.md) and [workspace](../2026-12-28-workspace-tutorial/intent.md) decisions. Keep inline help, a guide pointer, user control and the recorded example as an option. No local UI tests. Scope covers user workflows in the macOS app, excluding standalone CLI, plugin and website instruction, publication and release.

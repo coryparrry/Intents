@@ -23,9 +23,37 @@ brew install --cask coryparrry/tap/intents
 The cask requires Apple Silicon and macOS 27 or later. To upgrade with Homebrew,
 run `brew update && brew upgrade --cask --greedy coryparrry/tap/intents`.
 
+## Run your first test with inline guidance
+
+In the [development build](../../README.md#build-from-source), choose **Overview → Start tutorial**. The 1.8.0 installer predates these guides. You work in the real editors. A guide never starts a request or creates a suite for you.
+
+1. In **Single prompt**, type “Return only the city in this address: 10 King Street, Leeds.” Choose **Next**.
+2. Choose **On device → Run prompt** and read the reply. If the model is unavailable, choose **Next** to save the case now and run it later.
+3. Choose **Turn into a test**, name the suite and enter `Leeds` in **Verified answer**. Choose **Create test**. An empty answer collects replies without grading the text.
+4. Open **Cases** and check the saved prompt. Select **This Mac** beside **Run**, then choose **Run**. If disabled, hover over **Run** to learn why.
+5. Open the new **Report**. Compare the actual reply to the verified answer. `Leeds.` fails the exact check because of the period. Clarify the prompt, run it again and compare both reports.
+
+### Find a guide while working
+
+Open **Tutorials** in the sidebar or **Help → Intents Tutorials**. The current topic appears first. Search for a task, a control such as **Add Assertion**, or a term such as **JSON**. Choose the title to read every step before opening a sheet. **Start** takes you to the relevant workspace. For Settings, use the Intents menu as directed.
+
+| When you want to… | Search for… | What to look for |
+|---|---|---|
+| Bring in a prompt from code | Project discovery | A preview with the right interpolation values |
+| Compare prompts or isolate a failure | Regressions or input edits | A previously passing case that fails after one change |
+| Build a suite | Cases, CSV or document | Saved inputs, reviewed answers and source evidence |
+| Configure the model | Setup, scoring, tools or JSON | A compatible model and checks that match your output |
+| Inspect a saved result | Report, traces or release | The case, repetition and evidence behind the verdict |
+| Review a judge | Human labels or judge checks | False acceptances, false rejections and missing evidence |
+| Evaluate a dataset | Batch runs | Frozen settings, progress and incomplete trials |
+| Check your app | Feature, Siri or Direct Action | The selected build, observed calls and returned values |
+| Manage connections and data | Judges, MCP or privacy | Which service can receive data and what is saved |
+
+Choose **Back** or **Next** at your own pace. The step menu jumps to a specific instruction. The first guide also reacts to a completed reply, a saved test and opening a report. Advancing steps never certifies that an action succeeded. Collapse the instructions for more room or choose **Pause tutorial** to keep your place. **Resume tutorial** restores the latest guide and step. Starting another guide replaces that bookmark. Unsaved drafts and the original project or report are not stored in it. Reopen the correct work before continuing.
+
 ## Start with the guided example
 
-In the [development build](../../README.md#build-from-source), choose **Overview → Start tutorial**. The 1.8.0 installer predates the tutorial. Everything in the walkthrough comes from a recorded run on synthetic email. You can learn the controls without setting up a model.
+Choose **Overview → Recorded example** or **Help → Recorded Refund Example**. Everything in this exercise comes from a recorded run on synthetic email. You can learn the controls without setting up a model.
 
 Follow the blue arrow to the outlined control. It waits for you to click and leaves your mouse free. With Reduce Motion on, the arrow stays still at each step.
 
@@ -34,7 +62,7 @@ Follow the blue arrow to the outlined control. It waits for you to click and lea
 3. **Compare the instructions.** B adds a rule to preserve currency symbols. Compare both replies on the broken mug request, then choose **Postage**.
 4. **Verify the fix.** This email was held back during the search. Compare A and B on it and switch between attempts 1 and 2. B returned `$6.85` twice.
 
-**Pause tutorial** returns to your own Playground. You can also use the sidebar at any time. **Resume tutorial** on Overview picks up where you left off. **Done** or the × on the invitation hides it. Reopen it with **Tutorial** at the bottom of the sidebar or **Help → Intents Tutorial**. The app remembers only your step or dismissal.
+**Pause tutorial** returns to your own Playground. **Resume example** in Tutorials picks up the recording separately from your task guide. **Done** hides the Overview invitation. You can always return through Help.
 
 ### Choose your next task
 
@@ -46,7 +74,6 @@ Follow the blue arrow to the outlined control. It waits for you to click and lea
 | Just ask the model a question | Choose **Playground → Single prompt**. Enter a message, then choose **Run prompt**. |
 | Keep the example I wrote | In **Single prompt**, choose **Turn into a test**. A suite stores instructions, cases and scoring rules for future runs. |
 
-Use **Help → Find a Tool** for directions to these screens, Project discovery, Siri, review, batch runs and traces. Choose a task to open the tool with a short hint above its controls. Dismiss the hint with × or switch to a different screen. Opening a tool makes no model requests. Keep or replace an existing investigation or comparison when asked.
 
 ## Explore in Playground
 

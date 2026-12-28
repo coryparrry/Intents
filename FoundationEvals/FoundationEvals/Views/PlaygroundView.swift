@@ -38,6 +38,13 @@ struct PlaygroundView: View {
         }
     }
 
+    private var guideTarget: TutorialTarget? {
+        if let tutorial, tutorial.active?.guide.tool.mode == session.mode {
+            return tutorial.active?.step.target
+        }
+        return tutorial?.cursorTarget
+    }
+
     var body: some View {
         let cloudStatus = session.draft.models.contains(.cloud) ? store.modelStatus(for: Self.cloudSuite) : nil
         ScrollView {
@@ -64,11 +71,20 @@ struct PlaygroundView: View {
                 }
             }
             .workspacePage()
-            .tutorialPointer(tutorial?.cursorTarget)
+            .tutorialPointer(guideTarget)
         }
         .scrollPosition($scrollPosition)
-        .onChange(of: tutorial?.cursorTarget) { _, target in
-            if target != nil { scrollPosition.scrollTo(edge: .top) }
+        .onChange(of: session.isRunning) { _, running in
+            if !running, session.snapshot == session.draft, session.responses.contains(where: { $0.sample != nil && $0.error == nil }) {
+                tutorial?.receivedReply()
+            }
+        }
+        .onChange(of: guideTarget) { _, target in
+            if target == .runPrompt || target == .saveTest || target == .swift {
+                scrollPosition.scrollTo(id: "prompt-controls", anchor: .center)
+            } else if target != nil {
+                scrollPosition.scrollTo(edge: .top)
+            }
         }
         .id(tutorial?.walking == true)
         .navigationTitle("Playground")
@@ -91,7 +107,7 @@ struct PlaygroundView: View {
             }
         }
         .sheet(isPresented: $showingCode) { PlaygroundCodeSheet(draft: session.draft) }
-        .sheet(item: $request) { item in PlaygroundSaveSheet(store: store, item: item) }
+        .sheet(item: $request) { item in PlaygroundSaveSheet(store: store, item: item, tutorial: tutorial) }
         .onDisappear { session.stop(); session.bench.stop(); session.debugger.stop() }
     }
 
@@ -117,7 +133,7 @@ struct PlaygroundView: View {
             modelBar(cloudStatus).disabled(busy)
             if showSettings { settings.disabled(busy) }
             editor.disabled(busy)
-            controls(cloudStatus)
+            controls(cloudStatus).id("prompt-controls")
         }
         .padding(18).workspaceSurface()
         if !session.responses.isEmpty {
@@ -177,7 +193,7 @@ struct PlaygroundView: View {
 
     private var settingsToggle: some View {
         Toggle("Settings", systemImage: "slider.horizontal.3", isOn: $showSettings)
-            .toggleStyle(.button).help("Generation settings, structured output and tools")
+            .toggleStyle(.button).help("Generation settings, structured output and tools").tutorialTarget(.settings)
     }
 
     private var editor: some View {
@@ -201,7 +217,7 @@ struct PlaygroundView: View {
             VStack(alignment: .leading, spacing: 12) {
                 TextField("Ask the model…", text: $session.draft.prompt, axis: .vertical)
                     .font(.title3).lineLimit(4...10).textFieldStyle(.plain)
-                    .accessibilityIdentifier("Playground prompt")
+                    .accessibilityIdentifier("Playground prompt").tutorialTarget(.prompt)
                 if !empty, !busy, session.draft.primary == .general, session.draft.image == nil,
                    session.draft.turns.isEmpty, session.draft.features.tools.isEmpty,
                    session.draft.features.outputFields.isEmpty {
@@ -221,7 +237,7 @@ struct PlaygroundView: View {
                         session.draft.turns.append(EvaluationSetupTurn(prompt: session.draft.prompt))
                         session.draft.prompt = ""
                     }.disabled(empty || session.draft.turns.count >= EvaluationConversationConfiguration.maximumSetupTurns)
-                        .help("Keep this prompt and write a follow-up")
+                        .help("Keep this prompt and write a follow-up").tutorialTarget(.turn)
                     Spacer()
                     if empty {
                         if !showSettings && session.draft.features.outputFields.isEmpty {
@@ -240,10 +256,10 @@ struct PlaygroundView: View {
     private func controls(_ cloudStatus: ModelStatus?) -> some View {
         HStack(spacing: 12) {
             Button("View Swift", systemImage: "chevron.left.forwardslash.chevron.right") { showingCode = true }
-                .disabled((empty && session.draft.features.outputFields.isEmpty) || session.importing)
+                .disabled((empty && session.draft.features.outputFields.isEmpty) || session.importing).tutorialTarget(.swift)
             Button("Turn into a test", systemImage: "checklist") {
                 request = PlaygroundSaveRequest(project: store.selectedProjectID, input: session.draft)
-            }.disabled(empty || busy || store.isRunning)
+            }.disabled(empty || busy || store.isRunning).tutorialTarget(.saveTest)
             if !empty, session.draft.turns.isEmpty, session.draft.image == nil,
                session.draft.features.tools.isEmpty, session.draft.features.outputFields.isEmpty,
                session.draft.features.outputSchemaDefinitions.isEmpty {
@@ -261,7 +277,7 @@ struct PlaygroundView: View {
                     if cloudStatus != nil { reviewingCloud = true } else { session.run(store: store) }
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large).keyboardShortcut(.return, modifiers: .command)
-                .disabled(empty || session.importing || store.isRunning || cloudStatus?.isAvailable == false)
+                .disabled(empty || session.importing || store.isRunning || cloudStatus?.isAvailable == false).tutorialTarget(.runPrompt)
             }
         }
     }
@@ -443,6 +459,7 @@ struct PlaygroundSaveRequest: Identifiable {
 struct PlaygroundSaveSheet: View {
     @Bindable var store: EvaluationStore
     let item: PlaygroundSaveRequest
+    let tutorial: WorkspaceTutorial?
     @State private var expected = ""
     @State private var name = ""
     @State private var issue: String?
@@ -450,7 +467,8 @@ struct PlaygroundSaveSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     /// A new sheet always starts with the current primary model and an empty verified answer.
-    init(store: EvaluationStore, item: PlaygroundSaveRequest) {
+    init(store: EvaluationStore, item: PlaygroundSaveRequest, tutorial: WorkspaceTutorial? = nil) {
+        self.tutorial = tutorial
         self.store = store
         self.item = item
         _saveModel = State(initialValue: item.input.primary)
@@ -484,6 +502,7 @@ struct PlaygroundSaveSheet: View {
                 Button("Create test") {
                     do {
                         try item.save(in: store, model: saveModel, expected: expected, name: name)
+                        tutorial?.savedTest(in: store.selectedSuiteID)
                         dismiss()
                     } catch { issue = error.localizedDescription }
                 }.keyboardShortcut(.defaultAction).disabled(item.project != store.selectedProjectID)

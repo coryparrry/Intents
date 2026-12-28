@@ -6,7 +6,7 @@ Intents is a macOS app for testing Apple Foundation Models and features in your 
 
 ## Start here
 
-In the development app, try [the four-step tutorial](Getting-started.md#start-with-the-guided-example) from **Overview**. **Help → Find a Tool** gives directions for the task in front of you.
+In the development app, choose **Overview → Start tutorial** to [run your first test](Getting-started.md#run-your-first-test-with-inline-guidance). Search **Tutorials** in the sidebar for help with the task in front of you. The [recorded example](Getting-started.md#start-with-the-guided-example) works without a model.
 
 1. [Install Intents and run your first suite](Getting-started.md)
 2. [Organize projects, suites, cases, and reference files](Projects-and-suites.md)
