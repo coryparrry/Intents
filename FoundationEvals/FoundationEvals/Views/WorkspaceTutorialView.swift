@@ -180,9 +180,6 @@ struct TutorialDirection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Button(collapsed ? "Show instructions" : "Hide instructions",
-                       systemImage: collapsed ? "chevron.right" : "chevron.down") { collapsed.toggle() }
-                    .labelStyle(.iconOnly).buttonStyle(.borderless)
                 Menu("Step \(index + 1) of \(guide.steps.count)") {
                     Text(guide.title)
                     ForEach(guide.steps.indices, id: \.self) { number in
@@ -192,26 +189,39 @@ struct TutorialDirection: View {
                     }
                     Divider()
                     Button("All tutorials") { tutorial.open(.tools) }
-                }.fixedSize()
+                }.menuStyle(.borderlessButton).fixedSize()
                 Text(active.step.action).font(.headline).accessibilityAddTraits(.isHeader)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Button("Back") { tutorial.show(guide, at: index - 1) }.disabled(index == 0)
+                Button(collapsed ? "Show instructions" : "Hide instructions",
+                       systemImage: collapsed ? "chevron.up" : "chevron.down") { collapsed.toggle() }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    .help(collapsed ? "Show instructions" : "Hide instructions")
+                Button("Pause tutorial", systemImage: "pause") { tutorial.closeGuide(completed: false) }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless).help("Pause tutorial and keep your place")
+                if index > 0 {
+                    Button("Back") { tutorial.show(guide, at: index - 1) }
+                }
                 Button(last ? "Done" : "Next") {
                     if last { tutorial.closeGuide(completed: true) }
                     else { tutorial.show(guide, at: index + 1) }
                 }.buttonStyle(.borderedProminent)
-                Button("Pause tutorial", systemImage: "pause") { tutorial.closeGuide(completed: false) }
-                    .labelStyle(.iconOnly).help("Pause tutorial and keep your place")
             }
             if !collapsed {
-                Text(active.step.detail).fixedSize(horizontal: false, vertical: true)
-                Text(checkpoint).font(.callout).foregroundStyle(WorkspaceStyle.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(active.step.detail)
+                    Text(checkpoint).font(.callout).foregroundStyle(WorkspaceStyle.secondaryText)
+                }
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .textSelection(.enabled)
-        .padding(.horizontal, WorkspaceStyle.pagePadding).padding(.vertical, 10)
-        .background(Color.accentColor.opacity(0.07))
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .workspaceSurface()
+        .padding(.horizontal, WorkspaceStyle.pagePadding)
+        .padding(.top, 6).padding(.bottom, 12)
+        .frame(maxWidth: WorkspaceStyle.readableWidth)
+        .frame(maxWidth: .infinity)
         .onChange(of: active) { collapsed = false }
     }
 }

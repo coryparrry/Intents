@@ -111,9 +111,6 @@ struct ContentView: View {
                         Button("Dismiss") { tutorial.blocked = false }
                     }.padding()
                 }
-                if let active = tutorial.active {
-                    TutorialDirection(tutorial: tutorial, active: active, playground: playground)
-                }
                 GeometryReader { geometry in
                     ZStack(alignment: .topLeading) { detail }
                         .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
@@ -123,8 +120,12 @@ struct ContentView: View {
                 }
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 .scrollEdgeEffectStyle(.hard, for: .bottom)
+                if let active = tutorial.active {
+                    TutorialDirection(tutorial: tutorial, active: active, playground: playground)
+                        .padding(.bottom, showsWorkspaceStatus ? 66 : 0)
+                }
             }
-            .safeAreaPadding(.bottom, showsWorkspaceStatus ? 66 : 0)
+            .safeAreaPadding(.bottom, showsWorkspaceStatus && tutorial.active == nil ? 66 : 0)
             .overlay(alignment: .bottom) {
                 if showsWorkspaceStatus {
                     WorkbenchStatusBar(store: store)

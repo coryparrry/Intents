@@ -114,8 +114,12 @@ struct PlaygroundView: View {
     /// Preserve the conversation and its replies when switching to a comparison.
     @ViewBuilder private func conversation(_ cloudStatus: ModelStatus?) -> some View {
         HStack {
-            Text("Enter a message, then run it. Choose Turn into a test to save it in a suite.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let guide = tutorial?.active?.guide, guide.tool == .prompt {
+                Label(guide.title, systemImage: "book").font(.callout).foregroundStyle(.secondary)
+            } else {
+                Text("Enter a message, then run it. Choose Turn into a test to save it in a suite.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             Spacer()
             Button("New conversation", systemImage: "square.and.pencil") { confirmReset = true }
                 .disabled(!hasWork || busy)

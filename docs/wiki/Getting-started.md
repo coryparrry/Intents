@@ -25,7 +25,7 @@ run `brew update && brew upgrade --cask --greedy coryparrry/tap/intents`.
 
 ## Run your first test with inline guidance
 
-In the [development build](../../README.md#build-from-source), choose **Overview → Start tutorial**. The 1.8.0 installer predates these guides. You work in the real editors. A guide never starts a request or creates a suite for you.
+In the [development build](../../README.md#build-from-source), choose **Overview → Start tutorial**. The 1.8.0 installer predates these guides. Each step stays below the editor as you scroll. A guide never starts a request or creates a suite for you.
 
 1. In **Single prompt**, type “Return only the city in this address: 10 King Street, Leeds.” Choose **Next**.
 2. Choose **On device → Run prompt** and read the reply. If the model is unavailable, choose **Next** to save the case now and run it later.
@@ -49,7 +49,9 @@ Open **Tutorials** in the sidebar or **Help → Intents Tutorials**. The current
 | Check your app | Feature, Siri or Direct Action | The selected build, observed calls and returned values |
 | Manage connections and data | Judges, MCP or privacy | Which service can receive data and what is saved |
 
-Choose **Back** or **Next** at your own pace. The step menu jumps to a specific instruction. The first guide also reacts to a completed reply, a saved test and opening a report. Advancing steps never certifies that an action succeeded. Collapse the instructions for more room or choose **Pause tutorial** to keep your place. **Resume tutorial** restores the latest guide and step. Starting another guide replaces that bookmark. Unsaved drafts and the original project or report are not stored in it. Reopen the correct work before continuing.
+Choose **Next** when you’re ready. **Back** appears from step two. Open the step menu to jump to any instruction. The first guide also reacts to a completed reply, a saved test and opening a report. Advancing steps never certifies that an action succeeded.
+
+Choose **Hide instructions** for more room. **Show instructions** brings them back, and moving to another step expands them automatically. Choose **Pause tutorial** to keep your place. **Resume tutorial** restores the latest guide and step. Starting another guide replaces that bookmark. Unsaved drafts and the original project or report are not stored in it. Reopen the correct work before continuing.
 
 ## Start with the guided example
 
