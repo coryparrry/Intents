@@ -66,8 +66,7 @@ struct NativeTestsOptions {
 enum NativeTestsManifest {
     /// Loads a case manifest of at most 16 MiB and decodes its authored cases.
     static func load(_ url: URL) throws -> [MacIntentTestCase] {
-        let data = try Data(contentsOf: url)
-        guard data.count <= 16 * 1024 * 1024 else { throw MacIntentTestingError("Cases manifest exceeds 16 MB.") }
+        let data = try readNativeInput(url, overflow: MacIntentTestingError("Cases manifest exceeds 16 MB."))
         return try decode(data)
     }
 

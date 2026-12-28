@@ -18,6 +18,37 @@ def job(name):
 
 
 class WorkflowContractTests(unittest.TestCase):
+    def test_rebuilt_ui_must_match_the_checked_in_bundle(self):
+        """Exercise the workflow diff against clean and stale staged bundles."""
+        plugin = (Path(__file__).resolve().parents[2] / ".github/workflows/plugin.yml").read_text()
+        check = next(line.strip().split() for line in plugin.splitlines() if "git diff --exit-code" in line)
+        self.assertEqual(check, ["git", "diff", "--exit-code", "--", "ui/app.html"])
+        with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory, "ui/app.html")
+            bundle.parent.mkdir()
+            bundle.write_text("stale")
+            subprocess.run(["git", "init", "-q"], cwd=directory, check=True)
+            subprocess.run(["git", "add", "ui/app.html"], cwd=directory, check=True)
+            subprocess.run(check, cwd=directory, check=True)
+            bundle.write_text("rebuilt")
+            self.assertEqual(subprocess.run(check, cwd=directory, capture_output=True).returncode, 1)
+
+    def test_required_deliverable_checks(self):
+        """Keep site, release, downstream client and plugin checks on their intended paths."""
+        root = Path(__file__).resolve().parents[2]
+        plugin = (root / ".github/workflows/plugin.yml").read_text()
+        self.assertIn("git diff --exit-code -- ui/app.html", plugin.split("npm run build:ui")[1])
+        site = job("changes").split("- name: Check website")[1].split("- name:")[0]
+        self.assertNotIn("hashFiles", site)
+        self.assertIn("node --check dist/app.js", site)
+        worker = job("swift-tests")
+        step = worker.split("- name: Build downstream SDK consumer")[1].split("- name:")[0]
+        self.assertIn("needs.changes.outputs.sdk_consumer == 'true'", step)
+        self.assertIn("bash script/ci_sdk_consumer.sh", step)
+        self.assertNotIn("continue-on-error", step)
+        release = (root / ".github/workflows/release.yml").read_text()
+        self.assertIn("Published release tag", release)
+
     def test_production_qualification_is_inside_the_required_regression_worker(self):
         """Full source CI and the standalone workflow execute one maintained qualifier."""
         worker = job("swift-tests")

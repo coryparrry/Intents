@@ -66,7 +66,7 @@ If a feature is unavailable for the provider, read the message in Setup or Run r
 
 ## Use an independent AI judge
 
-For an AI rubric, **Setup → Scoring** can use the subject model or an independent judge. Add a judge connection in **Intents → Settings → Judges**. Then use the connection's test action. This sends a small test request without evaluation evidence.
+For an AI rubric, **Setup → Scoring** can use the subject model or an independent judge. Add a judge connection in **Intents → Settings → Judges**. Then use the connection's test action. This sends a small test request without evaluation evidence. Saving the connection or replacing its key during a test discards that result. Test the saved settings again. Before deleting a connection, restore any unreadable suites so Intents can check which suites still use it.
 
 An external judge receives the evidence that it needs to score a response. The app shows a disclosure and asks for approval before this transfer. Read that disclosure before you approve it. Intents keeps judge keys in the macOS Keychain.
 

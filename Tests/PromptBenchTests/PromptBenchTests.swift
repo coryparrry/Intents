@@ -145,6 +145,37 @@ struct PromptBenchTests {
         #expect(BenchRecipe.Check.contains.score("it is a café", expected: "CAFE") == .passed)
     }
 
+    /// Count a half-finished pair even when the first response belongs to B.
+    @Test func partialCountsIncludeEitherStartingSide() throws {
+        var report = BenchReport(recipe: try BenchStarter.routing.load())
+        #expect(report.count(.pending) == 0)
+        for (index, side) in BenchRecipe.Side.allCases.enumerated() {
+            report.append(.init(example: index + 1, repetition: 1, side: side, outcome: .passed,
+                                milliseconds: 10, reply: "ok", error: nil))
+            #expect(report.count(.pending) == index + 1)
+        }
+    }
+
+    /// Both runners must propagate cancellation from the last delivered observation.
+    @Test func cancellationInLastCallback() async throws {
+        let recipe = try BenchStarter.routing.load()
+        let lastSide: BenchRecipe.Side = (recipe.examples.count - 1 + recipe.repetitions).isMultiple(of: 2) ? .a : .b
+        let bench = Task {
+            try await BenchRunner.run(recipe, generate: { _, _, _ in "ok" }, receive: { trial in
+                if trial.example == recipe.examples.count && trial.repetition == recipe.repetitions && trial.side == lastSide {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                }
+            })
+        }
+        await #expect(throws: CancellationError.self) { try await bench.value }
+        let debugger = Task {
+            try await InputDebugger.run(DebugPlan(BenchStarter.refunds.load()), generate: { _, _, _ in "ok" }, receive: { report in
+                if report.phase == .finished { withUnsafeCurrentTask { $0?.cancel() } }
+            })
+        }
+        await #expect(throws: CancellationError.self) { try await debugger.value }
+    }
+
     /// Cancellation after generation and before delivery drops late replies.
     @Test func cancelled() async throws {
         let recipe = try BenchStarter.routing.load()

@@ -304,6 +304,10 @@ public final class DeveloperRunnerClient {
                     try sendAuthenticated(.execute(request), runnerID: runnerID)
                     activeRuns[request.runID]?.phase = .running
                 } catch {
+                    // A synchronous transport disconnect may already have finished this request.
+                    guard continuations[request.id] != nil else { return }
+                    activeRuns[request.runID]?.phase = phase(for: (error as? DeveloperExecutionFailure)?.code)
+                    activeRuns[request.runID]?.detail = "The request could not be sent to the runner."
                     finish(requestID: request.id, throwing: error)
                 }
             }
@@ -768,7 +772,9 @@ public final class DeveloperRunnerClient {
             $0.availabilityDetail = detail
             $0.lastSeen = Date()
         }
-        let runIDs = activeRuns.values.filter { $0.runnerID == runnerID && $0.phase == .running }.map(\.id)
+        let runIDs = activeRuns.values.filter {
+            $0.runnerID == runnerID && ($0.phase == .running || $0.phase == .dispatching)
+        }.map(\.id)
         for runID in runIDs {
             activeRuns[runID]?.phase = .disconnected
             activeRuns[runID]?.detail = detail

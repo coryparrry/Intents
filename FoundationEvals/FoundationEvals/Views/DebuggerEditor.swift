@@ -202,13 +202,27 @@ struct InputDiffText: View {
     }
 
     var body: some View {
-        Text(diff).font(.body.monospaced()).textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true).padding(12).workspaceInset()
-            // AppKit can recurse when resolving a custom label on selectable attributed text.
-            // Expose the actual input without visually struck deletions or a native label override.
-            .accessibilityRepresentation {
-                Text(verbatim: input).textSelection(.disabled)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Changes").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Copy exact input", systemImage: "doc.on.doc") {
+                    copyInput(to: .general)
+                }.buttonStyle(.borderless)
             }
+            Text(diff).font(.body.monospaced()).textSelection(.disabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true).padding(12).workspaceInset()
+                // Keep the spoken input separate from the attributed diff and its deletions.
+                .accessibilityRepresentation {
+                    Text(verbatim: input).textSelection(.disabled)
+                }
+        }
+    }
+
+    /// Copy the request text without deleted spans or display formatting.
+    func copyInput(to pasteboard: NSPasteboard) {
+        pasteboard.clearContents()
+        pasteboard.setString(input, forType: .string)
     }
 }

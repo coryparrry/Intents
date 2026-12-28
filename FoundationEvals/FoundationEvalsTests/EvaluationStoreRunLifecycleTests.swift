@@ -4,6 +4,34 @@ import Testing
 @testable import FoundationEvals
 
 struct EvaluationStoreRunLifecycleTests {
+    @MainActor
+    /// A fresh run must preserve the only surviving copy of an unreadable recovery marker.
+    @Test func newRunCannotReplaceUnreadableCheckpoint() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let seed = EvaluationStore(supportDirectory: directory)
+        seed.draftSuite.scoringMode = .exactMatch
+        try #require(seed.saveSuite())
+        let marker = EvaluationWorkspacePersistence.suiteDirectory(
+            supportDirectory: directory, projectID: seed.selectedProjectID, suiteID: seed.selectedSuiteID
+        ).appending(path: "active-run.json")
+        let original = Data(#"{"partial":"evidence""#.utf8)
+        try original.write(to: marker)
+        let store = EvaluationStore(supportDirectory: directory, checkpointWriter: { _, _ in
+            Issue.record("Recovery marker would have been overwritten")
+            throw CocoaError(.fileWriteUnknown)
+        })
+        #expect(store.runBlocker?.contains("active-run.json") == true)
+        do {
+            try store.startRun(id: UUID(), expectedRevision: store.currentSuiteRevision())
+            Issue.record("An unresolved checkpoint should block admission")
+        } catch EvaluationStoreError.persistence(let message) {
+            #expect(message.contains("active-run.json"))
+        }
+        #expect(try Data(contentsOf: marker) == original)
+        #expect(!store.isRunning)
+    }
+
     /// Checks that every feature callback sees the same published sample counts before terminal cleanup.
     @MainActor
     @Test(.timeLimit(.minutes(1)))

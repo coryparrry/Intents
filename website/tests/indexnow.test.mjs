@@ -30,9 +30,11 @@ test('dry runs never perform network requests; submission requires explicit chan
   const logs = [];
   const dependencies = { fetchImpl: async () => { throw new Error('Unexpected network call'); }, log: message => logs.push(message) };
   await main([], dependencies);
-  assert.match(logs[0], /DRY RUN: 16 URLs; no request sent/);
+  const urls = sitemapURLs(readFileSync(new URL('../dist/sitemap.xml', import.meta.url), 'utf8'));
+  assert.ok(logs[0].startsWith(`DRY RUN: ${urls.length} URLs; no request sent`));
+  assert.deepEqual(logs.slice(1), urls);
   assert.ok(logs.includes(`${origin}/examples/refund-replay`));
-  assert.equal(new Set(logs.slice(1)).size, 16);
+  assert.equal(new Set(logs.slice(1)).size, urls.length);
   await main(['/compare'], dependencies);
   assert.equal(logs.at(-1), `${origin}/compare`);
   await assert.rejects(main(['--submit'], dependencies), /requires explicit/);

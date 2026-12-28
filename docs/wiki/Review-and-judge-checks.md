@@ -10,7 +10,7 @@ Open a suite's **Review** page after saving a run. It has three panes:
 | **Patterns** | Find recurring tags among current, confirmed failures and open their source evidence. |
 | **Judge checks** | Replay a configured judge against human-reviewed Development and Held-out examples. |
 
-**Samples** counts saved reviews against the current evidence. Draft notes stay separate until you choose **Save review**. If a search, tag or verdict hides every sample, **Clear filters** returns to the full list. If the suite has no outputs, **Show runs** opens its run page.
+**Samples** counts saved reviews against the current evidence. Drafts stay separate until you choose **Save review**. **Use suggestion** asks before replacing a saved review or a draft, even if you have only changed the verdict or added tags. If a search, tag or verdict hides every sample, **Clear filters** returns to the full list. If the suite has no outputs, **Show runs** opens its run page.
 
 ## Start with one sample
 

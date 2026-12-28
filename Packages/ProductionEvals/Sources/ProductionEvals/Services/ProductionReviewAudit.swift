@@ -52,13 +52,25 @@ extension ProductionStorage {
                 throw ProductionFailure.invalid("Review needs an existing result, reviewer, explanation and bounded tags.")
             }
             let current = try readReview(jobID: jobID, requestID: event.requestID)
-            if event.action == .assign {
+            guard event.action == .settleCost || event.verifiedCost == nil else {
+                throw ProductionFailure.invalid("Use cost settlement to record verified charges.")
+            }
+            if event.action == .settleCost {
+                guard current.assignee == event.reviewer, current.verifiedCost == nil, record.response.cost == nil,
+                      event.reconciledResponse == nil, event.outcome == nil, event.assignee == nil,
+                      let charge = event.verifiedCost, charge.isFinite, charge >= 0,
+                      (try auditedCostControl(job).reportedCost + charge).isFinite else {
+                    throw ProductionFailure.invalid("Only the assigned reviewer can settle an unknown charge once using a finite nonnegative amount.")
+                }
+            } else if event.action == .assign {
                 guard let assignee = event.assignee, !assignee.isEmpty, assignee.count <= 100 else {
                     throw ProductionFailure.invalid("Assignment needs a reviewer name.")
                 }
             } else if event.action == .reconcile {
                 guard current.assignee == event.reviewer, record.response.outcome == .needsEvidence, current.response == nil,
                       let response = event.reconciledResponse, ![.needsEvidence, .error, .unscored].contains(response.outcome),
+                      response.cost == nil || current.verifiedCost == nil,
+                      response.cost == nil || record.response.cost == nil || response.cost == record.response.cost,
                       event.outcome == nil || event.outcome == response.outcome else {
                     throw ProductionFailure.invalid("Only the assigned reviewer can reconcile an uncertain action with verified pass/fail evidence.")
                 }
@@ -83,7 +95,7 @@ extension ProductionStorage {
             let handle = try FileHandle(forWritingTo: url); defer { try? handle.close() }
             try handle.seekToEnd()
             try handle.write(contentsOf: data); try handle.synchronize()
-            if event.action == .reconcile, job.configuration.maximumCost != nil {
+            if event.action == .reconcile || event.action == .settleCost, job.configuration.maximumCost != nil {
                 // Publish the audit first; a crash before ledger settlement is recovered from this audit.
                 try ProductionCodec.write(try auditedCostControl(job), to: jobDirectory(jobID).appendingPathComponent("control.json"))
             }

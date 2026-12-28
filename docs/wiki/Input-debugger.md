@@ -66,6 +66,8 @@ Select **Shrink a failing edit** to spend up to 40 requests shortening the chang
 
 ### Read the evidence
 
+In the Mac app, select **Copy exact input** to copy the selected variant. The Changes view shows deleted text for comparison. The copied prompt excludes those deletions.
+
 Intents checks the control twice before testing changes. If the control already fails, fix that first. Each available combination is tested twice, in opposite sweep orders, using a fresh session per call. A changing reply is marked **Varies** even if both replies satisfy the same substring check. Errors and incomplete trials do not count as misses.
 
 Each dot in the map corresponds to one edit, in order. Select any combination to read its raw replies and timings. An interaction means the edits failed together while every proper subset passed twice. Each pair under **What flipped the answer?** differs by just one edit. The smallest failing combination has the fewest enabled changes among those tested.

@@ -54,7 +54,11 @@ public struct BenchReport: Sendable {
 
     /// Compares like-for-like attempts only. Missing and failed requests cannot count as improvements.
     public func change(example: Int, repetition: Int) -> Change {
-        let pair = trials.filter { $0.example == example && $0.repetition == repetition }
+        Self.classify(trials.filter { $0.example == example && $0.repetition == repetition })
+    }
+
+    /// Classify an observed attempt only once both sides have returned, regardless of execution order.
+    private static func classify(_ pair: [BenchTrial]) -> Change {
         guard let a = pair.first(where: { $0.side == .a }), let b = pair.first(where: { $0.side == .b }) else {
             return .pending
         }
@@ -66,9 +70,14 @@ public struct BenchReport: Sendable {
         }
     }
 
-    /// Counts paired differences without promoting an unscored edit to a fix.
+    /// Counts each observed pair once. Unstarted pairs are excluded, either half alone is pending.
     public func count(_ change: Change) -> Int {
-        trials.count { $0.side == .b && self.change(example: $0.example, repetition: $0.repetition) == change }
+        struct Coordinate: Hashable {
+            let example: Int
+            let repetition: Int
+        }
+        let pairs = Dictionary(grouping: trials) { Coordinate(example: $0.example, repetition: $0.repetition) }
+        return pairs.values.count { Self.classify($0) == change }
     }
 
     /// Export a minimal reproduction from the run snapshot without other rows, the original name or any replies.
@@ -177,6 +186,7 @@ public enum BenchRunner {
                                            milliseconds: ms, reply: reply, error: issue)
                     report.append(trial)
                     await receive(trial)
+                    try Task.checkCancellation()
                 }
             }
         }

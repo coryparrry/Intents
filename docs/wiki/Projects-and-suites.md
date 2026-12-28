@@ -38,7 +38,7 @@ Intents saves suite edits automatically. Before you leave the suite, read the sa
 1. Open **Cases**. Select **Add Case** if the suite is empty, or select an existing case in the left panel.
 2. Enter a name and the exact prompt to send to the model.
 3. Enter the expected value that your scoring method requires.
-4. Use **Case actions** to duplicate or delete the case. A suite keeps at least one case.
+4. Use **Case actions** to duplicate or delete the case. A suite keeps at least one case. Deleting a critical case also removes its release requirement.
 
 The case field has a different label for each scoring method. **Exact text** uses **Expected response**. **Contains text** uses **Required text**. **AI rubric** has an optional **Reference answer**. **Collect only** has no expected-text field.
 
@@ -59,7 +59,7 @@ Read [Models, scoring, and tools](Models-scoring-and-tools.md) before you combin
 5. Read the preview and its warnings.
 6. Select **Import _N_ Cases** after the preview accepts the rows.
 
-Each line in a JSON Lines file is a JSON object. Nothing enters the suite before the preview accepts the file. The import button shows the number of cases that fit in the suite. After import, review expected text against the suite's scoring method.
+Each line in a JSON Lines file is a JSON object. Every column must contain a string or `null`, including unmapped columns. In CSV, double any quote inside a quoted field and follow the closing quote with a comma or the end of the record. Nothing enters the suite before the preview accepts the file. The import button shows the number of cases that fit in the suite. After import, review expected text against the suite's scoring method.
 
 When only part of a file fits, the preview shows the valid source count and how many cases would be omitted. Explicitly acknowledge a partial import, or choose the new blank suite option to keep the mapped file ready in an empty destination. Reimporting the original file does not resume from the omitted rows: it can duplicate the prefix already imported. Interactive suite and repetition limits still apply in a new suite; use [Batch runs](Production-batches.md) for larger datasets.
 

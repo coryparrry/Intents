@@ -60,6 +60,10 @@ struct SiriStudioReportTests {
         evaluatorFailed.evaluatorFailureCount = 1
         let missingGrade = SiriStudioScenarioResult.assess(scenario, bundleIdentifier: "dev.intents.test", reports: complete, summary: evaluatorFailed)
         #expect(missingGrade.state == .blocked && missingGrade.passed == nil)
+        let partial = try report(index: 1, reached: 1)
+        let partialGrade = SiriStudioScenarioResult.assess(scenario, bundleIdentifier: "dev.intents.test",
+                                                            reports: [complete[0], partial], summary: summary(1))
+        #expect(partialGrade.state == .incomplete)
         let mixed = SiriStudioScenarioResult.assess(scenario, bundleIdentifier: "dev.intents.test", reports: [setup, complete[1]], summary: summary(1))
         #expect(mixed.state == .incomplete && mixed.passed == 1 && mixed.attempted == 2)
         #expect(mixed.reports.first?.blocked?.phase == .setup)
@@ -86,7 +90,7 @@ struct SiriStudioReportTests {
         #expect(evidence.result(for: scenario(repeats: 1), bundleIdentifier: "dev.intents.test").state == .passed)
         var edited = scenario(repeats: 1)
         edited.revision += 1
-        let stale = evidence.result(for: edited, bundleIdentifier: "dev.intents.test", allowStale: true)
+        let stale = evidence.result(for: edited, bundleIdentifier: "dev.intents.test", importedTest: .passed)
         #expect(stale.revision == 1 && stale.reports == [transcript] && stale.state == .blocked)
         let wrong = try JSONSerialization.data(withJSONObject: [["testIdentifier": "other()", "attachments": attachments]])
         try wrong.write(to: manifest)
@@ -106,7 +110,7 @@ struct SiriStudioReportTests {
         var edited = authored
         edited.turns[0].expectations.calls[0].arguments[0].matcher = .equals("After")
         #expect(edited.revision == authored.revision && edited.metrics == authored.metrics)
-        let rejected = evidence.result(for: edited, bundleIdentifier: "dev.intents.test", allowStale: true)
+        let rejected = evidence.result(for: edited, bundleIdentifier: "dev.intents.test", importedTest: .passed)
         #expect(rejected.state == .blocked && rejected.reason?.contains("authored scenario") == true)
         #expect(evidence.result(for: authored, bundleIdentifier: "other.app").state == .blocked)
         var legacySummary = metrics
@@ -175,7 +179,19 @@ struct SiriStudioReportTests {
             ["nodeIdentifier": "SiriStudioScenarios/scenario_\(skipped)()", "nodeType": "Test Case", "result": "Skipped"],
         ]
         let tree = try JSONSerialization.data(withJSONObject: ["testNodes": [["nodeType": "Test Suite", "children": cases]]])
-        #expect(try SiriStudioAttachments.studioTests(tree) == [id: true, first: false])
+        let tests = try SiriStudioAttachments.studioTests(tree)
+        #expect(tests == [id: .failed, first: .unverified])
+        let evidence = try SiriStudioAttachments(reports: [report(index: 0, reached: 2), report(index: 1, reached: 2)],
+                                                 summaries: [summary(1)])
+        let imported = evidence.result(for: scenario(repeats: 2), bundleIdentifier: "dev.intents.test",
+                                       importedTest: tests[id])
+        #expect(imported.state == .failed && imported.reason?.contains("Xcode") == true)
+        #expect(evidence.result(for: scenario(repeats: 2), bundleIdentifier: "dev.intents.test", importedTest: .passed).state == .passed)
+        #expect(evidence.result(for: scenario(repeats: 2), bundleIdentifier: "dev.intents.test", importedTest: .unverified).state == .blocked)
+        var failed = evidence
+        failed.summaries = [summary(0.5)]
+        let graded = failed.result(for: scenario(repeats: 2), bundleIdentifier: "dev.intents.test", importedTest: tests[id])
+        #expect(graded.state == .failed && graded.failingMetrics == ["siriResponseAllPass"])
     }
 
     /// Preserves Xcode's original timestamps and OS when importing evidence later.

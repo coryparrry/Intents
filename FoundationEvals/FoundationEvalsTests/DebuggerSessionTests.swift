@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import FoundationEvals
@@ -349,5 +350,18 @@ struct DebuggerSessionTests {
         #expect(playground.debugger.recorded && playground.debugger.pending == nil)
         #expect(playground.debugger.draft.recipe.examples[0].input != "private")
         #expect(playground.debugger.report?.cells[0].original.first?.reply != "private reply")
+    }
+}
+
+extension DebuggerSessionTests {
+    /// Check the actual pasteboard payload for insertion, deletion and substitution.
+    @Test(arguments: ["red blue", "red", "red green"])
+    func copiesExactVariant(changed: String) throws {
+        let original = changed == "red blue" ? "red" : "red blue"
+        let grid = try InputGrid(input: original, source: .difference(changed))
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        InputDiffText(grid: grid, mask: grid.inputs.count - 1).copyInput(to: board)
+        #expect(board.string(forType: .string) == changed)
     }
 }

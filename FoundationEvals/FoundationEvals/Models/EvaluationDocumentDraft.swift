@@ -62,6 +62,11 @@ struct EvaluationDocumentDraft: Codable, Identifiable, Sendable {
         return "Not yet considered"
     }
 
+    var omittedCriticalCaseIDs: Set<UUID> {
+        guard let critical = importedTemplate?.releasePolicy.criticalCaseIDs, !critical.isEmpty else { return [] }
+        return Set(critical).subtracting(acceptedCases.map(\.id))
+    }
+
     /// Build a suite from accepted drafts, preserving imported identity and rejecting an empty result.
     func makeSuite() throws -> EvaluationSuite {
         guard !acceptedCases.isEmpty else { throw EvaluationStoreError.invalidSuite("Accept at least one source-reviewed draft.") }
@@ -74,6 +79,8 @@ struct EvaluationDocumentDraft: Codable, Identifiable, Sendable {
         suite.modelConfiguration.contextPolicy = .requireFullInput
         suite.modelConfiguration.maximumResponseTokens = 512
         suite.cases = acceptedCases
+        let omitted = omittedCriticalCaseIDs
+        suite.releasePolicy.criticalCaseIDs.removeAll { omitted.contains($0) }
         if let issue = suite.documentValidationIssue() { throw EvaluationStoreError.invalidSuite(issue) }
         return suite
     }

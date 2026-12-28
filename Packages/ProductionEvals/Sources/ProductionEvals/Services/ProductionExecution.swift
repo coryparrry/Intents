@@ -4,6 +4,7 @@ public typealias ProductionExecutor = @Sendable (ProductionRequest) async throws
 
 public struct ProductionBatchRunner: Sendable {
     public let storage: ProductionStorage
+    var dispatchTime: @Sendable () -> Date = { Date() }
     /// Uses the supplied local store for chunk claims, attempt journals, and durable result commits.
     public init(storage: ProductionStorage) { self.storage = storage }
     /// Returns the number of newly committed responses. Another worker may still own remaining chunks.
@@ -15,12 +16,16 @@ public struct ProductionBatchRunner: Sendable {
                     onCommit: (@Sendable () -> Void)? = nil,
                     execute: @escaping ProductionExecutor) async throws -> Int {
         let job = try storage.loadJob(jobID)
-        let reader = try ProductionDatasetReader(storage: storage, revision: job.datasetRevision)
+        var verifiedReader: ProductionDatasetReader?
         var worker = worker; worker.lastSeen = Date(); try storage.register(worker)
         var committed = 0
         while committed < maximumResponses, !Task.isCancelled, let claimed = try storage.claim(job, worker: worker) {
             guard let token = claimed.lease?.token else { throw ProductionFailure.staleLease }
             do {
+                if verifiedReader == nil {
+                    verifiedReader = try ProductionDatasetReader(storage: storage, revision: job.datasetRevision)
+                }
+                guard let reader = verifiedReader else { throw ProductionFailure.integrity("Dataset unavailable.") }
                 for slot in storage.slots(job, chunk: claimed.index) where committed < maximumResponses {
                     let control = try storage.control(job)
                     if control.paused || control.cancelled || Task.isCancelled { break }
@@ -44,10 +49,10 @@ public struct ProductionBatchRunner: Sendable {
                     if let previous = current.attempts[slot], job.configuration.replaySafety == .sideEffects {
                         responseWorker = previous.worker
                         response = .init(requestID: request.requestID, outcome: .needsEvidence,
-                                         explanation: "The previous action was interrupted. Verify its app state and reconcile this request before retrying.")
+                                         explanation: "The previous action was interrupted. Verify its app state and reconcile this request before retrying.", latencyAvailable: false)
                     } else if attempt >= job.configuration.maximumAttempts {
                         responseWorker = current.attempts[slot]?.worker ?? worker
-                        response = .init(requestID: request.requestID, outcome: .error, explanation: "Attempt budget exhausted after interruption.")
+                        response = .init(requestID: request.requestID, outcome: .error, explanation: "Attempt budget exhausted after interruption.", latencyAvailable: false)
                     } else {
                         repeat {
                             let latestControl = try storage.control(job)
@@ -58,14 +63,30 @@ public struct ProductionBatchRunner: Sendable {
                             attempt += 1
                             request.deadline = started.addingTimeInterval(min(job.configuration.timeoutSeconds, remaining))
                             try storage.reserveCost(job, requestID: request.requestID, slot: slot, attempt: attempt)
+                            var priorAttempt: ProductionAttempt?
                             try storage.updateChunk(job, index: claimed.index, token: token) { chunk in
+                                priorAttempt = chunk.attempts[slot]
                                 chunk.attempts[slot] = .init(requestID: request.requestID, number: attempt, startedAt: started, worker: worker)
                                 chunk.attempts[slot]?.reportedCost = accumulatedCost
                                 chunk.attempts[slot]?.hasUnknownCost = true
                             }
+                            // Journal writes may wait behind long reports. A request that never
+                            // left this worker is safe to restore without consuming a retry.
+                            let dispatchControl = try storage.control(job)
+                            let stopped = dispatchControl.paused || dispatchControl.cancelled || Task.isCancelled
+                            if stopped || dispatchTime() >= request.deadline {
+                                try storage.undoUndispatched(job, index: claimed.index, token: token, slot: slot,
+                                                           attempt: attempt, previous: priorAttempt)
+                                if stopped { throw CancellationError() }
+                                throw ProductionFailure.budget("Request deadline expired before dispatch. The slot remains pending.")
+                            }
                             do {
                                 let frozenRequest = request
-                                response = try await ProductionRequestDeadline.run(seconds: min(job.configuration.timeoutSeconds, remaining)) { try await execute(frozenRequest) }
+                                response = try await ProductionRequestDeadline.run(deadline: request.deadline) {
+                                    try Task.checkCancellation()
+                                    guard Date() < frozenRequest.deadline else { throw ProductionRequestDeadline.Exceeded() }
+                                    return try await execute(frozenRequest)
+                                }
                                 try storage.validateResponse(response, requestID: request.requestID)
                             } catch {
                                 cancelled = error is CancellationError
@@ -81,6 +102,11 @@ public struct ProductionBatchRunner: Sendable {
                                 response = .init(requestID: request.requestID, outcome: job.configuration.replaySafety == .sideEffects ? .needsEvidence : .error,
                                                  explanation: explanation,
                                                  latencyMilliseconds: Date().timeIntervalSince(started) * 1000, retryable: !interrupted && error is ProductionTransientFailure)
+                            }
+                            if response.pauseBatch == true {
+                                response.retryable = false
+                                interrupted = true
+                                try storage.setControl(jobID: job.id, paused: true)
                             }
                             if let cost = response.cost {
                                 let subtotal = accumulatedCost + cost

@@ -573,6 +573,12 @@ final class EvaluationReviewUITests: XCTestCase {
         let app = application(storage: storage)
         launchWorkspace(app)
         defer { app.terminate() }
+        sidebarDestination("Sidebar playground", in: app).click()
+        tryPlaygroundAction("Try a prompt", in: app)
+        let draft = app.descendants(matching: .any)["Playground prompt"].firstMatch
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        let original = try XCTUnwrap(draft.value as? String)
+        XCTAssertTrue(original.contains("Lyon"))
         let overview = sidebarDestination("Sidebar overview", in: app)
         overview.click()
         tryPlaygroundAction("Recorded example", in: app)
@@ -601,6 +607,8 @@ final class EvaluationReviewUITests: XCTestCase {
         try await captureTutorial("4 Done", in: app)
         tryPlaygroundAction("Done", in: app)
         XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertEqual(draft.value as? String, original)
         overview.click()
         XCTAssertFalse(app.buttons["Start tutorial"].exists)
         XCTAssertFalse(app.buttons["Resume tutorial"].exists)

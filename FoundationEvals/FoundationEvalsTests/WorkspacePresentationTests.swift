@@ -53,12 +53,12 @@ struct WorkspacePresentationTests {
         }
     }
 
-    /// Losing a report must never prevent stopping a remote job or enable local execution.
-    @Test(arguments: [nil, "pending", "paused", "completed", "cancelled"] as [String?])
+    /// Only known active phases may offer a stop action.
+    @Test(arguments: [nil, "unknown", "running", "pending", "paused", "completed", "cancelled"] as [String?])
     func savedJobControlsSeparateStoppingFromStarting(phase: String?) {
         let controls = ProductionJobControls(phase: phase)
-        #expect(controls.canPause == (phase == nil || phase == "pending"))
-        #expect(controls.canCancel == (phase != "completed" && phase != "cancelled"))
+        #expect(controls.canPause == (phase == "running" || phase == "pending"))
+        #expect(controls.canCancel == (controls.canPause || phase == "paused"))
         #expect(controls.canStart == (phase == "pending" || phase == "paused"))
     }
 
@@ -766,5 +766,21 @@ struct WorkspacePresentationTests {
         let url = FileManager.default.temporaryDirectory.appending(path: "WorkspacePresentation-\(UUID())")
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
+    }
+}
+
+extension WorkspacePresentationTests {
+    /// Protect each independently editable field while allowing an untouched suggestion to apply immediately.
+    @Test func suggestionProtectsPartialHumanDrafts() {
+        #expect(!ReviewSampleEditor.hasDraft(verdict: .needsEvidence, note: "", tags: []))
+        #expect(ReviewSampleEditor.hasDraft(verdict: .failed, note: "", tags: []))
+        #expect(ReviewSampleEditor.hasDraft(verdict: .needsEvidence, note: "", tags: ["date"]))
+        #expect(ReviewSampleEditor.hasDraft(verdict: .needsEvidence, note: "Check date", tags: []))
+    }
+
+    /// A late suite may still need attention even if all summaries received so far are healthy.
+    @Test func incompleteAttentionFilterCannotDeclareSuccess() {
+        #expect(WorkspaceOverviewView.awaitingAttentionResults(attentionOnly: true, loaded: 1, total: 2))
+        #expect(!WorkspaceOverviewView.awaitingAttentionResults(attentionOnly: true, loaded: 2, total: 2))
     }
 }

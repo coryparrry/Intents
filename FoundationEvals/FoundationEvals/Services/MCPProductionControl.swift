@@ -81,8 +81,9 @@ import Foundation
           }
           let frozen = config
           job = try await Task.detached(priority: .utility) {
+            let bound = try NativeProductionContext.bindingDataset(frozen, storage: storage, revision: revision)
             return try storage.createJob(
-              name: name, datasetRevision: revision, configuration: frozen, id: id, resolveCriticalCaseIDs: true)
+              name: name, datasetRevision: revision, configuration: bound, id: id, resolveCriticalCaseIDs: true)
           }.value
         }
         control.production.select(job.id)

@@ -17,10 +17,6 @@ extension DebugPlan {
     /// Export a discovery test for the original, distinct from the dependency-free test of a selected fix.
     public func discoveryTest(attachReplay: Bool = false) throws -> String {
         let literal = BenchRecipe.literal
-        var identity = try regression(patch: nil).json()
-        identity.append(contentsOf: [shrink ? 1 : 0, attachReplay ? 1 : 0])
-        let identifier = SHA256.hash(data: identity).prefix(6)
-            .map { String(format: "%02x", $0) }.joined()
         let changes = switch grid.source {
         case .email: ".email"
         case .formatting: ".formatting"
@@ -30,13 +26,8 @@ extension DebugPlan {
             "(input: \(literal($0.input)), expected: \(literal($0.expected)))"
         }.joined(separator: ",\n            ")
         let rows = extras.isEmpty ? "[]" : "[\n            \(extras)\n        ]"
-        return """
-        import IntentsTesting
-        import Testing
-
-        // Link IntentsTesting to your test target. A suggested repair never turns the original check green.
-        @Test("Input stability · \(identifier)")
-        func promptStability_\(identifier)() async throws {
+        // Hash the emitted call so every argument, including the holdout boundary, participates.
+        let invocation = """
             try await expectStablePrompt(
                 \(literal(original.instructions)),
                 input: \(literal(grid.inputs[0])),
@@ -50,6 +41,17 @@ extension DebugPlan {
                 shrink: \(shrink),
                 evidence: \(attachReplay ? ".replay" : ".summary")
             )
+        """
+        let identifier = SHA256.hash(data: Data(invocation.utf8)).prefix(6)
+            .map { String(format: "%02x", $0) }.joined()
+        return """
+        import IntentsTesting
+        import Testing
+
+        // Link IntentsTesting to your test target. A suggested repair never turns the original check green.
+        @Test("Input stability · \(identifier)")
+        func promptStability_\(identifier)() async throws {
+        \(invocation)
         }
         """
     }

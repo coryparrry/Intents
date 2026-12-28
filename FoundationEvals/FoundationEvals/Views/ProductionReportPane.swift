@@ -64,6 +64,10 @@ struct ProductionReportPane: View {
                     LabeledContent("P95 latency", value: report.p95UpperMilliseconds.map { String(format: "%.0f ms (upper estimate)", $0) } ?? "Unavailable")
                     LabeledContent("Reported cost", value: ProductionCostDisplay.summary(
                         amount: report.reportedCost, completed: report.completed, missing: report.missingCostCount))
+                    if let estimates = report.estimatedCostCount, estimates > 0 {
+                        Text("\(estimates) results include judge estimates. Estimates are excluded from the verified total.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     if let before = report.baselinePassRate {
                         Text(ProductionResultPresentation.baselineComparison(before: before, after: report.counts.passRate)).font(.callout)
                     }

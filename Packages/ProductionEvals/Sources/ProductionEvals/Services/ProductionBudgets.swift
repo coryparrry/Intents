@@ -19,7 +19,7 @@ extension ProductionStorage {
         }
         let requestIDs = Set(value.costReservations.keys.compactMap { UUID(uuidString: String($0.split(separator: "/")[0])) })
         for id in requestIDs {
-            if let cost = try readReview(jobID: job.id, requestID: id).response?.cost {
+            if let cost = try readReview(jobID: job.id, requestID: id).verifiedCost {
                 value.reportedCost = try Self.addCost(value.reportedCost, cost)
                 value.costReservations = value.costReservations.filter { !$0.key.hasPrefix("\(id)/") }
                 value.costReservationSlots = value.costReservationSlots?.filter { !$0.key.hasPrefix("\(id)/") }
@@ -73,6 +73,25 @@ extension ProductionStorage {
             }
             chunk.attempts[slot]?.pendingCost = nil; chunk.attempts[slot]?.pendingCostAttempt = nil
             try writeChunk(chunk, job: job, index: index)
+        }
+    }
+
+    /// Restore prior evidence before releasing the reservation for an attempt known never to have run.
+    func undoUndispatched(_ job: ProductionJob, index: Int, token: UUID, slot: Int,
+                          attempt: Int, previous: ProductionAttempt?) throws {
+        try transaction {
+            var chunk = try chunk(job, index: index)
+            guard chunk.lease?.token == token, chunk.attempts[slot]?.number == attempt,
+                  chunk.records[slot] == nil else { throw ProductionFailure.staleLease }
+            chunk.attempts[slot] = previous
+            try writeChunk(chunk, job: job, index: index)
+            if job.configuration.maximumCost != nil {
+                var value = try control(job)
+                let key = "\(requestID(job, slot: slot))/\(attempt)"
+                value.costReservations.removeValue(forKey: key)
+                value.costReservationSlots?.removeValue(forKey: key)
+                try ProductionCodec.write(value, to: jobDirectory(job.id).appendingPathComponent("control.json"))
+            }
         }
     }
 }

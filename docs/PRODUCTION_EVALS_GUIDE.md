@@ -35,12 +35,16 @@ The CLI native backend runs Apple's on-device text model and deterministic exact
 
 Add `--production-poll` for scheduled and pending jobs. Worker workspace state is isolated in a temporary directory and removed on clean exit. MCP, telemetry and updater startup are disabled. For an external judge, explicitly supply a local app-format `--production-judge-connections /judge-connections.json` plus `--approve-external-judge`. This file contains connection metadata, not keys; credentials resolve from that worker's own Keychain. Unavailable/unapproved judges cannot fall back to another provider. Run without these flags for local judges. A local HTTP tool conservatively makes the job side-effecting; interrupted actions require reconciliation.
 
+Native batches inspect the selected dataset for semantic rubric overrides before freezing judge requirements. Semantic baseline comparisons require a matching judge prompt version. When the subject also grades answers, its model configuration must match. A provider-wide failure pauses the batch after saving the affected slot. Check the provider before resuming.
+
 For your actual app feature, custom grading, iOS/device harness or service pipeline, use a trusted absolute executable:
 
 ```sh
 intents-evals job --storage /evals --dataset CONTENT_REVISION --name App-feature --executor /trusted/feature-worker --settings /feature-settings.json --safety sideEffects
 intents-evals worker --storage /evals --worker-id device-a --executor /trusted/feature-worker --descriptor /worker.json --poll
 ```
+
+An explicit `--job` rejects a mismatched backend, target or executable. Sweeps skip unrelated jobs. Workers verify dataset bytes when they claim work. If the dispatch deadline expires while journal writes are pending, the worker leaves the undispatched slot available for another attempt.
 
 The executable receives one JSON request on stdin and emits one response on stdout. Request fields include stable requestID, job/dataset digests, slot, repetition, target index, deadline, example and frozen configuration. `example.input` is optional base64 developer-owned typed data. The expected answer is separate; keep it out of subject input. `configuration.executionContext` is base64 JSON with kind `command`, executableDigest and optional base64 settings. Never put credentials in settings; resolve them on the worker. The executable's digest is frozen and checked before every invocation. This does not attest its interpreter, libraries, app build or device; record your actual production build/model in the descriptor and bounded result artifact.
 
@@ -60,7 +64,15 @@ Export evidence into a new directory outside the active evaluation store. Intent
 
 Use `--policy /policy.json` for the full Codable policy contract (see ProductionGatePolicy): minimumPassRate, maximumErrors, optional maximumAverageMilliseconds/maximumP95Milliseconds, maximumPassRateRegression, criticalSourceIDs, requiredCohorts, cohortMinimumPassRates and requireBaseline. Thresholds are fractions 0–1. Cohort threshold keys look like `locale=fr_FR`. A required absent cohort cannot pass. Names containing `=` in a metadata key or value remain supported when the displayed `key=value` identifies one observed pair. If distinct selected pairs share the same display name, the report rejects the ambiguity instead of merging their outcomes; use distinct dimension names or values. `--baseline JOB_UUID` requires identical dataset, scoring, repetitions and targets. Reports show overall and cohort changes; scheduling creates fresh candidate jobs against the frozen baseline. Statistical intervals describe distinct-source outcomes; a point-estimate gate is not a statistical non-inferiority test.
 
+Reports include at most 2,000 cohorts. Required rules reserve space before optional groups. When the limit is reached, the report discloses omitted groups. All trials still contribute to the overall verdict. An interrupted action with unknown duration cannot qualify a timing gate. If independent timing evidence is available, supply the measured duration and explicit `latencyAvailable: true` in the verified response.
+
 Use `--timeout`, `--attempts`, `--budget-seconds` and optional `--max-cost` with `--cost-per-attempt` to bound admission. Cost caps use a declared per-attempt upper allowance and provider-reported costs; they are not a billing guarantee. Unknown charges retain reservations and block qualification. Interrupted action reconciliation requires assigned reviewer identity, evidence and verified outstanding cost when known. The audit is published before ledger settlement and can recover it after interruption.
+
+Supply both cost flags together. Explicitly declare zero for free attempts. Judge token-price estimates remain informational and never settle a reservation. For an assigned result with missing billing evidence, use **Record verified charge** in Operator review or the command below. Enter the total for outstanding attempts only. Settlement is final and leaves the original response and verdict unchanged.
+
+```sh
+intents-evals settle-cost --storage /evals --job JOB_UUID --slot 0 --reviewer Alex --cost 0.25 --note "Verified provider invoice"
+```
 
 ```sh
 intents-evals schedule --storage /evals --job JOB_UUID --interval 86400 --runs 30

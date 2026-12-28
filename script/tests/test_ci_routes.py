@@ -282,6 +282,10 @@ class CoverageTests(unittest.TestCase):
         for source in ("Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift"):
             self.assert_selection([routes.APP + source], native=True, ui=True)
 
+            matrix = routes.coverage([routes.APP + source])["ui_matrix"]
+            self.assertIn("FoundationEvalsUITests/EvaluationReviewUITests",
+                          [test for group in matrix for test in group["tests"]])
+
     def test_settings_controllers_still_compile_ui_test_bundle(self):
         for source in (
             "MCP/Installer/MCPSettingsController.swift",

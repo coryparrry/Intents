@@ -85,3 +85,13 @@ struct CaseImportBoundedReadTests {
         return url
     }
 }
+
+extension CaseImportBoundedReadTests {
+    /// An empty selection or user cancellation keeps the previous file and its column choices.
+    @Test func cancelledPickerDoesNotBeginAReplacement() throws {
+        #expect(try CaseImportFileSelection.replacement(from: .success([])) == nil)
+        #expect(try CaseImportFileSelection.replacement(from: .failure(CocoaError(.userCancelled))) == nil)
+        let url = URL(fileURLWithPath: "/cases.csv")
+        #expect(try CaseImportFileSelection.replacement(from: .success([url])) == url)
+    }
+}

@@ -26,8 +26,9 @@ UI_TARGET = "FoundationEvalsUITests/"
 OPT_IN_UI_SUITES = set()
 OPT_IN_UI_METHODS = {}
 UI_TIMINGS = json.loads(Path(__file__).with_name("ci_ui_timings.json").read_text())
-SDK_CONSUMER_PATHS = set()
+SDK_CONSUMER_PATHS = {"script/ci_sdk_consumer.sh"}
 SDK_CONSUMER_PREFIXES = (
+    "Sources/IntentsTesting/", "FoundationEvals/FoundationEvals/PromptBench/",
     "Sources/MacIntentTesting/", "Sources/FoundationEvalsDeveloper/",
     "Tests/MacIntentTestingTests/", "Tests/FoundationEvalsDeveloperTests/",
 )

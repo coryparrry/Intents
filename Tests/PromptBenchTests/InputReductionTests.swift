@@ -72,6 +72,23 @@ struct InputReductionTests {
         #expect(cell.verdict(.a) == .variable)
     }
 
+    /// Identical regression rows can encode distinct discovery and verification sets.
+    @Test func symbolsSeparateSearchFromVerification() throws {
+        /// Keep the scoring contract constant while changing the search endpoint and holdouts.
+        func plan(_ endpoint: String, holdouts: [String]) throws -> DebugPlan {
+            try DebugPlan(instructions: "Classify", input: "Send blue to Paris", expected: "ship",
+                          changes: .difference(endpoint), verification: holdouts.map { ($0, "ship") },
+                          template: "{{input}}", check: .exact, temperature: nil, maximumResponseTokens: 256)
+        }
+        let first = try plan("Send green to Paris", holdouts: ["Send blue to Rome", "Send green to Rome"])
+        let second = try plan("Send green to Rome", holdouts: [])
+        #expect(try first.regression(patch: nil) == second.regression(patch: nil))
+        let declarations = try [first, second].map { plan in
+            try #require(plan.discoveryTest().split(separator: "\n").first { $0.hasPrefix("func ") })
+        }
+        #expect(declarations[0] != declarations[1])
+    }
+
     /// Different generated test behaviors must coexist in one Swift target.
     @Test func testSymbolsIncludeOptions() throws {
         let recipe = try BenchStarter.refunds.load()

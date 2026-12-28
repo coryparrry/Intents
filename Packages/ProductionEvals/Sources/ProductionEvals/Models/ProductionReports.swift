@@ -27,6 +27,8 @@ public struct ProductionReport: Codable, Sendable {
     public var p95UpperMilliseconds: Double?
     public var reportedCost: Double
     public var missingCostCount: Int
+    /// Count of responses retaining an estimate separately from verified charges.
+    public var estimatedCostCount: Int? = nil
     public var phase: String
     public var exitCode: Int
     public var issues: [String]
@@ -38,7 +40,7 @@ public struct ProductionReport: Codable, Sendable {
     public var baselineApproval: ProductionBaselineApproval? = nil
 }
 
-public enum ProductionReviewAction: String, Codable, Sendable { case assign, label, adjudicate, reconcile }
+public enum ProductionReviewAction: String, Codable, Sendable { case assign, label, adjudicate, reconcile, settleCost }
 public struct ProductionReviewEvent: Codable, Identifiable, Sendable {
     public var id: UUID = UUID()
     public var requestID: UUID
@@ -49,13 +51,14 @@ public struct ProductionReviewEvent: Codable, Identifiable, Sendable {
     public var note: String
     public var tags: [String]
     public var reconciledResponse: ProductionResponse?
+    public var verifiedCost: Double?
     public var createdAt: Date = Date()
     /// Creates an audit event for labeling, assignment, adjudication, or response reconciliation.
     /// Storage validates the action-specific fields and replaces the timestamp when appending the event.
     public init(requestID: UUID, reviewer: String, action: ProductionReviewAction = .label, assignee: String? = nil,
-                outcome: ProductionOutcome? = nil, note: String, tags: [String] = [], reconciledResponse: ProductionResponse? = nil) {
+                outcome: ProductionOutcome? = nil, note: String, tags: [String] = [], reconciledResponse: ProductionResponse? = nil, verifiedCost: Double? = nil) {
         self.requestID = requestID; self.reviewer = reviewer; self.action = action; self.assignee = assignee
-        self.outcome = outcome; self.note = note; self.tags = tags; self.reconciledResponse = reconciledResponse
+        self.outcome = outcome; self.note = note; self.tags = tags; self.reconciledResponse = reconciledResponse; self.verifiedCost = verifiedCost
     }
 }
 public struct ProductionReviewResolution: Codable, Sendable {
@@ -64,4 +67,7 @@ public struct ProductionReviewResolution: Codable, Sendable {
     public var disagreement: Bool
     public var response: ProductionResponse?
     public var events: [ProductionReviewEvent]
+    public var verifiedCost: Double? {
+        events.last { $0.action == .settleCost }?.verifiedCost ?? response?.cost
+    }
 }

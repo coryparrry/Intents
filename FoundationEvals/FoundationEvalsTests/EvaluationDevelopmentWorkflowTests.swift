@@ -1813,6 +1813,87 @@ struct EvaluationDevelopmentWorkflowTests {
     }
 
     @MainActor
+    /// Removing one required case must leave a valid suite with the other requirements intact.
+    @Test func deletingACriticalCaseKeepsOtherRequirementsAndSaves() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        let kept = EvaluationCase(name: "Keep", prompt: "Return READY", expected: "READY")
+        let removed = EvaluationCase(name: "Remove", prompt: "Return YES", expected: "YES")
+        store.draftSuite.cases = [kept, removed]
+        store.draftSuite.scoringMode = .exactMatch
+        store.draftSuite.releasePolicy.criticalCaseIDs = [kept.id, removed.id]
+        try #require(store.saveSuite())
+        store.removeCase(id: removed.id)
+        #expect(store.suite.releasePolicy.criticalCaseIDs == [kept.id])
+        let restored = EvaluationStore(supportDirectory: directory)
+        #expect(restored.suite.cases.map(\.id) == [kept.id])
+        #expect(restored.suite.releasePolicy.criticalCaseIDs == [kept.id])
+        #expect(restored.validationIssue(for: restored.suite, includeModelReadiness: false) == nil)
+    }
+
+    @MainActor
+    /// A delayed connectivity response belongs only to the configuration that started the check.
+    @Test func checkCannotPublishAfterAnotherSurfaceChangesTheJudge() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        let connection = EvaluationJudgeConnection(id: UUID(), name: "Local judge", kind: .localCompatible,
+            baseURL: "http://127.0.0.1:11434/v1", modelID: "judge-v1")
+        try store.saveJudgeConnection(connection, apiKey: nil)
+        let client = EvaluationCompatibleJudgeClient(transport: { request in
+            try await MainActor.run {
+                var changed = connection
+                changed.modelID = "judge-v2"
+                try store.saveJudgeConnection(changed, apiKey: nil)
+            }
+            let url = try #require(request.url)
+            let response = try #require(HTTPURLResponse(url: url, statusCode: 200,
+                httpVersion: nil, headerFields: nil))
+            return (Data(#"{"data":[{"id":"judge-v1"}]}"#.utf8), response)
+        })
+        do {
+            _ = try await store.checkJudgeConnection(id: connection.id, client: client)
+            Issue.record("Stale connection check succeeded")
+        } catch EvaluationStoreError.resourceConflict { }
+        let saved = try #require(EvaluationStore(supportDirectory: directory).judgeConnections.first)
+        #expect(saved.modelID == "judge-v2")
+        #expect(saved.lastCheckedAt == nil)
+        #expect(saved.lastCheckMessage == nil)
+    }
+
+    @MainActor
+    /// An unreadable registered suite cannot prove that the credential is unused.
+    @Test func judgeDeletionRequiresReadableIndependentSuites() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        let connection = EvaluationJudgeConnection(id: UUID(), name: "Local judge", kind: .localCompatible,
+            baseURL: "http://127.0.0.1:11434/v1", modelID: "judge-v1")
+        try store.saveJudgeConnection(connection, apiKey: nil)
+        let file = EvaluationWorkspacePersistence.suiteDirectory(
+            supportDirectory: directory, projectID: store.selectedProjectID, suiteID: store.selectedSuiteID
+        ).appending(path: "suite.json")
+        let original = try Data(contentsOf: file)
+        var referenced = store.suite
+        referenced.judgeConfiguration = .init(mode: .connection, connectionID: connection.id)
+        try store.createSuite(name: "Unrelated")
+        try Data("damaged".utf8).write(to: file)
+        do {
+            try store.deleteJudgeConnection(id: connection.id)
+            Issue.record("An unreadable suite could still depend on the connection")
+        } catch EvaluationStoreError.resourceConflict(let message) {
+            #expect(message.contains(referenced.name))
+        }
+        #expect(store.judgeConnections.map(\.id) == [connection.id])
+        try CanonicalJSON.data(for: referenced).write(to: file)
+        #expect(throws: EvaluationStoreError.self) { try store.deleteJudgeConnection(id: connection.id) }
+        try original.write(to: file)
+        try store.deleteJudgeConnection(id: connection.id)
+        #expect(store.judgeConnections.isEmpty)
+    }
+
+    @MainActor
     @Test func changingJudgeDestinationInvalidatesChecksAndSuiteDisclosure() throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -74,11 +74,13 @@ struct SiriStudioAttachments {
         return bytes
     }
 
+    enum TestOutcome { case passed, failed, unverified }
+
     /// Finds generated test executions without counting unrelated tests in a developer's scheme.
-    static func studioTests(_ data: Data) throws -> [UUID: Bool] {
+    static func studioTests(_ data: Data) throws -> [UUID: TestOutcome] {
         let tree = try JSONDecoder().decode(TestTree.self, from: data)
         var stack = tree.testNodes
-        var results: [UUID: Bool] = [:]
+        var results: [UUID: TestOutcome] = [:]
         while let node = stack.popLast() {
             stack.append(contentsOf: node.children ?? [])
             guard node.nodeType == "Test Case", let name = node.nodeIdentifier else { continue }
@@ -87,9 +89,16 @@ struct SiriStudioAttachments {
                   let method = parts.last, method.hasPrefix("scenario_") else { continue }
             let token = method.hasSuffix("()") ? method.dropLast(2) : method[...]
             guard let id = UUID(uuidString: token.dropFirst("scenario_".count).replacingOccurrences(of: "_", with: "-")) else { continue }
-            let completed = node.result == "Passed" || node.result == "Failed"
             let repetitions = node.children?.filter { ["Repetition", "Test Case Run"].contains($0.nodeType) }.count ?? 0
-            results[id] = results[id] == nil && completed && repetitions <= 1
+            guard results[id] == nil, repetitions <= 1 else {
+                results[id] = .unverified
+                continue
+            }
+            results[id] = switch node.result {
+            case "Passed": .passed
+            case "Failed": .failed
+            default: .unverified
+            }
         }
         return results
     }
@@ -148,13 +157,15 @@ struct SiriStudioAttachments {
 
     /// Finds unambiguous, revision-matched evidence for a scenario.
     func result(for scenario: SiriStudioScenario, bundleIdentifier: String, blocked: String? = nil, cancelled: String? = nil,
-                allowStale: Bool = false) -> SiriStudioScenarioResult {
+                importedTest: TestOutcome? = nil) -> SiriStudioScenarioResult {
+        let blocked = blocked ?? (importedTest == .unverified ? "The Studio test did not execute exactly once." : nil)
         let summaries = summaries.filter { $0.scenarioID == scenario.id }
         let summary = summaries.count == 1 ? summaries.first : nil
         let reports = reports.filter { $0.scenarioID == scenario.id }
-        if allowStale, let summary, summary.revision != scenario.revision {
+        if importedTest != nil, let summary, summary.revision != scenario.revision {
             return .stale(scenario, reports: reports.filter { $0.revision == summary.revision }, summary: summary, blocked: blocked)
         }
-        return .assess(scenario, bundleIdentifier: bundleIdentifier, reports: reports, summary: summary, blocked: blocked, cancelled: cancelled)
+        return .assess(scenario, bundleIdentifier: bundleIdentifier, reports: reports, summary: summary,
+                       blocked: blocked, cancelled: cancelled, xcodeFailed: importedTest == .failed)
     }
 }

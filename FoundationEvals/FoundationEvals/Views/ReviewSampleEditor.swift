@@ -21,9 +21,16 @@ struct ReviewSampleEditor: View {
             .flatMap { EvaluationReviewWorkflow.isCurrent($0, sample: sample) ? $0 : nil }
     }
     private var tagValues: [String] { tags.split(separator: ",").map { String($0) } }
+    /// A restored draft deserves the same protection as an edit made in this session.
+    static func hasDraft(verdict: EvaluationReviewVerdict, note: String, tags: [String]) -> Bool {
+        verdict != .needsEvidence || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || tags.contains { !EvaluationReviewWorkflow.normalizedTag($0).isEmpty }
+    }
+
     private var isDirty: Bool {
-        annotation?.verdict != verdict || annotation?.note != note.trimmingCharacters(in: .whitespacesAndNewlines)
-            || annotation?.tags != Array(Set(tagValues.map(EvaluationReviewWorkflow.normalizedTag).filter { !$0.isEmpty })).sorted()
+        guard let annotation else { return Self.hasDraft(verdict: verdict, note: note, tags: tagValues) }
+        return annotation.verdict != verdict || annotation.note != note.trimmingCharacters(in: .whitespacesAndNewlines)
+            || annotation.tags != Array(Set(tagValues.map(EvaluationReviewWorkflow.normalizedTag).filter { !$0.isEmpty })).sorted()
     }
 
     var body: some View {
@@ -160,7 +167,7 @@ struct ReviewSampleEditor: View {
                             Text(proposal.annotation.tags.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
                             HStack {
                                 Button("Use suggestion") {
-                                    if annotation != nil || !note.isEmpty { proposalToAccept = proposal.id } else { acceptProposal(proposal.id) }
+                                    if annotation != nil || isDirty { proposalToAccept = proposal.id } else { acceptProposal(proposal.id) }
                                 }
                                 Button("Reject") { perform { try store.decideReviewProposal(id: proposal.id, accept: false) } }
                             }

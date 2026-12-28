@@ -280,14 +280,8 @@ import Foundation
       try MCPControlService.confirm(call)
       try store.deleteJudgeConnection(id: call.id("connectionID"))
     case "eval_judge_connection_check":
-      guard store.judgeConnections.contains(where: { $0.id == (try? call.id("connectionID")) })
-      else { throw EvaluationStoreError.resourceNotFound("Judge connection") }
-      let id = try call.id("connectionID")
-      let checkedAt = store.judgeConnections.first(where: { $0.id == id })?.lastCheckedAt
-      await store.checkJudgeConnection(id: id)
-      guard store.judgeConnections.first(where: { $0.id == id })?.lastCheckedAt != checkedAt else {
-        throw EvaluationStoreError.invalidSuite(store.notice ?? "Judge check failed.")
-      }
+      let check = try await store.checkJudgeConnection(id: call.id("connectionID"))
+      guard check.modelFound else { throw EvaluationStoreError.invalidSuite(check.message) }
     case "eval_judge_disclosure_approve":
       try MCPControlService.confirm(call)
       guard let connectionID = store.suite.judgeConfiguration.connectionID,

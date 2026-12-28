@@ -33,7 +33,6 @@ struct CaseImportView: View {
                 }
                 Spacer()
                 Button("Choose File…") {
-                    clearSelection()
                     isChoosingFile = true
                 }
             }
@@ -122,7 +121,8 @@ struct CaseImportView: View {
             allowsMultipleSelection: false
         ) { result in
             do {
-                guard let url = try result.get().first else { return }
+                guard let url = try CaseImportFileSelection.replacement(from: result) else { return }
+                clearSelection()
                 let granted = url.startAccessingSecurityScopedResource()
                 defer { if granted { url.stopAccessingSecurityScopedResource() } }
                 try fileSelection.load(at: url, maximumBytes: EvaluationStore.maximumTextFileBytes)
@@ -247,6 +247,13 @@ struct CaseImportView: View {
 struct CaseImportFileSelection {
     var data: Data?
     var preview: EvaluationCaseImportPreview?
+
+    /// Cancellation leaves the original bytes, mappings and partial-import consent together.
+    static func replacement(from result: Result<[URL], Error>) throws -> URL? {
+        do { return try result.get().first }
+        catch CocoaError.userCancelled { return nil }
+        catch is CancellationError { return nil }
+    }
 
     /// Releases the selected file bytes and the preview derived from them.
     mutating func clear() {

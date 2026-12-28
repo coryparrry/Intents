@@ -4,6 +4,22 @@ import Testing
 @testable import MacIntentTestingCLI
 
 struct NativeTestsCLITests {
+    /// Use a sparse file to exercise the read limit before any manifest decoding.
+    @Test func rejectsOversizeCasesBeforeParsing() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data().write(to: url)
+        let sparse = try FileHandle(forWritingTo: url)
+        try sparse.truncate(atOffset: 64 * 1024 * 1024)
+        try sparse.close()
+        do {
+            _ = try NativeTestsManifest.load(url)
+            Issue.record("Expected the cases size limit")
+        } catch let error as MacIntentTestingError {
+            #expect(error.message == "Cases manifest exceeds 16 MB.")
+        }
+    }
+
     @Test func runOutputPreservesTheFrozenTestedProductIdentity() throws {
         let identity = try JSONDecoder().decode(MacIntentProductIdentity.self,
             from: Data(#"{"bundlePath":"/Applications/Sample.app","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#.utf8))

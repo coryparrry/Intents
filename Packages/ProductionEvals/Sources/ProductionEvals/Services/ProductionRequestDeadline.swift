@@ -11,12 +11,12 @@ enum ProductionRequestDeadline {
 
     /// Returns the first operation, deadline, or caller-cancellation result without awaiting a noncooperative executor after cancellation.
     /// Throws the winning operation error, `Exceeded`, or `CancellationError`.
-    static func run<Value: Sendable>(seconds: Double,
+    static func run<Value: Sendable>(deadline: Date,
         operation: @escaping @Sendable () async throws -> Value) async throws -> Value {
         let race = Race<Value>()
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
-            await race.start(seconds: seconds, operation: operation)
+            await race.start(deadline: deadline, operation: operation)
             return try await race.wait()
         } onCancel: {
             Task { await race.finish(.failure(CancellationError())) }
@@ -29,7 +29,7 @@ enum ProductionRequestDeadline {
         private var tasks: [Task<Void, Never>] = []
 
         /// Starts unstructured execution and timer tasks only if no result has already won the race.
-        func start(seconds: Double, operation: @escaping @Sendable () async throws -> Value) {
+        func start(deadline: Date, operation: @escaping @Sendable () async throws -> Value) {
             guard result == nil else { return }
             // These unstructured tasks intentionally outlive the waiting scope
             // when an executor is non-cooperative. Weak captures release the
@@ -43,7 +43,7 @@ enum ProductionRequestDeadline {
             }
             let timer = Task { @concurrent [weak self] in
                 do {
-                    try await Task.sleep(for: .seconds(seconds))
+                    try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
                     await self?.finish(.failure(Exceeded()))
                 } catch { /* A completed operation cancels its timer. */ }
             }

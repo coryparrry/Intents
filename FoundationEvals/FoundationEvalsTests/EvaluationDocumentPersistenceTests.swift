@@ -47,6 +47,32 @@ import Testing
         #expect(saved.completedBatchIDs == draft.completedBatchIDs)
     }
 
+    /// Retain critical status only for questions included in the rebuilt suite.
+    @Test func importedSubsetRetainsOnlyAcceptedCriticalCases() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        var suite = DocumentTestFixture.suite()
+        let kept = suite.cases[0]
+        var removed = DocumentTestFixture.example()
+        removed.prompt = "Who can export a workspace?"
+        removed.acceptDocumentReview()
+        suite.cases.append(removed)
+        suite.releasePolicy.criticalCaseIDs = [kept.id, removed.id]
+        var imported = try EvaluationDocumentArchive.draft(
+            from: EvaluationDocumentArchive.data(for: suite), projectID: store.selectedProjectID)
+        imported.cases[1].discarded = true
+        imported.requiresSemanticReview = true
+        imported.cases[0].semanticReview = try await DocumentTestFixture.semanticReviewer(
+            imported.cases[0].evaluationCase, imported.source, [])
+        imported.cases[0].evaluationCase.acceptDocumentReview()
+        #expect(imported.omittedCriticalCaseIDs == [removed.id])
+        try store.createSuite(name: "Subset", documentDraft: imported)
+        let restored = EvaluationStore(supportDirectory: directory)
+        #expect(restored.suite.cases.map(\.id) == [kept.id])
+        #expect(restored.suite.releasePolicy.criticalCaseIDs == [kept.id])
+    }
+
     /// Preserve each archived case’s original context instead of requiring every case to match the archive-wide union.
     @Test func exportedCasesWithDifferentRetainedContextsCanBeReviewedAfterImport() async throws {
         let directory = try temporaryDirectory()

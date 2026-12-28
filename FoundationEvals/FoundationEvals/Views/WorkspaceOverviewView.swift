@@ -157,6 +157,11 @@ struct WorkspaceOverviewView: View {
         } catch { store.notice = error.localizedDescription }
     }
 
+    /// A filtered empty gallery is conclusive only after the inventory is complete.
+    static func awaitingAttentionResults(attentionOnly: Bool, loaded: Int, total: Int) -> Bool {
+        attentionOnly && loaded < total
+    }
+
     /// Renders the suite rows from the same summary snapshot used by the overview hero and recent-run timeline.
     private func gallery(summaries: [SuiteOverviewSummary]) -> some View {
         let entries = Dictionary(summaries.enumerated().map { index, summary in
@@ -174,7 +179,11 @@ struct WorkspaceOverviewView: View {
                 .fixedSize()
                 .accessibilityLabel("Show only suites needing attention")
             }
-            if visibleRecords.isEmpty, !records.isEmpty {
+            if visibleRecords.isEmpty, Self.awaitingAttentionResults(
+                attentionOnly: attentionOnly, loaded: summaries.count, total: records.count
+            ) {
+                ProgressView("Checking suites…").padding()
+            } else if visibleRecords.isEmpty, !records.isEmpty {
                 WorkspaceEmptyState(symbol: search.isEmpty ? "checkmark.circle" : "magnifyingglass",
                                     title: search.isEmpty ? "Nothing needs attention" : "No matching suites",
                                     detail: search.isEmpty ? "Every suite is passing or waiting for its first run." : "Try another name or clear the search.")

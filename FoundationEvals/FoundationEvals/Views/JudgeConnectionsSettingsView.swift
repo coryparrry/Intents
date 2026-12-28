@@ -197,16 +197,18 @@ struct JudgeConnectionsSettingsView: View {
             message = "Connection saved. Check it before using it for a run."
         } catch { message = error.localizedDescription }
     }
-    /// Starts a main-actor task to check the draft connection, then refreshes saved status and transfers the store notice into local feedback.
+    /// Starts a main-actor task to check the draft connection, then refreshes saved status and displays the result.
     /// The view shows a checking state until completion and retains no task cancellation handle.
     private func check() {
         isChecking = true
         message = nil
         Task { @MainActor in
-            await store.checkJudgeConnection(id: draft.id)
+            do {
+                message = try await store.checkJudgeConnection(id: draft.id).message
+            } catch {
+                message = "Judge connection check failed: \(error.localizedDescription)"
+            }
             draft = store.judgeConnections.first { $0.id == draft.id } ?? draft
-            message = store.notice
-            store.notice = nil
             isChecking = false
         }
     }

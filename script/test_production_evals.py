@@ -70,6 +70,8 @@ try:
     call('datasets', '--unknown-option', 'x', expected=30)
     call('job', '--dataset', dataset['revision'], '--name', 'Ambiguous', '--native', '--captured', expected=30)
     programs = []
+    for option in ('--max-cost', '--cost-per-attempt'):
+        call('job', '--dataset', dataset['revision'], '--name', 'Incomplete budget', '--native', option, 1, expected=30)
     for index in range(2):
         program = root / f'worker-{index}.py'
         program.write_text('''#!/usr/bin/python3
@@ -84,6 +86,8 @@ print(json.dumps({"requestID":r["requestID"],"outcome":"passed","output":"output
     descriptor.write_text(json.dumps({'id': 'cli-fixture', 'name': 'CLI fixture', 'platform': 'macOS', 'operatingSystem': 'fixture', 'hardware': 'fixture', 'locale': 'en_GB', 'model': 'fixture', 'lastSeen': 0}))
     first = call('job', '--dataset', dataset['revision'], '--name', 'First', '--executor', programs[0], '--safety', 'inference')
     second = call('job', '--dataset', dataset['revision'], '--name', 'Second', '--executor', programs[1], '--safety', 'inference')
+    call('worker', '--worker-id', 'cli-fixture', '--captured', '--job', first['id'], expected=30)
+    call('worker', '--worker-id', 'cli-fixture', '--executor', programs[1], '--descriptor', descriptor, '--job', first['id'], expected=30)
     call('worker', '--worker-id', 'cli-fixture', '--executor', programs[0], '--descriptor', descriptor, '--limit', 2)
     check(call('report', '--job', first['id'], expected=20)['completed'] == 2, 'bounded worker saved two responses')
     check(call('report', '--job', second['id'], expected=20)['completed'] == 0, 'foreign executable job remains untouched')
@@ -123,6 +127,12 @@ print(json.dumps({"requestID":r["requestID"],"outcome":"passed","output":"output
     uncertain = call('job', '--dataset', dataset['revision'], '--name', 'Timeout', '--executor', sleeper, '--timeout', 0.1, '--attempts', 1)
     call('worker', '--worker-id', 'cli-fixture', '--executor', sleeper, '--descriptor', descriptor, '--job', uncertain['id'], '--limit', 1)
     check(call('report', '--job', uncertain['id'], expected=20)['counts']['uncertain'] == 1, 'custom actions default to side-effect uncertainty')
+    call('assign', '--job', uncertain['id'], '--slot', 0, '--reviewer', 'A', '--assignee', 'A', '--note', 'Check invoice')
+    settlement = ('--job', uncertain['id'], '--slot', 0, '--reviewer', 'A', '--cost', '0.25', '--note', 'Verified invoice')
+    call('settle-cost', *settlement)
+    call('settle-cost', *settlement, expected=30)
+    report = call('report', '--job', uncertain['id'], expected=20)
+    check(report['reportedCost'] == 0.25 and report['counts']['uncertain'] == 1, 'settlement leaves verdict unchanged')
     check_worker_limit_case('healthy-cross-job-limit', first_count=1)
     check_worker_limit_case('failure-before-progress', first_count=2, cost_cap=0.5)
     check_worker_limit_case('explicit-job-error', first_count=2, cost_cap=1, explicit_job=True)

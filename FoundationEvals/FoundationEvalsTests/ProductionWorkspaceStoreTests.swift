@@ -304,3 +304,57 @@ private final class ProductionTestStoreLock {
     }
     deinit { release() }
 }
+
+extension ProductionWorkspaceStoreTests {
+    /// Checks worker admission against a semantic override in a dataset with an exact default rubric.
+    @Test func datasetSemanticOverrideResolvesApprovedJudgeForNativeWorker() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("production-override-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = ProductionWorkspaceStore(root: root), store = EvaluationStore(supportDirectory: root)
+        let storage = try #require(model.storage)
+        let connection = EvaluationJudgeConnection(id: UUID(), name: "Independent", kind: .localCompatible,
+            baseURL: "http://127.0.0.1:1234", modelID: "independent")
+        try store.saveJudgeConnection(connection, apiKey: nil)
+        var suite = EvaluationSuite()
+        suite.scoringMode = .modelJudge
+        suite.criteria = #"exact: "hello""#
+        suite.judgeConfiguration.mode = .connection
+        suite.judgeConfiguration.connectionID = connection.id
+        suite.judgeConfiguration.approvedConnectionID = connection.id
+        suite.judgeConfiguration.externalEvidenceApprovedAt = Date()
+        suite.judgeConfiguration.approvedIncludeReferenceAttachments = suite.judgeConfiguration.includeReferenceAttachments
+        suite.judgeConfiguration.approvedConnectionDigest = connection.disclosureDigest
+        suite.judgeConfiguration.approvedEvidencePolicyVersion = EvaluationJudgeConfiguration.currentEvidencePolicyVersion
+        var item = EvaluationCase(name: "Case", prompt: "Greeting", expected: "hello")
+        item.criteriaOverride = ["Uses a friendly greeting."]
+        let file = root.appendingPathComponent("cases.jsonl")
+        var bytes = try ProductionCodec.encode(ProductionExample(id: "a", prompt: item.prompt, expected: item.expected,
+                                                                 input: ProductionCodec.encode(item)))
+        bytes.append(10)
+        try bytes.write(to: file)
+        let dataset = try storage.importDataset(from: file, name: "Override", version: "1")
+        let base = try model.nativeConfiguration(store: store, suite: suite)
+        let bound = try NativeProductionContext.bindingDataset(base, storage: storage, revision: dataset.revision)
+        let context = try ProductionCodec.decode(NativeProductionContext.self, bound.executionContext)
+        #expect(context.suite.cases.isEmpty && context.requiresSemanticJudge == true)
+        let (owner, judge) = try store.beginProductionExecution(context, externalDisclosureApproved: true)
+        defer { store.endProductionExecution(owner) }
+        #expect(judge?.connection.id == connection.id)
+    }
+
+    /// Verifies deterministic and external graders allow subject changes while self-judging tracks the subject.
+    @Test func semanticGradingIdentityTracksOnlyEffectiveSubjectJudge() throws {
+        var context = NativeProductionContext(suite: EvaluationSuite(), images: [])
+        context.suite.scoringMode = .modelJudge
+        context.suite.judgeConfiguration.mode = .sameModel
+        var other = context
+        other.suite.modelConfiguration.provider = .customHTTP
+        #expect(try context.scoringRevision(needsJudge: true) != other.scoringRevision(needsJudge: true))
+        #expect(try context.scoringRevision(needsJudge: false) == other.scoringRevision(needsJudge: false))
+        context.suite.judgeConfiguration.mode = .connection
+        other.suite.judgeConfiguration.mode = .connection
+        #expect(try context.scoringRevision(needsJudge: true) == other.scoringRevision(needsJudge: true))
+        let estimate = EvaluationCost(availability: .estimated, usd: 1, explanation: "Estimated")
+        #expect(context.reportedCost(judgeCost: estimate) == nil)
+    }
+}

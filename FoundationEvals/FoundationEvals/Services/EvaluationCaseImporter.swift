@@ -207,6 +207,8 @@ enum EvaluationCaseImporter {
             issues.append(.init(line: line, message: "The expected answer exceeds \(EvaluationStore.maximumFieldCharacters) characters."))
             return
         }
+        // JSONL can have a valid mapping but invalid types in other columns.
+        guard issues.last?.line != line else { return }
         totalValidRowCount += 1
         if rows.count < limit {
             rows.append(.init(sourceLine: line, name: name, prompt: prompt, expected: expected))
@@ -263,29 +265,36 @@ enum EvaluationCaseImporter {
         var rows: [CSVRow] = []
         var fields: [String] = []
         var field = ""
-        var quoted = false
+        enum FieldState { case plain, quoted, closed }
+        var state = FieldState.plain
         var line = 1
         var rowStart = 1
         var index = text.startIndex
         while index < text.endIndex {
             let character = text[index]
             let next = text.index(after: index)
-            if quoted {
+            if state == .quoted {
                 if character == "\"" {
                     if next < text.endIndex, text[next] == "\"" {
                         field.append("\"")
                         index = text.index(after: next)
                         continue
                     }
-                    quoted = false
+                    state = .closed
                 } else {
                     field.append(character)
                     if isRecordNewline(character) { line += 1 }
                 }
             } else {
+                if state == .closed && character != "," && !isRecordNewline(character) {
+                    throw EvaluationCaseImportError.invalidQuote(line: line)
+                }
+                state = .plain
                 switch character {
                 case "\"" where field.isEmpty:
-                    quoted = true
+                    state = .quoted
+                case "\"":
+                    throw EvaluationCaseImportError.invalidQuote(line: line)
                 case ",":
                     fields.append(field)
                     field = ""
@@ -306,7 +315,7 @@ enum EvaluationCaseImporter {
             }
             index = next
         }
-        guard !quoted else { throw EvaluationCaseImportError.unterminatedQuote(line: rowStart) }
+        guard state != .quoted else { throw EvaluationCaseImportError.unterminatedQuote(line: rowStart) }
         if !field.isEmpty || !fields.isEmpty {
             fields.append(field)
             _ = try appendCSVRow(
@@ -390,6 +399,7 @@ enum EvaluationCaseImportError: LocalizedError, Sendable {
     case notUTF8
     case invalidHeader
     case duplicateColumns
+    case invalidQuote(line: Int)
     case unterminatedQuote(line: Int)
     case invalidJSONLine(line: Int)
     case missingColumn(String)
@@ -403,6 +413,7 @@ enum EvaluationCaseImportError: LocalizedError, Sendable {
         case .notUTF8: "Case import files must use UTF-8 encoding."
         case .invalidHeader: "CSV headers must be non-empty."
         case .duplicateColumns: "CSV headers must be unique."
+        case .invalidQuote(let line): "CSV line \(line) has an unexpected quote or text after a closing quote."
         case .unterminatedQuote(let line): "CSV line \(line) has an unterminated quoted field."
         case .invalidJSONLine(let line): "JSONL line \(line) is not a JSON object."
         case .missingColumn(let name): "The mapped column '\(name)' does not exist."

@@ -43,6 +43,12 @@ struct DocumentSuiteView: View {
                     Text(controller.progress).font(.callout).foregroundStyle(.secondary)
                 }.accessibilityLabel(controller.progress)
             }
+            if let count = controller.draft?.omittedCriticalCaseIDs.count, count > 0 {
+                Label(count == 1
+                      ? "This suite will omit one critical case and its release requirement."
+                      : "This suite will omit \(count) critical cases and their release requirements.",
+                      systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+            }
             Divider()
             HStack {
                 Button("Save and close") {

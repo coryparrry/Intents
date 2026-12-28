@@ -23,8 +23,8 @@ enum ProductionPane: String, WorkspacePane {
 struct ProductionJobControls {
     let phase: String?
     var finished: Bool { phase == "completed" || phase == "cancelled" }
-    var canPause: Bool { !finished && phase != "paused" }
-    var canCancel: Bool { !finished }
+    var canPause: Bool { phase == "pending" || phase == "running" }
+    var canCancel: Bool { canPause || phase == "paused" }
     var canStart: Bool { phase == "pending" || phase == "paused" }
 }
 
@@ -100,7 +100,9 @@ struct ProductionWorkspaceView: View {
             await model.refresh()
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
-                if model.runningJobID != nil {
+                if pane == .jobs, model.progress != nil, !model.isLoading {
+                    await model.refresh()
+                } else if model.runningJobID != nil {
                     if model.selectedJobID == model.runningJobID && (pane == .review || pane == .reports) {
                         await model.refresh()
                     } else {
@@ -231,14 +233,15 @@ struct ProductionWorkspaceView: View {
                     if let data = model.datasets.first(where: { $0.revision == job.datasetRevision }) {
                         Text("\(data.name) · \(data.version) · \(job.plannedCount) planned responses").foregroundStyle(.secondary)
                     }
-                    if let report = model.report {
-                        ProgressView(value: Double(report.completed), total: Double(report.planned))
-                        Text("\(report.completed) of \(report.planned) saved · \(report.phase)")
+                    let phase = model.progress?.phase ?? model.report?.phase
+                    if let phase, let completed = model.progress?.completed ?? model.report?.completed {
+                        ProgressView(value: Double(completed), total: Double(job.plannedCount))
+                        Text("\(completed) of \(job.plannedCount) saved · \(phase)")
                             .font(.callout).foregroundStyle(.secondary)
                     }
-                    let controls = ProductionJobControls(phase: model.report?.phase)
-                    if model.report == nil && !model.isLoading {
-                        Text("Report unavailable. Refresh to check progress. You can still pause or cancel this job.")
+                    let controls = ProductionJobControls(phase: phase)
+                    if phase == nil && !model.isLoading {
+                        Text("Progress unavailable. Refresh to check this batch before changing it.")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     if let context {
@@ -254,7 +257,7 @@ struct ProductionWorkspaceView: View {
                     }
                     WorkspaceFlowLayout(spacing: 10, lineSpacing: 8) {
                         if controls.canCancel {
-                            Button(model.report?.phase == "paused" ? "Resume on this Mac" : "Run on this Mac", systemImage: "play.fill") {
+                            Button(controls.phase == "paused" ? "Resume on this Mac" : "Run on this Mac", systemImage: "play.fill") {
                                 model.resume(job: job, store: store, externalDisclosureApproved: approvedDisclosure)
                             }.buttonStyle(.borderedProminent)
                                 .disabled(model.runningJobID != nil || !controls.canStart || (externalJudge && !approvedDisclosure))

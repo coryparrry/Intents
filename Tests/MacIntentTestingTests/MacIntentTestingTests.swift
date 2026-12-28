@@ -22,6 +22,16 @@ struct MacIntentTestingTests {
         expectIssue(.missingActions)
         try Data(#"{"version":2,"actions":{}}"#.utf8).write(to: metadata)
         expectIssue(.unsupportedActions)
+        let sparse = try FileHandle(forWritingTo: metadata)
+        try sparse.truncate(atOffset: 64 * 1024 * 1024)
+        try sparse.close()
+        let reader = try FileHandle(forReadingFrom: metadata)
+        defer { try? reader.close() }
+        #expect(throws: MacIntentTestingError.self) {
+            try readNativeInput(reader, overflow: MacIntentTestingError("Too large"))
+        }
+        #expect(try reader.offset() == 16 * 1024 * 1024 + 1)
+        expectIssue(.unsupportedActions)
         try writeFixtureApp(at: app, bundleIdentifier: "example.Selection", executableName: "OlderApp")
         #expect(try MacIntentCatalog.load(appURL: app).actions.map(\.id) == ["Echo"])
     }
