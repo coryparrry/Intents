@@ -5,6 +5,15 @@ import Testing
 /// Exercise the same transitions as the walkthrough without creating any windows or model requests.
 @MainActor
 struct TutorialTests {
+    /// Direct navigation must show the debugger, while an explicit tutorial asks the workspace to navigate.
+    @Test func workspaceEntry() {
+        let tutorial = WorkspaceTutorial()
+        let session = PlaygroundSession()
+        #expect(!tutorial.shouldTeach(session.debugger))
+        tutorial.open()
+        #expect(tutorial.takeRequest() != nil)
+    }
+
     /// Recorded observations and the two-row export must tell the same story.
     @Test func recording() throws {
         let tutorial = WorkspaceTutorial()

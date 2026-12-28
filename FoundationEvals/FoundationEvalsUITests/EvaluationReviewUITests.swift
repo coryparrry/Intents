@@ -470,7 +470,7 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertEqual(name.value as? String, "Case 2")
     }
 
-    /// Resume the recorded failure after dismissing the sheet and reach the held-out example without inference.
+    /// Exercise the real debugger switch, workspace picker and held-out comparison without a tutorial sheet.
     @MainActor
     func testWalkthroughResumesAtTheChangedInput() throws {
         continueAfterFailure = false
@@ -479,24 +479,44 @@ final class EvaluationReviewUITests: XCTestCase {
         let app = application(storage: storage)
         launchWorkspace(app)
         defer { app.terminate() }
-        sidebarDestination("Sidebar overview", in: app).click()
-        for title in ["Start tutorial", "Add “R”", "Close", "Resume tutorial",
-                      "Try a clearer instruction", "Check a new message"] {
-            let action = app.windows.firstMatch.buttons[title]
-            XCTAssertTrue(action.waitForExistence(timeout: 5), "Missing tutorial action: \(title)")
-            action.click()
-        }
-        XCTAssertTrue(app.links["Open full report"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Compare A and B"].exists)
-        let preview = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        preview.name = "Recorded tutorial verification"
-        preview.lifetime = .keepAlways
-        add(preview)
-        let done = app.windows.firstMatch.buttons["Done"]
-        done.click()
-        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        let overview = sidebarDestination("Sidebar overview", in: app)
+        overview.click()
+        tryPlaygroundAction("Start tutorial", in: app)
+        let edit = app.descendants(matching: .any)["Debugger reduced edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.sheets.count, 0)
+        XCTAssertTrue(app.radioButtons["Input debugger"].exists)
+        edit.click()
+        XCTAssertTrue(app.staticTexts["12.40"].waitForExistence(timeout: 5))
+        captureTutorial("Input debugger", in: app)
+        tryPlaygroundAction("Pause tutorial", in: app)
+        overview.click()
+        tryPlaygroundAction("Resume tutorial", in: app)
+        XCTAssertTrue(app.staticTexts["12.40"].waitForExistence(timeout: 5))
+        app.radioButtons["Compare prompts"].click()
+        let heldOut = app.radioButtons["Postage"]
+        XCTAssertTrue(heldOut.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["$12.40"].exists)
+        heldOut.click()
+        XCTAssertTrue(app.staticTexts["$6.85"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["6.85"].exists)
+        XCTAssertEqual(app.sheets.count, 0)
+        XCTAssertTrue(app.buttons["Try my own prompt"].exists)
+        captureTutorial("Compare prompts", in: app)
+        tryPlaygroundAction("Done", in: app)
+        XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5))
+        overview.click()
         XCTAssertFalse(app.buttons["Start tutorial"].exists)
         XCTAssertFalse(app.buttons["Resume tutorial"].exists)
+    }
+
+    /// Keep an image of the main window with its sidebar and the actual highlighted control.
+    @MainActor
+    private func captureTutorial(_ name: String, in app: XCUIApplication) {
+        let preview = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        preview.name = "Tutorial · " + name
+        preview.lifetime = .keepAlways
+        add(preview)
     }
 
     /// Exercise the Overview routes and inspect a recorded edit without starting a live model or Siri.
@@ -513,10 +533,8 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Run 6 requests"].waitForExistence(timeout: 5))
         sidebarDestination("Sidebar overview", in: app).click()
         tryPlaygroundAction("Debug input", in: app)
-        let report = app.links["Skip to report"]
-        XCTAssertTrue(report.waitForExistence(timeout: 5))
-        report.click()
         XCTAssertTrue(app.staticTexts["Reduced input"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Pause tutorial"].exists)
         let edit = app.descendants(matching: .any)["Debugger reduced edit"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
         edit.click()
