@@ -531,7 +531,11 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Input 2 of 8"].waitForExistence(timeout: 5))
         sidebarDestination("Sidebar overview", in: app).click()
         tryPlaygroundAction("Test Siri", in: app)
-        XCTAssertTrue(app.radioGroups["Siri Studio page"].waitForExistence(timeout: 5))
+        // Fresh storage has no app catalog. Siri Studio must start at the app chooser.
+        XCTAssertTrue(app.staticTexts["siri-guide-progress"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["mac-intent-choose-app"].exists)
+        XCTAssertTrue(app.buttons["siri-studio-back-to-direct-action"].exists)
+        XCTAssertFalse(app.radioGroups["Siri Studio page"].exists)
     }
 
     /// A second JSON sample requires confirmation before it replaces the existing output fields.
