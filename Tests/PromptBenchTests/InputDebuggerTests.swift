@@ -302,6 +302,20 @@ struct InputDebuggerTests {
         #expect(issue.smallest == nil)
     }
 
+    /// A caller canceling while it receives the last update must not receive a successful return.
+    @Test(arguments: [false, true])
+    func stopAtFinalUpdate(brokenControl: Bool) async throws {
+        let value = try plan()
+        let task = Task {
+            try await InputDebugger.runOnDevice(value, generate: { _, _, _ in
+                brokenControl ? "other" : value.expected
+            }, receive: { report in
+                if report.phase == .finished { withUnsafeCurrentTask { $0?.cancel() } }
+            })
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
     /// Cancellation during generation cannot enqueue a second trial or publish a late response.
     @Test func stopDuringRequest() async throws {
         let value = try plan()

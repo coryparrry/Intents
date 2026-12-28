@@ -4,6 +4,25 @@ import Testing
 @testable import PromptBenchCLI
 
 struct InputReductionTests {
+    /// Each screening attempt must substantiate its pass for the specific input used by the live search.
+    @Test(arguments: [0, 1], ["reply", "example", "side", "repetition", "error"])
+    func recordedScreenIdentity(index: Int, field: String) throws {
+        let data = try DebugReport.recordedExample().replayData()
+        var capture = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var screens = try #require(capture["screens"] as? [[String: Any]])
+        var attempts = try #require(screens[0]["attempts"] as? [[String: Any]])
+        switch field {
+        case "example": attempts[index][field] = attempts[1 - index][field]
+        case "side": attempts[index][field] = "A"
+        case "repetition": attempts[index][field] = 2
+        default: attempts[index][field] = "wrong"
+        }
+        screens[0]["attempts"] = attempts
+        capture["screens"] = screens
+        let invalid = try JSONSerialization.data(withJSONObject: capture)
+        #expect(throws: BenchError.self) { try DebugReport.example(from: invalid) }
+    }
+
     /// Replacing an intermediate candidate or either of its replies invalidates the bundled recording.
     @Test func recordedStepsAreChecked() throws {
         let data = try DebugReport.recordedExample().replayData()
