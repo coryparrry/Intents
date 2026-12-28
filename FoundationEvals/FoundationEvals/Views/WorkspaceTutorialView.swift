@@ -163,19 +163,12 @@ struct WorkspaceTutorialView: View {
 struct TutorialDirection: View {
     let tutorial: WorkspaceTutorial
     let active: TutorialBookmark
-    let playground: PlaygroundSession
+    let step: TutorialStep
     @State private var collapsed = false
 
     private var guide: TutorialGuide { active.guide }
     private var index: Int { active.index }
     private var last: Bool { index == guide.steps.count - 1 }
-
-    private var checkpoint: String {
-        if guide == .firstTest && index <= 1 && playground.isRunning {
-            return "Wait for the reply. Stop interrupts the request."
-        }
-        return active.step.check
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -190,7 +183,7 @@ struct TutorialDirection: View {
                     Divider()
                     Button("All tutorials") { tutorial.open(.tools) }
                 }.menuStyle(.borderlessButton).fixedSize()
-                Text(active.step.action).font(.headline).accessibilityAddTraits(.isHeader)
+                Text(step.action).font(.headline).accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button(collapsed ? "Show instructions" : "Hide instructions",
@@ -209,19 +202,17 @@ struct TutorialDirection: View {
             }
             if !collapsed {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(active.step.detail)
-                    Text(checkpoint).font(.callout).foregroundStyle(WorkspaceStyle.secondaryText)
+                    Text(step.detail)
+                    Text(step.check).font(.callout).foregroundStyle(WorkspaceStyle.secondaryText)
                 }
                 .textSelection(.enabled)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("Tutorial directions")
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .workspaceSurface()
-        .padding(.horizontal, WorkspaceStyle.pagePadding)
-        .padding(.top, 6).padding(.bottom, 12)
-        .frame(maxWidth: WorkspaceStyle.readableWidth)
-        .frame(maxWidth: .infinity)
         .onChange(of: active) { collapsed = false }
     }
 }

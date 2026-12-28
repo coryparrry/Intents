@@ -120,12 +120,17 @@ struct ContentView: View {
                 }
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 .scrollEdgeEffectStyle(.hard, for: .bottom)
-                if let active = tutorial.active {
-                    TutorialDirection(tutorial: tutorial, active: active, playground: playground)
+                if let active = tutorial.active, store.selection != .playground {
+                    TutorialDirection(tutorial: tutorial, active: active, step: active.step)
+                        .padding(.horizontal, WorkspaceStyle.pagePadding)
+                        .padding(.top, 6).padding(.bottom, 12)
+                        .frame(maxWidth: WorkspaceStyle.readableWidth)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .layoutPriority(1)
                         .padding(.bottom, showsWorkspaceStatus ? 66 : 0)
                 }
             }
-            .safeAreaPadding(.bottom, showsWorkspaceStatus && tutorial.active == nil ? 66 : 0)
+            .safeAreaPadding(.bottom, showsWorkspaceStatus && (tutorial.active == nil || store.selection == .playground) ? 66 : 0)
             .overlay(alignment: .bottom) {
                 if showsWorkspaceStatus {
                     WorkbenchStatusBar(store: store)

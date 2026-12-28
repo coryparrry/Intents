@@ -25,13 +25,13 @@ run `brew update && brew upgrade --cask --greedy coryparrry/tap/intents`.
 
 ## Run your first test with inline guidance
 
-In the [development build](../../README.md#build-from-source), choose **Overview → Start tutorial**. The 1.8.0 installer predates these guides. Each step stays below the editor as you scroll. A guide never starts a request or creates a suite for you.
+In the [development build](../../README.md#build-from-source), choose **Overview → Start tutorial**. The 1.8.0 installer predates these guides. In Playground, the instructions sit beside the controls you’ll use. The pointer highlights the current field or action. A guide never starts a request or creates a suite for you.
 
-1. In **Single prompt**, type “Return only the city in this address: 10 King Street, Leeds.” Choose **Next**.
-2. Choose **On device → Run prompt** and read the reply. If the model is unavailable, choose **Next** to save the case now and run it later.
-3. Choose **Turn into a test**, name the suite and enter `Leeds` in **Verified answer**. Choose **Create test**. An empty answer collects replies without grading the text.
+1. In **Single prompt**, click **Try a prompt** below **Ask the model**. The sample asks for the final delivery city after a change from Lyon to Paris. You can also type your own question with a known answer. Click **Next** once the prompt is ready.
+2. Select **On device**, turn off **Compare** and click **Run prompt**. In **Response**, check whether the model replied with just `Paris`. A successful reply moves the guide to the save step. If you can’t run the prompt, click **Next** to save it for later.
+3. Click **Turn into a test**, name the suite and enter `Paris` in **Verified answer** for the sample. For your own question, use the answer you know is correct. Click **Create test**. Leaving the answer blank collects replies without grading them.
 4. Open **Cases** and check the saved prompt. Select **This Mac** beside **Run**, then choose **Run**. If disabled, hover over **Run** to learn why.
-5. Open the new **Report**. Compare the actual reply to the verified answer. `Leeds.` fails the exact check because of the period. Clarify the prompt, run it again and compare both reports.
+5. Open the new **Report**. Compare the actual reply to the verified answer. `Paris.` fails the exact check because of the period. Clarify the prompt, run it again and compare both reports.
 
 ### Find a guide while working
 

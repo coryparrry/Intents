@@ -328,6 +328,48 @@ struct TutorialTests {
         #expect(lesson[4].detail.contains(sample.expected))
     }
 
+    /// Guidance follows edits without advancing the bookmark or assuming that a custom question has a known answer.
+    @Test func promptDirectionsFollowDraft() throws {
+        let start = try #require(TutorialBookmark(.firstTest, index: 0))
+        let run = try #require(TutorialBookmark(.firstTest, index: 1))
+        let save = try #require(TutorialBookmark(.firstTest, index: 2))
+        var draft = PlaygroundDraft()
+        draft.prompt = "   "
+        #expect(start.directions(for: draft, running: false).target == .prompt)
+        #expect(run.directions(for: draft, running: false).target == .prompt)
+        draft.prompt = TutorialGuide.starter.prompt
+        #expect(start.directions(for: draft, running: false).detail.contains("Next"))
+        #expect(run.directions(for: draft, running: false).target == .runPrompt)
+        #expect(run.directions(for: draft, running: true).check.contains("Stop"))
+        #expect(save.directions(for: draft, running: false).check.contains(TutorialGuide.starter.expected))
+        draft.instructions = "Return the original city"
+        #expect(!TutorialBookmark.isStarter(draft))
+        draft.instructions = ""
+        draft.prompt = "What is two plus two?"
+        for bookmark in [start, run, save] {
+            let task = bookmark.directions(for: draft, running: false)
+            #expect(!(task.detail + task.check).contains(TutorialGuide.starter.expected))
+        }
+        draft.compare = true
+        #expect(run.directions(for: draft, running: false).detail.contains("Compare"))
+        #expect(run.directions(for: draft, running: false).target == nil)
+        #expect(save.directions(for: draft, running: false).target == .saveTest)
+    }
+
+    /// A direct run from step one must keep the guide out of the disabled editor, beside Stop.
+    @Test func busyPromptKeepsGuideControlsEnabled() throws {
+        var draft = PlaygroundDraft()
+        draft.prompt = String(repeating: "Long question ", count: 200)
+        for index in 0...2 {
+            let active = try #require(TutorialBookmark(.firstTest, index: index))
+            let idle = active.directions(for: draft, running: false)
+            let running = active.directions(for: draft, running: true)
+            #expect(active.placement(for: idle, busy: false) == (index == 0 ? .prompt : .actions))
+            #expect(active.placement(for: running, busy: true) == .actions)
+            #expect(active.placement(for: idle, busy: true) == .actions)
+        }
+    }
+
     /// Each workspace is represented and the common control names remain discoverable.
     @Test func catalogCoverage() {
         let guides = TutorialGuide.all

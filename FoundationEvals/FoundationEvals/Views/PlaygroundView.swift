@@ -6,7 +6,6 @@ struct PlaygroundView: View {
     @Bindable var store: EvaluationStore
     @Bindable var session: PlaygroundSession
     var tutorial: WorkspaceTutorial?
-    @State private var scrollPosition = ScrollPosition()
     @State private var pickingImage = false
     @State private var showingCode = false
     @State private var inferringSchema = false
@@ -38,15 +37,36 @@ struct PlaygroundView: View {
         }
     }
 
+    private var instruction: TutorialStep? {
+        guard let active = tutorial?.active else { return nil }
+        if session.mode == .single {
+            return active.directions(for: session.draft, running: session.isRunning)
+        }
+        return active.step
+    }
+
     private var guideTarget: TutorialTarget? {
         if let tutorial, tutorial.active?.guide.tool.mode == session.mode {
-            return tutorial.active?.step.target
+            return instruction?.target
         }
         return tutorial?.cursorTarget
     }
 
-    var body: some View {
-        let cloudStatus = session.draft.models.contains(.cloud) ? store.modelStatus(for: Self.cloudSuite) : nil
+    private var placement: TutorialBookmark.Placement {
+        guard session.mode == .single, let active = tutorial?.active, let instruction else { return .page }
+        return active.placement(for: instruction, busy: busy)
+    }
+
+    /// Keep one copy in the same scroll view as its target, including when a guide is resumed.
+    @ViewBuilder private func directions(at position: TutorialBookmark.Placement) -> some View {
+        if position == placement, let tutorial, let active = tutorial.active, let instruction {
+            TutorialDirection(tutorial: tutorial, active: active, step: instruction)
+                .id("tutorial-directions")
+        }
+    }
+
+    /// Scroll by view identity across the nested editor, page and action groups.
+    private func page(_ cloudStatus: ModelStatus?) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 WorkspacePageHeader("Playground") {
@@ -59,6 +79,8 @@ struct PlaygroundView: View {
                     .tutorialTarget(.compare)
                     .disabled(busy || session.bench.busy || session.debugger.busy)
                 }
+                .id("playground-header")
+                directions(at: .page)
                 if let tutorial, tutorial.walking, let lesson = tutorial.lesson {
                     RefundWalkthrough(tutorial: tutorial, lesson: lesson)
                 } else if session.mode == .versions {
@@ -73,17 +95,21 @@ struct PlaygroundView: View {
             .workspacePage()
             .tutorialPointer(guideTarget)
         }
-        .scrollPosition($scrollPosition)
+    }
+
+    var body: some View {
+        let cloudStatus = session.draft.models.contains(.cloud) ? store.modelStatus(for: Self.cloudSuite) : nil
+        ScrollViewReader { proxy in
+            page(cloudStatus)
+                .onChange(of: tutorial?.active, initial: true) { revealDirections(using: proxy) }
+                .onChange(of: placement) { revealDirections(using: proxy) }
+                .onChange(of: tutorial?.cursorTarget) { _, target in
+                    if target != nil { proxy.scrollTo("playground-header", anchor: .top) }
+                }
+        }
         .onChange(of: session.isRunning) { _, running in
             if !running, session.snapshot == session.draft, session.responses.contains(where: { $0.sample != nil && $0.error == nil }) {
                 tutorial?.receivedReply()
-            }
-        }
-        .onChange(of: guideTarget) { _, target in
-            if target == .runPrompt || target == .saveTest || target == .swift {
-                scrollPosition.scrollTo(id: "prompt-controls", anchor: .center)
-            } else if target != nil {
-                scrollPosition.scrollTo(edge: .top)
             }
         }
         .id(tutorial?.walking == true)
@@ -109,6 +135,12 @@ struct PlaygroundView: View {
         .sheet(isPresented: $showingCode) { PlaygroundCodeSheet(draft: session.draft) }
         .sheet(item: $request) { item in PlaygroundSaveSheet(store: store, item: item, tutorial: tutorial) }
         .onDisappear { session.stop(); session.bench.stop(); session.debugger.stop() }
+    }
+
+    /// Leave room below the directions for the highlighted field and its buttons.
+    private func revealDirections(using proxy: ScrollViewProxy) {
+        guard tutorial?.active != nil else { return }
+        proxy.scrollTo("tutorial-directions", anchor: UnitPoint(x: 0.5, y: 0.32))
     }
 
     /// Preserve the conversation and its replies when switching to a comparison.
@@ -137,7 +169,8 @@ struct PlaygroundView: View {
             modelBar(cloudStatus).disabled(busy)
             if showSettings { settings.disabled(busy) }
             editor.disabled(busy)
-            controls(cloudStatus).id("prompt-controls")
+            directions(at: .actions)
+            controls(cloudStatus)
         }
         .padding(18).workspaceSurface()
         if !session.responses.isEmpty {
@@ -218,6 +251,7 @@ struct PlaygroundView: View {
                     }
                 }
             }
+            directions(at: .prompt)
             VStack(alignment: .leading, spacing: 12) {
                 TextField("Ask the model…", text: $session.draft.prompt, axis: .vertical)
                     .font(.title3).lineLimit(4...10).textFieldStyle(.plain)
@@ -247,7 +281,7 @@ struct PlaygroundView: View {
                         if !showSettings && session.draft.features.outputFields.isEmpty {
                             Button("Start from JSON", systemImage: "curlybraces") { inferringSchema = true }
                         }
-                        Button("Try a prompt") { session.draft.prompt = EvaluationStarterPack.firstCheck.makeSuite().cases[0].prompt }
+                        Button("Try a prompt") { session.draft.prompt = TutorialGuide.starter.prompt }
                     }
                 }
                 .buttonStyle(.borderless)
@@ -489,6 +523,12 @@ struct PlaygroundSaveSheet: View {
                 Picker("Model", selection: $saveModel) {
                     ForEach(item.input.models) { Text($0.rawValue).tag($0) }
                 }
+            }
+            if let active = tutorial?.active, active.guide == .firstTest, active.index <= 2 {
+                Text(TutorialBookmark.isStarter(item.input)
+                     ? "Enter \(TutorialGuide.starter.expected) in Verified answer, then click Create test."
+                     : "Enter the correct reply to your question in Verified answer, then click Create test.")
+                    .font(.headline).fixedSize(horizontal: false, vertical: true)
             }
             TextField("Verified answer (optional)", text: $expected, axis: .vertical)
                 .lineLimit(2...6).textFieldStyle(.roundedBorder)

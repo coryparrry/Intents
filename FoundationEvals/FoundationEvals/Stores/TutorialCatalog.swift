@@ -41,17 +41,19 @@ struct TutorialGuide: Identifiable, Equatable {
         return query.split(whereSeparator: \.isWhitespace).allSatisfy { content.localizedStandardContains(String($0)) }
     }
 
+    static let starter = EvaluationStarterPack.firstCheck.makeSuite().cases[0]
+
     static let firstTest = TutorialGuide("first-test", .prompt, "Turn a prompt into a repeatable test",
         "Start with one answer you know. You can save a test even if the model is unavailable.",
-        .init("Write a question", "In Single prompt, keep your own draft or type “Return only the city in this address: 10 King Street, Leeds.”",
-              "Decide what counts as correct before running. Here it’s Leeds, with no punctuation.", target: .prompt),
-        .init("Try it once", "Choose On device and Run prompt. If Compare is on, switch it off for one reply. Scroll down to Response.",
-              "Check for extra words. If the model is unavailable, choose Next to save the input anyway.", target: .runPrompt),
-        .init("Save the answer you trust", "Choose Turn into a test. Name the suite, enter Leeds for this exercise in Verified answer, then choose Create test.",
-              "Use your own verified answer for your own question. Leaving it empty collects replies without scoring.", target: .saveTest),
+        .init("Write a question", "Type a question in Ask the model, or click Try a prompt below to fill it in for you.",
+              "The sample asks for the final delivery city (\(starter.expected)). Click Next when the box has a question.", target: .prompt),
+        .init("Try it once", "Select On device, turn off Compare and click Run prompt. Read the reply under Response.",
+              "For the sample, look for just \(starter.expected). If you can’t run it here, click Next to save the test anyway.", target: .runPrompt),
+        .init("Save the answer you trust", "Click Turn into a test. Name the suite, enter \(starter.expected) for the sample in Verified answer, then click Create test.",
+              "For your own prompt, enter the answer you know is correct. A blank answer collects replies without scoring.", target: .saveTest),
         .init("Run the saved case", "In the new suite, check Cases for the prompt and expected answer. Choose This Mac beside Run in the toolbar, then Run.",
               "Look for a new entry under Runs. If Run is disabled, hover over it to see what needs fixing."),
-        .init("Read the verdict", "Open the new run → Report. Compare the reply with the expected answer. “Leeds.” fails an Exact text check because of the period.",
+        .init("Read the verdict", "Open the new run → Report. Compare the reply with the expected answer. For the sample, “\(starter.expected).” fails Exact text because of the period.",
               "If it failed, choose Edit case and clarify the prompt. Run again and compare the two saved reports."))
 
     static let all = [firstTest] + playground + workspace + setup + results + reviews + batches + integration
@@ -283,4 +285,58 @@ struct TutorialGuide: Identifiable, Equatable {
               .init("Check diagnostics separately", "Review Share diagnostic statistics and its crash reporting description. Change it only if you want that sharing policy.", "Turning sharing off clears queued events. Previously received events remain separate."),
               .init("Inspect a local report", "After a problem, choose Copy diagnostic report and paste into a private document. Check recent operations and error categories.", "Review the contents before sharing. The diagnostic history covers this session only."))
     ]
+}
+
+extension TutorialBookmark {
+    enum Placement { case page, prompt, actions }
+
+    /// Keep navigation beside Stop and outside the disabled prompt editor during a request.
+    func placement(for instruction: TutorialStep, busy: Bool) -> Placement {
+        if busy && guide == .firstTest && index <= 2 { return .actions }
+        if guide == .firstTest && index == 0 { return .prompt }
+        switch instruction.target {
+        case .prompt, .turn: return busy ? .actions : .prompt
+        case .runPrompt, .saveTest, .swift: return .actions
+        default: return .page
+        }
+    }
+
+    /// Match the sample only while the user is working with the unedited starter question.
+    static func isStarter(_ draft: PlaygroundDraft) -> Bool {
+        draft.prompt == TutorialGuide.starter.prompt && draft.instructions.isEmpty && draft.turns.isEmpty
+            && draft.image == nil && draft.features == PlaygroundDraft().features
+    }
+
+    /// Adapt the directions without changing the user's input, progress or model selection.
+    func directions(for draft: PlaygroundDraft, running: Bool) -> TutorialStep {
+        guard guide == .firstTest, index <= 2 else { return step }
+        if running {
+            return TutorialStep("Wait for the reply", "Read the answer under Response when it arrives.",
+                                "Click Stop to cancel the request. Your question stays in the editor.")
+        }
+        if draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if index == 0 { return step }
+            return TutorialStep("Add a question first", "Type in Ask the model or click Try a prompt below.",
+                                "Once you fill in the box, you can \(index == 1 ? "run the prompt" : "save the test").", target: .prompt)
+        }
+        let sample = Self.isStarter(draft)
+        let answer = TutorialGuide.starter.expected
+        switch index {
+        case 0:
+            return TutorialStep("Your prompt is ready", "Click Next to try your question with the model.",
+                                sample ? "The delivery city changed from Lyon to \(answer). Look for a reply containing only \(answer)."
+                                       : "Decide what the correct reply should be. You’ll use it to check the model’s answer.")
+        case 1:
+            let action = draft.compare || draft.primary != .general
+                ? "Select On device and make sure Compare is off. Then click Run prompt."
+                : "Click Run prompt below. Scroll to Response to read the model’s reply."
+            let goal = sample ? "Check for exactly \(answer)." : "Compare the reply with the answer you expected."
+            return TutorialStep(step.action, action, "\(goal) If you can’t run it here, click Next to save it anyway.",
+                                target: draft.compare || draft.primary != .general ? nil : .runPrompt)
+        default:
+            return TutorialStep(step.action, "Click Turn into a test to save this question and check future replies.",
+                                sample ? "Use \(answer) as the verified answer, even if the model got it wrong."
+                                       : "Use the answer you know is correct, even if the model got it wrong.", target: .saveTest)
+        }
+    }
 }

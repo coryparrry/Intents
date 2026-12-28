@@ -530,6 +530,40 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Run the saved case"].waitForExistence(timeout: 5))
     }
 
+    /// The guide and the current field must scroll into view past earlier turns on entry and resume.
+    @MainActor
+    func testGuideResumesBesideExistingPrompt() async throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "resume-prompt")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        app.launchArguments += ["--evaluation-window-height", "700"]
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar playground", in: app).click()
+        for _ in 0..<6 {
+            tryPlaygroundAction("Try a prompt", in: app)
+            tryPlaygroundAction("Add turn", in: app)
+        }
+        tryPlaygroundAction("Try a prompt", in: app)
+        let field = app.descendants(matching: .any)["Playground prompt"].firstMatch
+        let instructions = app.descendants(matching: .any)["Tutorial directions"].firstMatch
+        for action in ["Start tutorial", "Resume tutorial"] {
+            sidebarDestination("Sidebar overview", in: app).click()
+            tryPlaygroundAction(action, in: app)
+            XCTAssertTrue(instructions.waitForExistence(timeout: 5))
+            try await captureTutorial(action + " with earlier turns", in: app)
+            XCTAssertTrue(field.isHittable && app.buttons["Next"].isHittable)
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(instructions.frame))
+            XCTAssertTrue((field.value as? String)?.contains("Paris") == true)
+            if action == "Start tutorial" { tryPlaygroundAction("Pause tutorial", in: app) }
+        }
+        tryPlaygroundAction("Next", in: app)
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
+        try await captureTutorial("Run after earlier turns", in: app)
+        XCTAssertTrue(app.buttons["Run prompt"].isHittable && app.buttons["Pause tutorial"].isHittable)
+    }
+
     /// Exercise the real debugger switch, workspace picker and held-out comparison without a tutorial sheet.
     @MainActor
     func testWalkthroughResumesAtTheChangedInput() async throws {
