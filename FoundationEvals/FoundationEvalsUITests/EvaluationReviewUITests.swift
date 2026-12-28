@@ -477,15 +477,26 @@ final class EvaluationReviewUITests: XCTestCase {
         let storage = try UITestStorage.makeDirectory(prefix: "first-guide")
         defer { try? FileManager.default.removeItem(at: storage) }
         let app = application(storage: storage)
+        app.launchArguments += ["--evaluation-window-height", "700"]
         launchWorkspace(app, windowWidth: 1_000)
         defer { app.terminate() }
         sidebarDestination("Sidebar overview", in: app).click()
         tryPlaygroundAction("Start tutorial", in: app)
         XCTAssertTrue(app.staticTexts["Write a question"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.sheets.count, 0)
+        let mode = app.radioButtons["Single prompt"]
+        let next = app.buttons["Next"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 5) && next.isHittable)
+        XCTAssertGreaterThan(next.frame.minY, mode.frame.maxY, "Guidance belongs below the workspace, outside the title bar")
+        XCTAssertFalse(app.buttons["Back"].exists)
         try await captureTutorial("First prompt", in: app)
+        tryPlaygroundAction("Hide instructions", in: app)
+        XCTAssertTrue(app.buttons["Show instructions"].waitForExistence(timeout: 5))
+        XCTAssertTrue(next.isHittable)
+        tryPlaygroundAction("Show instructions", in: app)
         tryPlaygroundAction("Try a prompt", in: app)
         tryPlaygroundAction("Next", in: app)
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
         tryPlaygroundAction("Next", in: app)
         tryPlaygroundAction("Turn into a test", in: app)
         XCTAssertTrue(app.buttons["Create test"].waitForExistence(timeout: 5))
