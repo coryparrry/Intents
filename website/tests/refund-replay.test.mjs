@@ -4,15 +4,19 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const page = readFileSync(new URL('../dist/examples/refund-replay.html', import.meta.url), 'utf8');
-const data = page.match(/<script id="data" type="application\/octet-stream">([^<]+)<\/script>/);
+const data = page.match(/<script id="data" type="application\/octet-stream">([^<]+)<\/script\s*>/i);
 const run = JSON.parse(Buffer.from(data[1], 'base64').toString('utf8'));
 
 test('the public replay opens in tutorial mode with the script allowed by its offline policy', () => {
   assert.ok(page.includes('<main data-start="tutorial">'));
-  const script = page.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const tags = page.match(/<script\b[^>]*>/gi);
+  assert.deepEqual(tags.map(tag => tag.toLowerCase()), [
+    '<script id="data" type="application/octet-stream">',
+    '<script>',
+  ]);
+  const script = page.match(/<script>([\s\S]*?)<\/script\s*>/i)[1];
   const digest = createHash('sha256').update(script).digest('base64');
   assert.ok(page.includes(`script-src 'sha256-${digest}'`));
-  assert.ok(!page.includes('<script src='));
 });
 
 test('the published lesson reproduces the one-letter miss twice and verifies the fix on separate inputs', () => {

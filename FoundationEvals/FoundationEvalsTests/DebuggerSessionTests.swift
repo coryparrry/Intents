@@ -96,6 +96,33 @@ struct DebuggerSessionTests {
         #expect(state.local == prior)
     }
 
+    /// Cancel leaves the old row intact. Explicit acceptance authorizes only one replacement.
+    @Test(arguments: [false, true])
+    func confirmLocalReplacement(failing: Bool) async throws {
+        let state = try MacCheckSession(.recordedExample())
+        state.run { _, _, _ in "$12.40" }
+        await state.task?.value
+        let prior = try #require(state.local)
+        state.run { _, _, _ in "unexpected" }
+        #expect(state.confirmingRerun && !state.busy)
+        state.confirmingRerun = false
+        #expect(state.local == prior && state.task == nil)
+        state.run { _, _, _ in "unexpected" }
+        #expect(state.confirmingRerun)
+        state.run(replacingLocal: true) { _, _, _ in
+            if failing { throw BenchError("Unavailable") }
+            return "other"
+        }
+        await state.task?.value
+        let replacement = try #require(state.local)
+        #expect(!state.confirmingRerun && replacement != prior)
+        #expect(replacement.verdicts.allSatisfy { $0 == (failing ? .error : .failed) })
+        state.run { _, _, _ in "unexpected" }
+        #expect(state.confirmingRerun && !state.busy && state.local == replacement)
+        state.stop()
+        #expect(!state.confirmingRerun)
+    }
+
     /// Workspace cancellation prevents a late check or import from replacing a completed local result.
     @Test func stopQuickCheck() async throws {
         let session = DebuggerSession()
@@ -104,7 +131,7 @@ struct DebuggerSessionTests {
         await state.task?.value
         let prior = try #require(state.local)
         let (ready, signal) = AsyncStream<Void>.makeStream()
-        state.run { _, _, _ in
+        state.run(replacingLocal: true) { _, _, _ in
             signal.yield()
             try? await Task.sleep(for: .seconds(3))
             return "other"

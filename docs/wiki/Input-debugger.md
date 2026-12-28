@@ -26,7 +26,7 @@ The recording uses synthetic email and the on-device system model on macOS 27.4.
 
 Choose **Compare Macs** in the recording or **Use results → Compare Macs** after finding a repeatable on-device miss. The comparison always uses the control and the smallest confirmed miss, even if you are inspecting another input. Review both prompts and the recorded wrong reply before running.
 
-- **Check this Mac** makes four requests for the original and four more if a change was selected. It leaves the full investigation untouched.
+- **Check this Mac** makes four requests for the original and four more if a change was selected. It leaves the full investigation untouched. **Check again** asks before replacing a local result. Save it first if you need the old verdicts, since failed requests can produce error verdicts. Clearing imported results also asks for confirmation and leaves your local result and saved files intact.
 - **Save Check.swift** creates a standalone file for another Mac with Swift 6.2 or later, macOS 26 or later and Apple Intelligence. Anyone with the replay can also download this file. The script includes the rendered inputs, instructions and expected answer, plus a digest of the original wrong reply. It excludes other rows. Review the contents before sharing or executing a script.
 - **Import result** accepts the compact JSON written on another Mac. **Save my result** writes that same format. The table groups identical imports with the same OS version and verdicts. Results stay in memory for this investigation.
 

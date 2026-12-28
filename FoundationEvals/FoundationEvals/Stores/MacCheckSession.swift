@@ -12,6 +12,7 @@ final class MacCheckSession: Identifiable {
     private(set) var isImporting = false
     private(set) var task: Task<Void, Never>?
     private var generation = UUID()
+    var confirmingRerun = false
     var issue: String?
     var busy: Bool { task != nil }
     var hasResults: Bool { local != nil || !imported.isEmpty }
@@ -27,6 +28,7 @@ final class MacCheckSession: Identifiable {
 
     /// A cancelled rerun preserves the previous complete result, even if a request responds late.
     func stop() {
+        confirmingRerun = false
         generation = UUID()
         task?.cancel()
         task = nil
@@ -34,9 +36,14 @@ final class MacCheckSession: Identifiable {
         completed = 0
     }
 
-    /// Run the exact recorded pair. This does not change the investigation or launch a new search.
-    func run(generate: BenchRunner.Generate? = nil) {
+    /// Keep the last local verdicts until the developer explicitly agrees to replace them.
+    func run(replacingLocal: Bool = false, generate: BenchRunner.Generate? = nil) {
         guard !busy else { return }
+        guard local == nil || replacingLocal else {
+            confirmingRerun = true
+            return
+        }
+        confirmingRerun = false
         let token = UUID()
         generation = token
         issue = nil

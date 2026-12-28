@@ -6,6 +6,7 @@ struct MacCheckSheet: View {
     @Bindable var session: MacCheckSession
     let runningSuite: Bool
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmingClear = false
     @State private var picking = false
     @State private var exporting = false
     @State private var file: BenchExport?
@@ -70,6 +71,14 @@ struct MacCheckSheet: View {
                 }
                 .disabled(runningSuite || reason != nil)
                 .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                .confirmationDialog("Replace this Mac’s result?", isPresented: $session.confirmingRerun,
+                                    titleVisibility: .visible) {
+                    Button("Replace and check again", role: .destructive) { session.run(replacingLocal: true) }
+                        .disabled(runningSuite || reason != nil)
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("The new check will replace your local result, even if requests fail. Save your result first to keep a copy. Imported results stay in the table.")
+                }
                 if let local = session.local {
                     Button("Save my result…", systemImage: "square.and.arrow.up") {
                         do {
@@ -116,8 +125,15 @@ struct MacCheckSheet: View {
             Text("A pass on the control and the same miss on the edit reproduce the failure. “Same miss” requires both replies to match the recorded wrong answer exactly.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if !session.imported.isEmpty {
-                Button("Clear imported results") { session.clearImports() }
+                Button("Clear imported results") { confirmingClear = true }
                     .buttonStyle(.link).disabled(session.busy)
+                    .confirmationDialog("Clear all imported results?", isPresented: $confirmingClear,
+                                        titleVisibility: .visible) {
+                        Button("Clear imported results", role: .destructive) { session.clearImports() }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("This removes the imported rows from the table. Your local result and saved files are unchanged.")
+                    }
             }
         }.padding(14).workspaceSurface()
     }
