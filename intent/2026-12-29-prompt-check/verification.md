@@ -79,3 +79,38 @@ timeout 1650 nice -n 10 env -u INTENTS_DOCUMENT_QUALITY_JUDGE_CONFIG -u TEST_RUN
 ## Narrow report
 
 At f1b1774f9 the native search field ended at 684.5 points in a 665-point pane. The added inspection also drew two isolation warnings from its nested AppKit helper. After fitting search alongside the heading, wrapping the picker below it where needed and isolating the helper to the main actor, the same assertion passed. The complete field is inside the pane with at least 20 points to spare and there were no warnings. The UI target has a corresponding assertion for the hosted viewport. The two "Example" rows still carried identical case and score labels in the narrow report even though the correction menu distinguished them.
+
+## Final local checks of the app code
+
+The case column now includes the reply number when repetitions would otherwise be indistinguishable and the separate Repetition column is hidden. Compare the [previous compact table](evidence/before-reply-labels.png) with the [updated selection](evidence/disputed-pass.png). The report fixture uses two automatic passes with the second marked unscored by a reviewer. These images are native off-screen windows.
+
+The full Debug run with the new table label passed **1,206** native tests and skipped five opt-in document quality tests. It reported zero failures and zero Xcode runtime warnings. The resource-dependent Core AI integration was explicitly excluded. The freshly exported delivery file still matched the one in the clean package byte for byte. The UI test target compiled separately. No local XCUITest ran. The [base UI failures](#reproduced-before-editing) still need the updated hosted run.
+
+```sh
+# Set SCRATCH to a new absolute directory and DD to a fresh derived data directory.
+timeout 2100 nice -n 10 env TEST_RUNNER_INTENTS_PROMPT_CHECK_LIVE=1 TEST_RUNNER_INTENTS_DOCUMENT_LIVE_SMOKE=1 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -only-testing:FoundationEvalsTests '-skip-testing:FoundationEvalsTests/CoreAIModelLoaderTests/configuredResourcesLoadAndGenerate()' -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/native8.xcresult"
+timeout 1500 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build-for-testing -only-testing:FoundationEvalsUITests -resultBundlePath "$SCRATCH/uiBuild2.xcresult"
+```
+
+The diff-selected Python run passed 406 tests. Function documentation reached 3,112 of 3,112, including 115 of 115 changed functions. ShellCheck, example compilation, web JavaScript syntax, styles and all 43 website tests passed. These counts describe this code check. They do not include signed distribution, customer use or the separate opt-in controls above.
+
+## Other local checks
+
+The workspace was on Apple silicon with Swift 6.4.4. All tests used synthetic or disposable data. Portable and ProductionEvals sources did not change during this work. Verification in the native app does not imply that the standalone plugin acquired a new prompt-check command.
+
+| Command | Observed result |
+| --- | --- |
+| `timeout 900 nice -n 12 env SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=4 swift test -j 2 --skip 'SiriStudioLiveTests/signedCourtsideSiri'` | Six successful runs, 58 + 70 + 10 + 5 + 58 + 39 tests. The signed Courtside Siri exercise was excluded. |
+| `timeout 720 bash script/ci_sdk_consumer.sh` | A clean Swift package imported and built against the three published products. |
+| `timeout 900 bash script/ci_production_evals.sh` | 89 package tests and 98 CLI assertions passed, including process, resume and timeout coverage. The package checked [settlement and verdict retention](../../Packages/ProductionEvals/Tests/ProductionEvalsTests/ProductionWorkflowTests.swift#L837) and [known retry costs](../../Packages/ProductionEvals/Tests/ProductionEvalsTests/ProductionWorkflowTests.swift#L872). These are fixture costs. |
+| `python3 -m unittest script.tests.test_foundation_evals_cli script.tests.test_update_signature` | 13 passed. |
+| `timeout 180 swift test -j 1 --package-path "$SCRATCH/AppCheck"` | The [exported file](evidence/DeliveryCityTests.swift) ran as the sole test in a new package with a Swift 6.2 manifest targeting macOS 26. The actual runtime was macOS 27.4. No Intents dependency was linked. |
+| `timeout 180 swift test -j 1 --package-path "$SCRATCH/Negative"` | Deliberately failed. Changing only the expected answer produced a separate mismatch for each of the three attempts. |
+
+To repeat the positive check, place a copy of the exported file under `Tests/CheckTests/` in a new directory with the following `Package.swift`. The device needs Foundation Models available. A generated test that cannot reach the on-device model reports a failed precondition. It never falls back to the network.
+
+```swift
+// swift-tools-version: 6.2
+import PackageDescription
+let package = Package(name: "Check", platforms: [.macOS(.v26)], targets: [.testTarget(name: "CheckTests")])
+```
