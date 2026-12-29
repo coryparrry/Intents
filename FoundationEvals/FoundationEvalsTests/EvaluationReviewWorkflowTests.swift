@@ -876,6 +876,41 @@ struct EvaluationReviewWorkflowTests {
         #expect(drafts.draft(for: key) == draft)
     }
 
+    /// Failures for one key survive successful sibling writes. Retrying preserves the latest edit, without creating a label.
+    @MainActor @Test func quitRetriesOnlyUnwrittenReviewDrafts() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        let runtime = FoundationEvalsMCPRuntime(store: store, control: EvaluationAppControl(store: store, isolatedStorage: directory))
+        let drafts = directory.appending(path: "ReviewDrafts")
+        let unreadable = drafts.appending(path: "unreadable.json")
+        let blocked = drafts.appending(path: "pending.json")
+        let clean = drafts.appending(path: "saved.json")
+        try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: true)
+        try Data("unreadable".utf8).write(to: unreadable)
+        #expect(store.reviewDrafts.draft(for: "unreadable") == nil)
+        #expect(runtime.persistAuthoredDraftsForTermination())
+        var draft = EvaluationReviewDraftStore.Draft(reviewID: UUID(), verdict: .failed, note: "Test note", tags: "tag")
+        store.reviewDrafts.update(draft, for: "pending")
+        store.reviewDrafts.flush("pending")
+        store.reviewDrafts.update(draft, for: "saved")
+        #expect(!runtime.persistAuthoredDraftsForTermination())
+        #expect(store.reviewDrafts.error != nil)
+        #expect(EvaluationReviewDraftStore(directory: drafts).draft(for: "saved") == draft)
+        try FileManager.default.removeItem(at: blocked)
+        try FileManager.default.moveItem(at: clean, to: drafts.appending(path: "retained.json"))
+        try FileManager.default.createDirectory(at: clean, withIntermediateDirectories: false)
+        draft.note = "Updated before retry"
+        store.reviewDrafts.update(draft, for: "pending")
+        try #require(runtime.persistAuthoredDraftsForTermination())
+        #expect(store.reviewDrafts.error == nil)
+        #expect(EvaluationReviewDraftStore(directory: drafts).draft(for: "pending") == draft)
+        await runtime.prepareForTermination()
+        #expect(store.reviewDrafts.error == nil)
+        #expect(store.suiteLocalState.review.annotations.isEmpty)
+        #expect(try Data(contentsOf: unreadable) == Data("unreadable".utf8))
+    }
+
     @MainActor @Test func olderJudgmentCorrectionInheritsHeldOutCase() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
