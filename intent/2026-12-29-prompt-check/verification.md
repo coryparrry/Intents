@@ -12,7 +12,7 @@ Independent plan acceptance at 2026-12-29 11:26 UTC by read-only non-author plan
 ## Local evidence
 
 - The first native pass at 40ceeae30 passed 1,188 tests with six explicit document checks skipped. The external Core AI resource test was excluded. After adding the named Swift file and open-ended draft path, the focused run passed 38 tests with no skips. The live delivery fixture in PromptCheckTests called the on-device model three times and recorded three exact matches. The original generator was also compiled in a clean Swift package. Its delivery test ran three more fresh sessions and passed.
-- The before images in [evidence](evidence) are the original hosted attachments CA42FDE1 and 7BC6E8A1. The after images are synthetic SwiftUI renders from EntryPresentationTests. The detail captures omit macOS window chrome. The empty detail has no tutorial object. The full saved-case window is hidden and inactive, which affects vibrancy and the sidebar selection. The two sizing checks use 1,000 × 700 and 1,180 × 780 viewports. The mixed replies are injected to demonstrate a failure. No captured customer data was used.
+- The before images in [evidence](evidence) are the original hosted attachments CA42FDE1 and 7BC6E8A1. The diagnostic images are native views with synthetic inputs. The refund views use real model replies. The other result screens use fixtures. The detail captures omit macOS window chrome. The empty detail has no tutorial object. The full saved-case window is hidden and inactive, which affects vibrancy and the sidebar selection. The two sizing checks use 1,000 × 700 and 1,180 × 780 viewports. The mixed replies are injected to demonstrate a failure. No captured customer data was used.
 - The script runner passed all 402 selected Python tests before the archive regression was added. ShellCheck 0.12.0 found SC2337 in the existing verify-only path. At 25dc43469 the new verbose signature fixture failed on the unmodified script. At a6f03d2f7 all eight local archive tests passed and shell lint was clean. Every codesign and upload invocation in those unit tests is a fixture.
 - The [readiness review](review.md) distinguishes source traces, native fixtures, live model calls and outstanding release checks. Passing a native render or building an automation target does not establish a hosted UI pass.
 
@@ -80,7 +80,7 @@ timeout 1650 nice -n 10 env -u INTENTS_DOCUMENT_QUALITY_JUDGE_CONFIG -u TEST_RUN
 
 At f1b1774f9 the native search field ended at 684.5 points in a 665-point pane. The added inspection also drew two isolation warnings from its nested AppKit helper. After fitting search alongside the heading, wrapping the picker below it where needed and isolating the helper to the main actor, the same assertion passed. The complete field is inside the pane with at least 20 points to spare and there were no warnings. The UI target has a corresponding assertion for the hosted viewport. The two "Example" rows still carried identical case and score labels in the narrow report even though the correction menu distinguished them.
 
-## Final local checks of the app code
+## Local checks through the compact table repair
 
 The case column now includes the reply number when repetitions would otherwise be indistinguishable and the separate Repetition column is hidden. Compare the [previous compact table](evidence/before-reply-labels.png) with the [updated selection](evidence/disputed-pass.png). The report fixture uses two automatic passes with the second marked unscored by a reviewer. These images are native off-screen windows.
 
@@ -148,3 +148,27 @@ Only the instructions changed between the two checks. In the first native run th
 timeout 180 nice -n 10 swift test -j 1 --package-path "$SCRATCH/RefundOriginal"
 timeout 180 nice -n 10 swift test -j 1 --package-path "$SCRATCH/RefundRevised"
 ```
+
+## Recheck retained examples
+
+The same 13 combinations that failed at a07632415 now pass. A matching sample review and a separate correction keep their IDs and inherit the requested case group. A changed review, repeated correction example or contrary verdict cannot replace an earlier example. Adding an annotation without collection keeps prior examples. The connector tests call the in-process authority with synthetic records and read the result from a fresh store. A historical-conflicts fixture checks all three identity fields and an explicit removal. The [retained example](evidence/retained-example.png) and [older conflicts](evidence/conflicting-examples.png) use deliberately seeded local records.
+
+The focused run passed 182 tests, with no skips or runtime warnings. Inspection prompted a contrast and wording adjustment before the complete run. A mechanical check of the test routes passed all eight cases. The selected Python checks passed 406 tests.
+
+```sh
+timeout 1500 nice -n 10 env TEST_RUNNER_INTENTS_PROMPT_CHECK_LIVE=1 TEST_RUNNER_INTENTS_DOCUMENT_LIVE_SMOKE=1 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -only-testing:FoundationEvalsTests/JudgeExampleEnrollmentTests -only-testing:FoundationEvalsTests/JudgmentCorrectionPersistenceTests -only-testing:FoundationEvalsTests/EvaluationReviewWorkflowTests -only-testing:FoundationEvalsTests/EvaluationReassessmentIntegrityTests -only-testing:FoundationEvalsTests/EvaluationDevelopmentWorkflowTests -only-testing:FoundationEvalsTests/MCPWorkspaceCompletionTests -only-testing:FoundationEvalsTests/MCPFeatureTests -only-testing:FoundationEvalsTests/MCPStoreAuthorityTests -only-testing:FoundationEvalsTests/EntryPresentationTests -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/enrollAfter.xcresult"
+python3 -m unittest script.tests.test_ci_native_routes
+```
+
+## Full validation after the enrollment change
+
+All 1,212 enabled native tests passed and five opt-in document-quality tests were skipped. The resource-specific Core AI test was excluded. Xcode reported no runtime warnings. The UI test target built successfully with the final accessibility labels. User interaction still needs the hosted run.
+
+The delivery fixture matched three times. The [second original refund run](evidence/refund-original-repeat.png) varied, with `12.40` twice and then `$12.40`. The [revised instructions](evidence/refund-revised-repeat.png) again matched all three times. The three Swift files from this run matched the earlier standalone test inputs byte for byte.
+
+```sh
+timeout 2100 nice -n 10 env TEST_RUNNER_INTENTS_PROMPT_CHECK_LIVE=1 TEST_RUNNER_INTENTS_DOCUMENT_LIVE_SMOKE=1 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -only-testing:FoundationEvalsTests '-skip-testing:FoundationEvalsTests/CoreAIModelLoaderTests/configuredResourcesLoadAndGenerate()' -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/native9.xcresult"
+timeout 1500 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build-for-testing -only-testing:FoundationEvalsUITests -resultBundlePath "$SCRATCH/uiBuild3.xcresult"
+```
+
+The full diff routes to all native tests, four hosted UI groups, the portable suites, the SDK consumer, ProductionEvals, 29 Python suites and two macOS Python suites. After the enrollment and route changes, 406 selected tests passed. The final local baseline checked documentation on 3,117 of 3,117 functions including 131 of 131 changed functions. ShellCheck, Python example compilation, JavaScript syntax, style consistency, 43 website tests and whitespace checks all passed. The portable and ProductionEvals inputs remain unchanged. The figures above use Xcode’s top-level test counts. The 13 enrollment cases are parameter combinations across four tests.

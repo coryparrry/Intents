@@ -39,7 +39,8 @@ DEPENDENCIES = {
     },
     "Views/AppSettingsView.swift": SETTINGS_TESTS,
     "Views/RunAnalysisSection.swift": {"RunBaselineSelectionTests"},
-    **{path: {"JudgmentCorrectionPersistenceTests", "EvaluationReassessmentIntegrityTests",
+    **{path: {"JudgmentCorrectionPersistenceTests", "JudgeExampleEnrollmentTests",
+              "EvaluationReviewWorkflowTests", "EvaluationReassessmentIntegrityTests",
               "EvaluationDevelopmentWorkflowTests", "EntryPresentationTests"} for path in (
         "Views/JudgmentCorrectionView.swift", "Models/JudgmentTarget.swift",
     )},

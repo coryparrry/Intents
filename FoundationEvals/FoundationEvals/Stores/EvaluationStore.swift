@@ -1381,7 +1381,7 @@ final class EvaluationStore {
             throw EvaluationStoreError.invalidSuite("Choose a score that matches the correction or leave it blank.")
         }
         let sample = target.judgment
-        if collectAsJudgeCheck, let issue = target.collectionIssue(for: correctedStatus) {
+        if collectAsJudgeCheck, let issue = target.collectionIssue(for: correctedStatus, retained: target.retainedExamples(in: suiteLocalState)) {
             throw EvaluationStoreError.invalidSuite(issue)
         }
         let correction = EvaluationHumanCorrection(

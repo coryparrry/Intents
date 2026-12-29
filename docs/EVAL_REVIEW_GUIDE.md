@@ -50,6 +50,10 @@ Look at the **Corrected** filter in the saved run before approving a baseline. R
 
 Development examples can help tune a rubric. Reserve Held-out test for examples you have not used to tune it. Moving an example moves every repetition and run of the same case together, preventing a case from appearing in both groups.
 
+In the development build, a retained judge example keeps the verdict and reason you chose when you added it. Changing a note in the report or a human review leaves the example intact. Find it under **Review → Judge checks** by case, reply number, source and assessment. If the verdict or reason needs to change, remove the old example and then add the replacement. Removing an example preserves the underlying correction or review.
+
+Intents checks both enrollment routes for conflicting expectations on the same reply and assessment. An identical sample review can move groups without adding another copy. You can keep a matching sample review and a correction as two separate examples. They count separately when replayed. Account for this when interpreting sample counts. If older data already has conflicting verdicts, both rows carry warnings. Resolve them before replay. They remain eligible until you remove them.
+
 Checks replay recorded outputs; they do not execute the app feature again. Summaries are grouped by scoring contract. A missing class has no estimated error rate, and unavailable evidence remains visible. Small held-out sets provide limited evidence. Calibration does not approve a baseline or certify a release.
 
 If you delete a source run or clear its history, its judge examples remain listed as **Source unavailable**. Use the trash button beside an example to **Remove judge example** before enrolling new examples or changing groups. Removal keeps its human review and the groups of all other examples; it does not restore the deleted response. Restore the saved run instead if you need to keep using that evidence.

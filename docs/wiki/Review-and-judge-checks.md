@@ -28,6 +28,8 @@ Opening a pattern's sample or **Show all examples** selects **Human failures** w
 
 Use **Use as judge check** on saved human successes and failures. Put tuning examples in **Development** and untouched validation examples in **Held-out test**. Every repetition and run of a case moves together. Select a judge and **Run judge checks** to replay recorded outputs, subject to external-evidence approval.
 
+In the development build, editing a review or [correcting a judgment](Runs-and-results.md#correct-an-ai-judgment) leaves existing judge examples intact. To change an example, open **Judge checks**, locate its reply and assessment, remove the old example and add the replacement. Resolve any conflicting verdicts before replay. A matching correction and sample review can both be present and count separately.
+
 Read false acceptance, false rejection, and unavailable counts for each scoring contract. These checks do not rerun the app feature, estimate production prevalence, or approve a release baseline.
 
 The [complete Review guide](https://github.com/coryparrry/Intents/blob/main/docs/EVAL_REVIEW_GUIDE.md) covers patterns, promotion checks, drafts, agent suggestions, and credential changes. [Batch runs](Production-batches.md) has a separate audit for imported original responses.
