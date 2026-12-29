@@ -295,7 +295,6 @@ private struct CheckForUpdatesView: View {
     }
 }
 
-
 extension SidebarSelection {
     /// Overview and its tutorial catalog share a selection. Neither targets the saved suite.
     var allowsSuiteRunCommand: Bool {

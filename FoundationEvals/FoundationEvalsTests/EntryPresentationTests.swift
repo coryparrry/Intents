@@ -49,7 +49,11 @@ struct EntryPresentationTests {
             return await replies.next() ?? ""
         }
         await session.check.task?.value
+        let exploring = PlaygroundSession()
+        exploring.check.input.example.input = "Summarize this release in three bullets."
         let screens: [(String, AnyView)] = [
+            ("Swift test", AnyView(PromptCheckSourceSheet(export: .init(input: session.check.input)))),
+            ("Free text", AnyView(WorkspaceOverviewView(store: store, playground: exploring).environment(runners))),
             ("Check results", AnyView(WorkspaceOverviewView(store: store, tutorial: WorkspaceTutorial(),
                                                             playground: session).environment(runners))),
             ("Overview", AnyView(WorkspaceOverviewView(store: store).environment(runners))),

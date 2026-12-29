@@ -733,6 +733,7 @@ final class EvaluationReviewUITests: XCTestCase {
         tryPlaygroundAction("Use an example", in: app)
         tryPlaygroundAction("Swift test", in: app)
         XCTAssertTrue(app.buttons["Copy Swift test"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Save Swift file…"].isEnabled)
         app.buttons["Done"].click()
         for action in ["Overview", "Tutorials"] {
             if action == "Tutorials" { tryPlaygroundAction(action, in: app) }
