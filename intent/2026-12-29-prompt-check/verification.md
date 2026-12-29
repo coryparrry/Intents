@@ -240,3 +240,40 @@ timeout 1400 nice -n 13 xcodebuild -quiet -jobs 1 -project FoundationEvals/Found
 ```
 
 The additional isolated NSHostingView test failed with the existing SuiteAutosaveObserver still mounted. After a four-second deadline the persisted instructions retained the original bytes. The timed test reads back a fresh store before disappearance or quit can mask a missing autosave. An inline source check of the two first-model test flows also failed at the call to the generic sheet-rejecting wait, confirming the expected sheet mismatch.
+
+## Repairs after independent review
+
+At 15:12 UTC the expanded local tests passed on the implementation following `dfd5adeb5`. Xcode recorded **108 passing functions and 137 passing argument cases**, no failures or skips. This includes the mounted-editor debounce test, all four repaired paths, the opt-in local prompt and saved failure, adjacent storage recovery, reassessment, judge enrollment and repository linking. The separate sheet check below passed for the two first-model flows. It checks source ordering only. Actual interactions require the hosted UI suite.
+
+- Saved and pending review text are separate. Undo to the durable value cancels a write. A failed clear keeps the last note in memory, stays hidden from re-editing on navigation, retries on flush and prevents a normal quit until the latest operation succeeds. Removal operates on a single file.
+- An edit increments an observed counter. After debounce, when Swift says the contents are equal, the store compares the complete persisted bytes. The same rule covers incomplete drafts, saved definitions, buffered prompts, undo and the final quit gate.
+- The first-check fixture waits for its Delivery example sheet, scopes the create button to that sheet and waits through dismissal. The general unexpected-sheet check stays in place.
+- The report uses the selected assessment to identify a saved reply, correction and scoring mode, even when the original run used exact text. The original run configuration stays intact.
+- A present subject snapshot must have a valid digest and agree with the recorded instructions, case and lack of attachments. Removing or replacing it during confirmation invalidates the handoff. Older runs without a separate snapshot still need the frozen definition and a matching recorded turn.
+
+```sh
+timeout 1600 nice -n 12 env TEST_RUNNER_INTENTS_PROMPT_CHECK_LIVE=1 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -only-testing:FoundationEvalsTests/EditorPerformanceTests -only-testing:FoundationEvalsTests/EvaluationReviewWorkflowTests -only-testing:FoundationEvalsTests/SavedPromptCheckTests -only-testing:FoundationEvalsTests/JudgmentCorrectionPersistenceTests -only-testing:FoundationEvalsTests/EvaluationReassessmentIntegrityTests -only-testing:FoundationEvalsTests/JudgeExampleEnrollmentTests -only-testing:FoundationEvalsTests/RepositoryLinkIntegrityTests -only-testing:FoundationEvalsTests/EvaluationStorePersistenceRecoveryTests -only-testing:FoundationEvalsTests/PromptCheckTests -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/reviewGreen.xcresult"
+python3 - <<'PY'
+from pathlib import Path
+d=Path('FoundationEvals')
+shared=(d/'FoundationEvalsUITests/UITestStorage.swift').read_text()
+assert 'app.sheets.firstMatch' in shared and 'try requireNoAlert(in: app)' in shared
+overview=(d/'FoundationEvals/Views/WorkspaceOverviewView.swift').read_text()
+assert '.sheet(isPresented: $showingExample)' in overview and 'showingExample = false' in overview
+s=(d/'FoundationEvalsUITests/FoundationEvalsRunLifecycleUITests.swift').read_text()
+assert s.count('try runFirstModelCheck(endpointPath:')==2
+start=s.index('app.menuItems["Delivery example"].click()')
+end=s.index('let expected = app.textViews["Scoring expected text"]',start)
+flow=s[start:end]
+assert 'UITestStorage.waitFor(start,' not in flow, 'Generic wait rejects the expected delivery sheet in both flows'
+assert 'app.sheets' in flow and '.buttons["Create example suite"]' in flow
+assert flow.index('.waitForExistence(') < flow.index('start.click()') < flow.index('waitForNonExistence(')
+print("Both first-check flows wait for the expected sheet through dismissal. General alert checks remain.")
+PY
+```
+
+The documentation and shell checks, example compilation, JavaScript syntax and inline styles, 43 website tests and diff checks all passed. Documentation coverage was 3,122/3,122 overall and 180/180 changed functions.
+
+```sh
+python3 script/docstring_coverage.py --minimum 81 && python3 script/changed_function_docs.py --base d3f1cf535 && shellcheck script/*.sh && PYTHONPYCACHEPREFIX=$SCRATCH/pycache python3 -m compileall -q examples && (cd website && node --check dist/app.js && node --check dist/demo-data.mjs && node --check dist/demo-interactions.mjs && node scripts/inline-styles.mjs --check && node --test tests/*.test.mjs) && git diff --check d3f1cf535 && git diff --cached --check && git diff --check
+```

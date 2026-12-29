@@ -277,7 +277,7 @@ private struct RunOverviewHeader: View {
             }
             WorkspaceFlowLayout(spacing: 16, lineSpacing: 6) {
                 WorkspaceMetaLabel(run.suiteVersion, symbol: "tag")
-                WorkspaceMetaLabel(run.scoringMode.title, symbol: "checkmark.seal")
+                WorkspaceMetaLabel(run.reportScoringMode.title, symbol: "checkmark.seal")
                 WorkspaceMetaLabel(run.execution?.modelDisplayName ?? run.environment.model, symbol: "cpu")
                 WorkspaceMetaLabel(scorerSummary, symbol: "person.badge.shield.checkmark")
                 WorkspaceMetaLabel(
@@ -292,14 +292,14 @@ private struct RunOverviewHeader: View {
     }
 
     private var scorerSummary: String {
-        let names = Set(run.effectiveResults.map { $0.scorerSummary(scoringMode: run.scoringMode) })
+        let names = Set(run.effectiveResults.map { $0.scorerSummary(scoringMode: run.reportScoringMode) })
         if names.count == 1, let name = names.first {
-            return run.scoringMode == .modelJudge ? "Judged by \(name)" : "Scored by \(name)"
+            return run.reportScoringMode == .modelJudge ? "Judged by \(name)" : "Scored by \(name)"
         }
         if names.count > 1 {
-            return run.scoringMode == .modelJudge ? "Judged by multiple models" : "Scored by multiple scorers"
+            return run.reportScoringMode == .modelJudge ? "Judged by multiple models" : "Scored by multiple scorers"
         }
-        return run.scoringMode == .modelJudge ? "AI rubric" : run.scoringMode.title
+        return run.reportScoringMode == .modelJudge ? "AI rubric" : run.reportScoringMode.title
     }
 }
 
@@ -459,7 +459,7 @@ private struct ResultsSection: View {
                     || result.reasoningText?.localizedCaseInsensitiveContains(query) == true
                     || result.judgeReasoningText?.localizedCaseInsensitiveContains(query) == true
                     || result.errorMessage?.localizedCaseInsensitiveContains(query) == true
-                    || result.scorerSummary(scoringMode: run.scoringMode).localizedCaseInsensitiveContains(query))
+                    || result.scorerSummary(scoringMode: run.reportScoringMode).localizedCaseInsensitiveContains(query))
         }
     }
 
@@ -549,9 +549,9 @@ private struct ResultsSection: View {
                     .width(min: 90, ideal: 110)
                     if showsExtraColumns {
                         TableColumn("Scorer") { result in
-                            Text(result.scorerSummary(scoringMode: run.scoringMode))
+                            Text(result.scorerSummary(scoringMode: run.reportScoringMode))
                                 .lineLimit(1)
-                                .help(result.scorerSummary(scoringMode: run.scoringMode))
+                                .help(result.scorerSummary(scoringMode: run.reportScoringMode))
                         }
                         .width(min: 140, ideal: 160)
                     }

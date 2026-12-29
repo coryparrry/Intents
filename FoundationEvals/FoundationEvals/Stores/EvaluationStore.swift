@@ -25,7 +25,12 @@ final class EvaluationStore {
     nonisolated static let maximumImageBytes = 10_000_000
 
     private(set) var suite: EvaluationSuite
-    var draftSuite: EvaluationSuite
+    // Swift String equality can hide an edit to the exact bytes supplied to the model.
+    // Observe mutations cheaply and compare persisted content only after the debounce.
+    private(set) var editorGeneration: UInt64 = 0
+    var draftSuite: EvaluationSuite {
+        didSet { editorGeneration &+= 1 }
+    }
     var runs: [EvaluationRun] {
         didSet { cachedReviewProjection = nil; cachedDiverseReviewSamples = nil }
     }
@@ -3481,7 +3486,7 @@ final class EvaluationStore {
         guard allowWorkspaceMutation() else { return }
         guard !isRunning, !isProcessingFiles,
               draftSuite.cases.contains(where: { $0.id == caseID }) else { return }
-        guard promptText(for: caseID) != text else { return }
+        guard !promptText(for: caseID).utf8.elementsEqual(text.utf8) else { return }
         pendingPromptEdits[caseID] = text
         if draftSuite.cases.first(where: { $0.id == caseID })?.documentEvidence != nil {
             applyPendingPromptEdits() // Source-review status must reflect the visible question immediately.
@@ -3493,13 +3498,16 @@ final class EvaluationStore {
     private func applyPendingPromptEdits() {
         guard !pendingPromptEdits.isEmpty else { return }
         var updated = draftSuite
+        var changed = false
         for index in updated.cases.indices {
-            if let prompt = pendingPromptEdits[updated.cases[index].id] {
+            if let prompt = pendingPromptEdits[updated.cases[index].id],
+               !updated.cases[index].prompt.utf8.elementsEqual(prompt.utf8) {
                 updated.cases[index].prompt = prompt
+                changed = true
             }
         }
         pendingPromptEdits.removeAll()
-        if draftSuite != updated { draftSuite = updated }
+        if changed { draftSuite = updated }
     }
 
     /// Replaces the pending autosave with a 350 ms debounce task and advances its generation.
@@ -3514,12 +3522,23 @@ final class EvaluationStore {
         }
     }
 
+    /// Check the full persisted representation only when normal equality cannot distinguish a byte-only edit.
+    /// If encoding fails, require a real save so an undurable draft cannot pass the quit check.
+    private static func sameEditorContent(_ lhs: EvaluationSuite, _ rhs: EvaluationSuite) -> Bool {
+        guard lhs == rhs else { return false }
+        do {
+            return try CanonicalJSON.data(for: lhs, prettyPrinted: false) == CanonicalJSON.data(for: rhs, prettyPrinted: false)
+        } catch {
+            return false
+        }
+    }
+
     /// Merge buffered prompts first so a quick Undo also counts as clean. An incomplete draft on disk is durable.
     /// Keep explicit save and run requests separate because they require canonical validation.
     @discardableResult
     func saveEditorIfNeeded() -> Bool {
         applyPendingPromptEdits()
-        guard draftSuite != (persistedEditorDraft ?? suite) else {
+        guard !Self.sameEditorContent(draftSuite, persistedEditorDraft ?? suite) else {
             draftSaveTask?.cancel()
             draftSaveTask = nil
             if isDraftSavePending { isDraftSavePending = false }
@@ -4659,7 +4678,7 @@ final class EvaluationStore {
                                        includeSubjectModelConfiguration: includeSubjectModelConfiguration) {
             throw EvaluationStoreError.invalidSuite(issue)
         }
-        let canonicalChanged = candidate != suite
+        let canonicalChanged = !Self.sameEditorContent(candidate, suite)
         let previousSuite = suite
         let previousWorkspace = workspace
         let suiteURL = suiteDirectory.appending(path: "suite.json")
@@ -4714,9 +4733,12 @@ final class EvaluationStore {
             throw EvaluationStoreError.persistence(error.localizedDescription)
         }
 
-        if candidate == draftSuite || canonicalChanged { persistedEditorDraft = nil }
-        guard FileManager.default.fileExists(atPath: draftSuiteURL.path) else { return }
-        if candidate == draftSuite {
+        let hasDraftFile = FileManager.default.fileExists(atPath: draftSuiteURL.path)
+        guard hasDraftFile || persistedEditorDraft != nil else { return }
+        let committedDraft = Self.sameEditorContent(candidate, draftSuite)
+        if committedDraft || canonicalChanged { persistedEditorDraft = nil }
+        guard hasDraftFile else { return }
+        if committedDraft {
             do {
                 try FileManager.default.removeItem(at: draftSuiteURL)
             } catch {
@@ -5453,7 +5475,7 @@ final class EvaluationStore {
                     draft.cases[index].prompt = prompt
                 }
             }
-            return (canonical, draft == canonical ? nil : draft)
+            return (canonical, Self.sameEditorContent(draft, canonical) ? nil : draft)
         }
         let draftURL = directory.appending(path: "suite-draft.json")
         guard FileManager.default.fileExists(atPath: draftURL.path) else { return (canonical, nil) }

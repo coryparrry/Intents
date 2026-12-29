@@ -11,6 +11,7 @@ struct SavedPromptCheck: Equatable {
     let input: PromptCheckInput
     let difference: String
     private let response: Data
+    private let subjectDigest: String?
 
     /// Offer this action only when the saved plain-text evidence agrees with both the request and the result.
     init?(run: EvaluationRun, sampleID: UUID) {
@@ -37,6 +38,13 @@ struct SavedPromptCheck: Equatable {
               let sent = sample.effectivePrompt, sent.utf8.elementsEqual(sample.prompt.utf8),
               let planned = run.plannedCases, Self.matches(sample, in: planned), Self.matches(sample, in: definition.cases)
         else { return nil }
+        // Older runs may lack a separate snapshot. When present, it must agree with the
+        // observed turn and frozen definition, and remain the same until confirmation.
+        if let evidence = run.subjectEvidence {
+            guard evidence.attachments.isEmpty, evidence.instructions.utf8.elementsEqual(run.instructions.utf8),
+                  Self.matches(sample, in: evidence.cases), evidence.hasValidDigest else { return nil }
+        }
+        subjectDigest = run.subjectEvidence?.digest
         let input = PromptCheckInput(instructions: run.instructions,
                                      example: .init(input: sample.prompt, expected: sample.expected))
         guard input.problem == nil, let difference = input.difference(in: sample.response) else { return nil }

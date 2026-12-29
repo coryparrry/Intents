@@ -937,6 +937,8 @@ struct EvaluationReviewWorkflowTests {
         #expect(!runtime.persistAuthoredDraftsForTermination())
         #expect(!runtime.persistAuthoredDraftsForTermination())
         #expect(drafts.draft(for: "pending") == (scenario == "clean" ? a : b))
+        #expect(drafts.draftForEditing("pending") == nil)
+        #expect(drafts.error != nil)
         var expected: EvaluationReviewDraftStore.Draft?
         if scenario == "new edit" {
             b.note = "Latest C"
@@ -953,6 +955,7 @@ struct EvaluationReviewWorkflowTests {
         try #require(runtime.persistAuthoredDraftsForTermination())
         #expect(drafts.error == nil)
         #expect(drafts.draft(for: "pending") == expected)
+        #expect(drafts.draftForEditing("pending") == expected)
         #expect(EvaluationReviewDraftStore(directory: directory).draft(for: "pending") == expected)
     }
 

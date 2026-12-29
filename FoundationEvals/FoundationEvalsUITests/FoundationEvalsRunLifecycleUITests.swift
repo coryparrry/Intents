@@ -125,9 +125,13 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         try UITestStorage.waitFor(tools, in: app, timeout: 5)
         tools.click()
         app.menuItems["Delivery example"].click()
-        let start = app.buttons["Create example suite"]
-        try UITestStorage.waitFor(start, in: app, timeout: 5)
+        // The normal wait helper rejects sheets. Scope this step to the requested example.
+        let sheet = app.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), app.debugDescription)
+        let start = sheet.buttons["Create example suite"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5) && start.isHittable, app.debugDescription)
         start.click()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), app.debugDescription)
         let expected = app.textViews["Scoring expected text"]
         try UITestStorage.waitFor(expected, in: app, timeout: 5)
         XCTAssertEqual(expected.value as? String, "Paris")

@@ -2,7 +2,11 @@ import Foundation
 
 extension EvaluationRun {
     /// Scoring mode used to label the visible results in the Mac report.
-    var reportScoringMode: ScoringMode { scoringMode }
+    var reportScoringMode: ScoringMode {
+        guard let selected = selectedAssessment, selected.runID == id,
+              assessments?.count(where: { $0.id == selected.id }) == 1 else { return scoringMode }
+        return selected.scoringContract?.scoringMode ?? scoringMode
+    }
 }
 
 /// One selected assessment of one recorded reply. The editor keeps this value while its sheet is open.
@@ -39,8 +43,8 @@ struct JudgmentTarget: Identifiable {
 
     /// Only saved results from the selected suite own human corrections. Batch details share the read-only view.
     @MainActor static func savedReply(in run: EvaluationRun, id: UUID, store: EvaluationStore) -> Self? {
-        guard run.scoringMode == .modelJudge, run.suiteID == store.selectedSuiteID,
-              store.runs.contains(where: { $0.id == run.id }) else { return nil }
+        guard run.suiteID == store.selectedSuiteID,
+              store.runs.count(where: { $0.id == run.id }) == 1 else { return nil }
         return choices(in: run, projectID: store.selectedProjectID).first { $0.id == id }
     }
 
