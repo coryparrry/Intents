@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import UniformTypeIdentifiers
 @testable import FoundationEvals
@@ -22,6 +23,44 @@ struct PromptCheckTests {
         Attachment.record(Data(run.summary.utf8), named: "Live delivery count.txt")
         let file = try PromptCheckExport(input: run.input).document(named: "Final delivery city")
         Attachment.record(file.data, named: "DeliveryCheck.swift")
+    }
+
+    /// Use only the public example inputs. Run both instructions live, without requiring a particular model mistake.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["INTENTS_PROMPT_CHECK_LIVE"] == "1",
+                   "Requires six on-device requests and explicit opt-in."))
+    func liveRefundComparison() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EvaluationStore(supportDirectory: root)
+        let pair = try #require(WorkspaceTutorial().lesson?.pair)
+        let session = PlaygroundSession()
+        let check = session.check
+        check.input.example = try #require(pair.examples.last)
+        #expect(check.input.example.input == "RCould you refund $12.40 for the broken mug?")
+        #expect(check.input.example.expected == "$12.40")
+        for (label, variant) in [("Original", pair.a), ("Revised", pair.b)] {
+            check.input.instructions = variant.instructions
+            #expect(check.current == nil)
+            check.run()
+            let job = try #require(check.task)
+            await job.value
+            let result = try #require(check.current)
+            try #require(result.complete && result.errors == 0)
+            for case .reply(let text, let matches) in result.attempts {
+                #expect(matches == (text.trimmingCharacters(in: .whitespacesAndNewlines) == "$12.40"))
+                #expect((result.input.difference(in: text) == nil) == matches)
+            }
+            let file = try PromptCheckExport(input: result.input).document(named: "Refund amount")
+            Attachment.record(file.data, named: "Refund\(label).swift")
+            Attachment.record(Data(result.summary.utf8), named: "Refund \(label) count.txt")
+            try await EntryPresentationTests.capture(
+                PromptCheckView(playground: session, store: store, busy: false).padding(),
+                named: "Refund \(label)", bounds: NSRect(x: 0, y: 0, width: 740, height: 610)
+            )
+        }
+        #expect(check.prior?.input.instructions == pair.a.instructions)
+        #expect(check.comparison.a == pair.a && check.comparison.b == pair.b)
+        #expect(store.runs.isEmpty)
     }
 
     /// Vary all three attempt outcomes independently. A mismatch is different from a missing reply.
