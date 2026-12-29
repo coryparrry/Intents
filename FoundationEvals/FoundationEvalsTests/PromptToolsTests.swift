@@ -1,4 +1,5 @@
 import Foundation
+import EventKit
 import SwiftUI
 import Testing
 @testable import FoundationEvals
@@ -6,6 +7,46 @@ import Testing
 @MainActor
 struct PromptToolsTests {
     private let input = PromptCheckInput(example: .init(input: "Find my holiday album", expected: ""))
+
+    /// A saved simulation must not depend on future built-in sample strings.
+    @Test(arguments: PromptTool.allCases)
+    func pinnedFixture(_ kind: PromptTool) throws {
+        let settings = PromptToolSettings(fixtures: .init(enabled: [kind]))
+        let loaded = try PromptToolSettings.load(settings.document(input))
+        #expect(loaded.1.fixtures.replies[kind] == kind.info.sample)
+    }
+
+    /// An invalid attempted call must be visibly rejected before any data is requested.
+    @Test(arguments: [String(repeating: "x", count: 257), String(repeating: "é", count: 129)])
+    func oversizedQuery(_ value: String) async throws {
+        let settings = PromptToolSettings(fixtures: .init(enabled: [.contacts]), live: true)
+        let runner = PromptToolRunner(settings: settings, approve: { _, _ in false }, lookup: { _, _, _, _ in
+            Issue.record("A rejected call accessed a provider")
+            return ""
+        })
+        _ = try? await runner.call(.contacts, query: value)
+        let traces = await runner.recorder.snapshot()
+        #expect(traces.count == 1 && traces.first?.outcome == .rejected)
+    }
+
+    /// Cancel an outstanding read before a late reminder callback reaches the caller.
+    @Test func cancelReminderRead() async throws {
+        var callback: (@Sendable ([EKReminder]?) -> Void)?
+        var cancelled = false
+        let task = Task {
+            try await LivePromptTools.fetchReminders("overdue") { receive in
+                callback = receive
+                return { cancelled = true }
+            }
+        }
+        for _ in 0..<100 where callback == nil { try await Task.sleep(for: .milliseconds(10)) }
+        let deliver = try #require(callback)
+        task.cancel()
+        for _ in 0..<20 where !cancelled { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(cancelled)
+        deliver([])
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
 
     /// Dispatch every capability through its actual tool handler, including the simulated failure path.
     @Test(arguments: PromptTool.allCases)

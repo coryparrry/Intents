@@ -91,13 +91,22 @@ enum LivePromptTools {
     }
 
     /// Search open reminders and treat date-only reminders as due at the end of their day.
-    private static func reminders(_ query: String) async throws -> String {
+    @MainActor private static func reminders(_ query: String) async throws -> String {
         let store = EKEventStore()
         guard try await store.requestFullAccessToReminders() else { throw PromptToolError("Reminders access denied.") }
         try Task.checkCancellation()
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
+        return try await fetchReminders(query) { receive in
+            let token = store.fetchReminders(matching: predicate, completion: receive)
+            return { store.cancelFetchRequest(token) }
+        }
+    }
+
+    /// Allow a delayed reminder fetch to be exercised without granting personal access.
+    @MainActor static func fetchReminders(_ query: String,
+        start: (@escaping @Sendable ([EKReminder]?) -> Void) -> () -> Void) async throws -> String {
         return try await withCheckedThrowingContinuation { continuation in
-            store.fetchReminders(matching: predicate) { items in
+            _ = start { items in
                 guard let items else { continuation.resume(throwing: PromptToolError("Could not load reminders.")); return }
                 var lines = [String]()
                 for item in items {
