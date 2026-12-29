@@ -102,10 +102,12 @@ struct PromptToolSettings: Equatable, Sendable {
     /// Export only the simulated test definition, never runtime values or access settings.
     func document(_ input: PromptCheckInput) throws -> Data {
         guard !live, issue(input) == nil else { throw PromptToolError("Only valid simulated checks can be saved.") }
+        var saved = fixtures.active(simulated: true)
+        for kind in saved.enabled.subtracting(saved.failures) { saved.replies[kind] = fixtures.reply(kind) }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(Document(version: 1, prompt: input.example.input, instructions: input.instructions,
-                                           expected: input.example.expected, fixtures: fixtures.active(simulated: true)))
+                                           expected: input.example.expected, fixtures: saved))
     }
 
     /// Restore an inert simulation even when the JSON contains unknown access-related keys.

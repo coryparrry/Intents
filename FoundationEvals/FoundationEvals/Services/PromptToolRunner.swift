@@ -62,13 +62,17 @@ struct PromptToolRunner: Sendable {
     /// Reserve a common call budget before dispatch. Return recoverable failures to the model for evaluation.
     func call(_ kind: PromptTool, query: String) async throws -> String {
         try Task.checkCancellation()
-        guard settings.enabled.contains(kind), query.utf8.count <= 256 else {
-            throw PromptToolError("Unavailable tool or query longer than 256 bytes.")
-        }
+        guard settings.enabled.contains(kind) else { throw PromptToolError("Unavailable tool.") }
         let id = UUID()
         let name = kind == .custom ? settings.fixtures.customName : kind.info.name
-        let json = try JSONEncoder().encode(["query": query])
+        let oversized = query.utf8.count > 256
+        let json = try JSONEncoder().encode(oversized ? ["rejected": "Query exceeds 256 bytes"] : ["query": query])
         try await recorder.beginCall(id: id, toolName: name, argumentsJSON: String(decoding: json, as: UTF8.self))
+        if oversized {
+            let message = "Query exceeds 256 bytes."
+            await recorder.finishCall(id: id, output: nil, durationMilliseconds: 0, outcome: .rejected, errorDescription: message)
+            return "Tool error: " + message
+        }
         let started = Date()
         let outcome: EvaluationCustomToolCallOutcome
         let text: String

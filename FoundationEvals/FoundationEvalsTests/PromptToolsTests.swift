@@ -59,6 +59,7 @@ struct PromptToolsTests {
         settings.endpoint = "http://127.0.0.1:8989/private"
         for fail in [false, true] {
             if fail { settings.fixtures.failures = [kind] }
+            settings.fixtures.replies[kind] = fail ? nil : kind.info.sample
             let runner = PromptToolRunner(settings: settings, approve: { _, _ in Issue.record("Unexpected approval"); return false },
                 lookup: { _, _, _, _ in Issue.record("Unexpected real lookup"); return "" })
             let text = try await runner.call(kind, query: "holiday")

@@ -32,3 +32,13 @@ The reader limits are deliberate. Files and Photos scan at most 5,000 entries. C
 The first live lookup after the synthetic probes used only the public topic railways. The runner returned “News search unavailable.” The unqualified RSS address returned HTTP 302. The same query with explicit English UK edition parameters returned HTTP 200 and XML in a header check. Keep the redirect refusal. Reproduce with the opt-in newsWithoutRedirect case and the isolated probe. No private data was sent.
 
 After the failing test checkpoint df2e13841, the same isolated adapter probe returned **10 headlines** using an explicit UK edition. No redirect was followed and no headline content retained. The fixed edition avoids inferring the owner's location. Added deterministic URL checks for special characters and edition selection.
+
+## Independent code review
+
+At 16:13 UTC on 29 December, non-author reviewer /root/review_tools checked 515e7e335..11610b5a3 against the accepted plan. The review identified three material counterexamples. Source inspection confirmed the early argument guard, discarded EventKit token and reliance on sample defaults. The synthetic harness printed false for each of “Pinned sample”, “Rejected trace” and “Fetch cancelled”. Checkpoint bc7f084ec added the regression cases and a callback seam.
+
+* The recorder now reserves a call before rejecting an oversized query and retains only a bounded rejection message. No approval or lookup occurs.
+* An asynchronous stream allows cancellation to wake the waiting task even when EventKit suppresses its callback. The deferred handler cancels the request and the scan checks a synchronized stop flag between items.
+* Simulated documents include effective sample strings for all enabled successful functions. Hidden fixture fields stay excluded.
+
+The same synthetic executable rebuilt against the fixes reported true for all three. Routing passed 76 tests, changed-function coverage passed 53/53, the property list lint and whitespace checks passed. Native verification follows separately.

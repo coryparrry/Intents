@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Photos
 import Contacts
 import EventKit
@@ -105,24 +106,40 @@ enum LivePromptTools {
     /// Allow a delayed reminder fetch to be exercised without granting personal access.
     @MainActor static func fetchReminders(_ query: String,
         start: (@escaping @Sendable ([EKReminder]?) -> Void) -> () -> Void) async throws -> String {
-        return try await withCheckedThrowingContinuation { continuation in
-            _ = start { items in
-                guard let items else { continuation.resume(throwing: PromptToolError("Could not load reminders.")); return }
-                var lines = [String]()
-                for item in items {
-                    let title = item.title ?? "Untitled"
-                    let due = item.dueDateComponents
-                    let date = due.flatMap { ($0.calendar ?? Calendar.current).date(from: $0) }
-                    let cutoff = due?.hour == nil ? Calendar.current.startOfDay(for: Date()) : Date()
-                    let late = date.map { $0 < cutoff } ?? false
-                    if query.lowercased() == "overdue" ? late : (query.isEmpty || title.localizedStandardContains(query)) {
-                        lines.append("\(late ? "Overdue" : "Open") · \(title) · \(date?.formatted() ?? "No date")")
-                    }
-                    if lines.count == 10 { break }
-                }
-                continuation.resume(returning: results(lines))
+        try Task.checkCancellation()
+        let stopped = OSAllocatedUnfairLock(initialState: false)
+        let (stream, continuation) = AsyncThrowingStream<String, Error>.makeStream()
+        let cancel = start { items in
+            guard let items else {
+                continuation.finish(throwing: PromptToolError("Could not load reminders."))
+                return
             }
+            var lines = [String]()
+            for item in items {
+                if stopped.withLock({ $0 }) { return }
+                let title = item.title ?? "Untitled"
+                let due = item.dueDateComponents
+                let date = due.flatMap { ($0.calendar ?? Calendar.current).date(from: $0) }
+                let cutoff = due?.hour == nil ? Calendar.current.startOfDay(for: Date()) : Date()
+                let late = date.map { $0 < cutoff } ?? false
+                if query.lowercased() == "overdue" ? late : (query.isEmpty || title.localizedStandardContains(query)) {
+                    lines.append("\(late ? "Overdue" : "Open") · \(title) · \(date?.formatted() ?? "No date")")
+                }
+                if lines.count == 10 { break }
+            }
+            continuation.yield(results(lines))
+            continuation.finish()
         }
+        // EventKit suppresses the callback when cancelled. The stream independently unblocks the waiter.
+        defer {
+            stopped.withLock { $0 = true }
+            if Task.isCancelled { cancel() }
+        }
+        for try await value in stream {
+            try Task.checkCancellation()
+            return value
+        }
+        throw CancellationError()
     }
 
     /// Enumerate visible names under the user-selected root without following links or reading files.
