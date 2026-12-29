@@ -45,10 +45,13 @@ struct JudgmentTarget: Identifiable {
         projectID == current.projectID && suiteID == current.suiteID && runID == current.runID
             && assessmentID == current.assessmentID && judgment.id == current.judgment.id
             && id == current.id && reply.caseID == current.reply.caseID && reply.repetition == current.reply.repetition
+            && position == current.position && reply.caseName.utf8.elementsEqual(current.reply.caseName.utf8)
             && reply.prompt.utf8.elementsEqual(current.reply.prompt.utf8)
+            && reply.effectivePrompt.map { Data($0.utf8) } == current.reply.effectivePrompt.map { Data($0.utf8) }
             && reply.expected.utf8.elementsEqual(current.reply.expected.utf8)
             && reply.response.utf8.elementsEqual(current.reply.response.utf8)
             && judgment.status == current.judgment.status && judgment.score == current.judgment.score
+            && judgment.rationale.map { Data($0.utf8) } == current.judgment.rationale.map { Data($0.utf8) }
             && passingScore == current.passingScore && promptVersion == current.promptVersion
     }
 
