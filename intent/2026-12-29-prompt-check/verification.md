@@ -114,3 +114,21 @@ To repeat the positive check, place a copy of the exported file under `Tests/Che
 import PackageDescription
 let package = Package(name: "Check", platforms: [.macOS(.v26)], targets: [.testTarget(name: "CheckTests")])
 ```
+
+## Additional live developer checks
+
+- `timeout 240 nice -n 10 swift examples/OneLetter/Check.swift > "$SCRATCH/oneLetter.json"` completed eight requests. The original instructions passed the control and reproduced the recorded miss with a leading R. The revised instructions passed both inputs. Each outcome required two equal replies. The [example script](../../examples/OneLetter/Check.swift) checks the recorded miss by digest. It uses temperature zero and a 128-token response limit.
+- `timeout 240 nice -n 10 .build/debug/intents-bench run @routing --markdown` made six fresh requests using the checked-out starter. A matched none of the three examples. B matched all three. No requests errored. Each pairing used one observation per variant on this Mac.
+- Both examples used the local model and synthetic inputs. These checks exercise the standalone command and a separate public Swift script. Neither path depends on the new screen.
+
+## Conflicting judge examples
+
+At 13:57 UTC the independent reviewer plan_gate requested changes to the combined intent, specification and plan at cd5e7855a1b620bbe4e9e99af13b1c60f6dd2ab2. A correction followed by enrollment from Samples could remove every check for that reply. The revised plan covers both orders, the shared connector and Mac action, retention across assessments, atomic rejection and the explicit case-wide group assignment.
+
+At 2026-12-29 13:58 UTC plan_gate accepted the three documents together at ba367a67b34be67769e55f9eef1341be31442e69 against 7e152082d76bee38ad513b9bd4323211ebcdb97e under the delegated Plan gate. The reviewer confirmed the common storage entry point and no remaining material planning issues.
+
+On the unmodified implementation the four new enrollment tests failed for all 13 parameter combinations. Repeated collection added a second correction example. Enrolling a review after the matching correction lost the correction example ID. Re-enrolling for another assessment removed the earlier example. The in-process connector also replaced the prior identity. The live refund comparison passed independently in the same invocation.
+
+```sh
+timeout 1250 nice -n 10 env TEST_RUNNER_INTENTS_PROMPT_CHECK_LIVE=1 TEST_RUNNER_INTENTS_DOCUMENT_LIVE_SMOKE=1 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -only-testing:FoundationEvalsTests/JudgeExampleEnrollmentTests -only-testing:FoundationEvalsTests/PromptCheckTests/liveRefundComparison\(\) -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/enrollBefore.xcresult"
+```
