@@ -132,3 +132,19 @@ On the unmodified implementation the four new enrollment tests failed for all 13
 ```sh
 timeout 1250 nice -n 10 env TEST_RUNNER_INTENTS_PROMPT_CHECK_LIVE=1 TEST_RUNNER_INTENTS_DOCUMENT_LIVE_SMOKE=1 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -only-testing:FoundationEvalsTests/JudgeExampleEnrollmentTests -only-testing:FoundationEvalsTests/PromptCheckTests/liveRefundComparison\(\) -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/enrollBefore.xcresult"
 ```
+
+## Reproduce the currency failure
+
+The opt-in `PromptCheckTests.liveRefundComparison` takes only the edited input, expected value and two instruction strings from the checked-in [example](../../examples/OneLetter/Pair.json) through the bundled lesson. It calls the actual Overview runner six times with default sampling and a 256-token response cap. The lesson's recorded answers are never passed to the runner. The test requires three replies per instruction set, consistent exact grading and the right inputs on comparison. It leaves the number of matches to the model.
+
+| Real calls on this Mac | Original instructions | Preserve notation and currency |
+| --- | --- | --- |
+| Overview check, first run | [0 of 3](evidence/refund-original.png) | [3 of 3](evidence/refund-revised.png) |
+| Standalone Swift Testing, fresh sessions | [1 of 3](evidence/RefundOriginal.swift.txt) | [3 of 3](evidence/RefundAmountTests.swift) |
+
+Only the instructions changed between the two checks. In the first native run the model returned `12.40` three times in place of `$12.40`. The native captures show the comparison. The generated files differ in instructions and their derived function names. The original test failed attempts one and three with the missing dollar sign in two new responses. Its file carries an extra `.txt` extension here so copying the evidence directory cannot automatically add the failing example to a target. The revised file passed independently. Each ran as the only test in a separate package with the [same manifest](#other-local-checks). Fresh inference may produce different counts.
+
+```sh
+timeout 180 nice -n 10 swift test -j 1 --package-path "$SCRATCH/RefundOriginal"
+timeout 180 nice -n 10 swift test -j 1 --package-path "$SCRATCH/RefundRevised"
+```
