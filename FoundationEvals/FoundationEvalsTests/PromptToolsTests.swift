@@ -150,6 +150,19 @@ struct PromptToolsTests {
         #expect(lines.last?.hasPrefix("Free \((now + 5400).formatted())") == true)
     }
 
+    /// A query without an edition redirects. Verify the real service only under explicit network opt-in.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["INTENTS_NEWS_LIVE"] == "1"))
+    func newsWithoutRedirect() async throws {
+        let settings = PromptToolSettings(fixtures: .init(enabled: [.web]), live: true)
+        let runner = PromptToolRunner(settings: settings, approve: { destination, query in
+            destination == "https://news.google.com/rss/search" && query == "railways"
+        })
+        let output = try await runner.call(.web, query: "railways")
+        let traces = await runner.recorder.snapshot()
+        #expect(traces.first?.outcome == .succeeded)
+        #expect(!output.isEmpty && output != "No matches found.")
+    }
+
     /// Verify the actual no-redirect policy before either network provider can follow a new destination.
     @Test func redirects() async throws {
         let session = EvaluationHTTPPolicy.isolatedSession(timeout: 1)
