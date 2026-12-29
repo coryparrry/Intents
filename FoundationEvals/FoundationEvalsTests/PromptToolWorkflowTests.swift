@@ -96,6 +96,22 @@ struct PromptToolWorkflowTests {
         #expect(flow.check.input.example.input == recipe.b.render(recipe.examples[0].input))
     }
 
+    /// A recorded replay must preserve exact scoring and let the same input test a visible repair.
+    @Test func replayContext() throws {
+        let recorded = PromptToolSource.recorded("Original", effective: "Prepared", instructions: "Saved",
+                                                 scoring: .exactMatch, expected: "YES")
+        #expect(recorded.prompts.map(\.input.example.expected) == ["YES", "YES"])
+        let reference = PromptToolSource.recorded("Original", effective: nil, scoring: .modelJudge, expected: "Reference")
+        #expect(reference.prompts.first?.input.example.expected == "")
+        var report = try #require(DebuggerSession().report)
+        report.patch = .precise
+        let cell = try #require(report.cells.first)
+        let prompts = PromptToolSource.debugCell(report, cell).prompts
+        #expect(prompts.map(\.input.instructions) == [report.plan.original.instructions, report.plan.patched(.precise).instructions])
+        #expect(prompts.allSatisfy { $0.limit == report.plan.recipe.maxTokens && $0.temperature == report.plan.recipe.temperature })
+        #expect(prompts.allSatisfy { $0.input.example.input == report.plan.original.render(cell.input) })
+    }
+
     /// The search and fixed-pair check use separate budgets without replacing the recorded example.
     @Test func debuggerAndPair() async throws {
         let session = DebuggerSession()
