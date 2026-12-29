@@ -25,7 +25,7 @@ The first simulated file run listed both names without identifying the latest. W
 
 Only selected kinds become functions. The simulated branch dispatches directly to fixtures. Real sessions validate outbound isolation at configuration and read time. Each network call needs a one-shot decision and uses the existing isolated no-redirect policy. Real runs never enter the document encoder. The versioned document has no live flag, endpoint, directory, model responses or trace fields. It contains user-entered text, so the user still needs to review it before sharing. The generation token changes on stop and project reset. A stale task cannot install results after reset. A network operation already sent cannot be recalled.
 
-The reader limits are deliberate. Files and Photos scan at most 5,000 entries. Calendar examines the next 24 hours. Web searches Google News headlines. The operating system may require broader read/write permission even for a read-only request. Manual qualification still needs a consenting test account for the private providers and a real news request. No live private records, hosted UI tests, signed distribution, release or merge are claimed.
+The reader limits are deliberate. Files and Photos scan at most 5,000 entries. Calendar examines the next 24 hours. Web searches Google News headlines. The operating system may require broader read/write permission even for a read-only request. Manual qualification still needs a consenting test account for the private providers. No live private records, hosted UI tests, signed distribution, release or merge are claimed.
 
 ## Live news regression
 
@@ -42,3 +42,24 @@ At 16:13 UTC on 29 December, non-author reviewer /root/review_tools checked 515e
 * Simulated documents include effective sample strings for all enabled successful functions. Hidden fixture fields stay excluded.
 
 The same synthetic executable rebuilt against the fixes reported true for all three. Routing passed 76 tests, changed-function coverage passed 53/53, the property list lint and whitespace checks passed. Native verification follows separately.
+
+## Final verification at 413529c1d
+
+The same reviewer rechecked only 11610b5a3..413529c1d and confirmed all three findings resolved. On Xcode 27.3, the focused run passed 39 tests, skipping the opt-in news query and three unrelated live tests. An intermediate object inspected during compilation predated the fixture change. It was recompiled by the end of that run. A further run with both tool opt-ins passed **40 tests with 0 failures and 3 skips**. The skipped tests were liveDeliveryCheck, liveRefundComparison and liveSavedFailure. All 13 PromptToolsTests cases executed, including the live news query and on-device model with artificial album names. The final [picker](picker.png) and [holiday result](holiday.png) were inspected from mounted SwiftUI views. Both captures use isolated temporary state.
+
+The following command uses an isolated derived-data directory and an existing resolved package cache. Set D and PACKAGES to those directories.
+
+```sh
+nice -n 15 env TEST_RUNNER_INTENTS_NEWS_LIVE=1 TEST_RUNNER_INTENTS_TOOLS_LIVE=1 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$D/Build" -clonedSourcePackagesDirPath "$PACKAGES" -disableAutomaticPackageResolution -skipPackageUpdates CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -parallel-testing-enabled NO -only-testing:FoundationEvalsTests/PromptToolsTests -only-testing:FoundationEvalsTests/PromptCheckTests -only-testing:FoundationEvalsTests/SavedPromptCheckTests -only-testing:FoundationEvalsTests/EntryPresentationTests -only-testing:FoundationEvalsTests/CustomToolTests -resultBundlePath "$D/verify.xcresult"
+xcrun xcresulttool get test-results summary --path "$D/verify.xcresult"
+xcrun xcresulttool get test-results tests --path "$D/verify.xcresult"
+xcrun xcresulttool export attachments --path "$D/verify.xcresult" --output-path "$D/verify-attachments"
+python3 -m unittest script.tests.test_ci_native_routes script.tests.test_ci_routes
+python3 script/changed_function_docs.py --base 515e7e335
+plutil -lint FoundationEvals/Configuration/AppInfo.plist
+git diff --check 515e7e335 HEAD
+```
+
+The live probes covered Files, Web and Custom. Real Photos, Calendar, Contacts, Reminders and Location access remains unverified. Use an authorized test profile to exercise access and denial for these sources. No personal records were requested.
+
+Standalone Debug build passed with the above xcodebuild settings and the build action instead of test arguments. Verified the absence of FoundationEvalsTests.xctest and all six privacy strings in the local copy. Both the original app and the separate dist/Intents Prompt Tools.app passed `codesign --verify --strict --deep`. This is a local ad hoc build.
