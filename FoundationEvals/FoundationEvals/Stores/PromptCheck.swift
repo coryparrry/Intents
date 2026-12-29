@@ -17,11 +17,30 @@ struct PromptCheckInput: Equatable, Sendable {
                            examples: [example], repetitions: 3, maxTokens: 256)
     }
 
+    private var withinFieldLimits: Bool {
+        example.input.utf8.count <= 8192 && instructions.utf8.count <= 8192 && example.expected.utf8.count <= 8192
+    }
+
     var problem: String? {
         if example.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Enter a prompt." }
+        guard withinFieldLimits else {
+            return "Keep the prompt, instructions and expected answer within 8 KiB each."
+        }
         if example.expected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Enter the exact answer you expect." }
         do { try recipe.validate(); return nil }
         catch { return error.localizedDescription }
+    }
+
+    /// Offer a text-only on-device draft when an exact answer doesn't fit the developer's task.
+    var exploratoryDraft: PlaygroundDraft? {
+        guard example.expected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !example.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              withinFieldLimits else { return nil }
+        var draft = PlaygroundDraft()
+        draft.prompt = example.input
+        draft.instructions = instructions
+        draft.limit = recipe.maxTokens
+        return draft
     }
 
     /// Locate the first different grapheme using the same trimming and equality as the exact scorer.
@@ -43,6 +62,7 @@ struct PromptCheckInput: Equatable, Sendable {
     private static func describe(_ character: Character) -> String {
         switch character {
         case " ": return "a space"
+        case ".": return "a period"
         case "\t": return "a tab"
         case "\n", "\r", "\r\n": return "a line break"
         default:
@@ -71,6 +91,20 @@ struct PromptCheckInput: Equatable, Sendable {
             store.caseToReveal = suite.cases.first?.id
             store.selection = .suite
         }
+    }
+}
+
+extension PlaygroundSession {
+    var hasConversation: Bool { draft != PlaygroundDraft() || !responses.isEmpty }
+
+    /// Keep an existing conversation until explicitly replaced, including its provider, tools and replies.
+    func exploreCheck(replacing: Bool) -> Bool {
+        guard !check.running, canLeaveForTutorialAction, !hasConversation || replacing,
+              let fresh = check.input.exploratoryDraft else { return false }
+        clearConversation()
+        draft = fresh
+        mode = .single
+        return true
     }
 }
 

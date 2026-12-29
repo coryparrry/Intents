@@ -1,9 +1,29 @@
 import Foundation
 import Testing
+import UniformTypeIdentifiers
 @testable import FoundationEvals
 
 @MainActor
 struct PromptCheckTests {
+    /// Exercise the actual Overview runner on a synthetic fixture. Report observed matches separately from transport health.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["INTENTS_PROMPT_CHECK_LIVE"] == "1",
+                   "Requires a ready Apple Intelligence model and explicit local opt-in."))
+    func liveDeliveryCheck() async throws {
+        let check = PromptCheck()
+        check.fillExample()
+        check.run()
+        let job = try #require(check.task)
+        await job.value
+        let run = try #require(check.current)
+        #expect(run.complete && run.attempts.count == 3 && run.errors == 0)
+        for case .reply(let reply, let matches) in run.attempts {
+            #expect(matches == (reply.trimmingCharacters(in: .whitespacesAndNewlines) == "Paris"))
+        }
+        Attachment.record(Data(run.summary.utf8), named: "Live delivery count.txt")
+        let file = try PromptCheckExport(input: run.input).document(named: "Final delivery city")
+        Attachment.record(file.data, named: "DeliveryCheck.swift")
+    }
+
     /// Vary all three attempt outcomes independently. A mismatch is different from a missing reply.
     @Test(arguments: 0..<27)
     func combinations(code: Int) async throws {
@@ -68,12 +88,57 @@ struct PromptCheckTests {
             let matches = input.recipe.check.score(reply, expected: expected) == .passed
             #expect((input.difference(in: reply) == nil) == matches)
             if expected == "Paris", reply == "Paris." {
-                #expect(input.difference(in: reply) == "Extra text at character 6 starts with “.”.")
+                #expect(input.difference(in: reply) == "Extra text at character 6 starts with a period.")
             }
             if expected == "Paris", reply.contains("\u{200B}") {
                 #expect(input.difference(in: reply)?.contains("U+200B") == true)
             }
         }
+    }
+
+    /// The file the developer saves is the same named, escaped Swift test that they preview.
+    @Test func exportDocument() throws {
+        let check = PromptCheck()
+        check.fillExample()
+        let export = PromptCheckExport(input: check.input)
+        check.clear()
+        let name = "Final \"city\" \\(delivery)"
+        let file = try export.document(named: " \(name)  ")
+        var recipe = export.input.recipe
+        recipe.name = name
+        let code = try recipe.swiftTest(.a)
+        #expect(file.data == Data(code.utf8))
+        #expect(file.filename == "PromptCheckTests.swift")
+        #expect(file.type == .swiftSource)
+        #expect(code.contains(BenchRecipe.literal(name + " · A")))
+        #expect(code.contains("Paris"))
+        for bad in ["   ", String(repeating: "n", count: 101)] {
+            #expect(throws: BenchError.self) { try export.document(named: bad) }
+        }
+    }
+
+    /// Open-ended tasks can leave Overview without losing an existing conversation or inheriting its model.
+    @Test func openEndedPrompt() {
+        let session = PlaygroundSession()
+        let check = session.check
+        #expect(!session.exploreCheck(replacing: false))
+        check.input.example.input = "Write release notes"
+        check.input.instructions = "Use bullets"
+        session.draft.prompt = "Do not overwrite"
+        session.draft.primary = .cloud
+        let original = session.draft
+        #expect(!session.exploreCheck(replacing: false))
+        #expect(session.draft == original)
+        session.mode = .versions
+        #expect(session.exploreCheck(replacing: true))
+        #expect(session.draft.prompt == "Write release notes" && session.draft.instructions == "Use bullets")
+        #expect(session.draft.primary == .general && session.draft.limit == 256)
+        #expect(session.mode == .single && !session.isRunning && session.responses.isEmpty)
+        #expect(check.input.example.input == session.draft.prompt)
+        check.input.example.expected = "Exact"
+        #expect(!session.exploreCheck(replacing: true))
+        check.input.example = .init(input: String(repeating: "é", count: 4097))
+        #expect(!session.exploreCheck(replacing: true))
     }
 
     /// The first in-flight request deliberately ignores cancellation until after the second run.

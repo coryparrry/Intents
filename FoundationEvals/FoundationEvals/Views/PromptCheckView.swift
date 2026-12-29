@@ -1,16 +1,16 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A single local prompt and its exact test contract, independent of the selected suite.
 struct PromptCheckView: View {
     @Bindable var check: PromptCheck
     let store: EvaluationStore
     let busy: Bool
-    let compare: (BenchRecipe) -> Void
-    let debug: (BenchRecipe) -> Void
+    let playground: PlaygroundSession
     @State private var saving: PromptCheckInput.Save?
-    @State private var source: String?
-    @State private var copied = false
+    @State private var source: PromptCheckExport?
+    @State private var replacing = false
     @State private var confirmingClear = false
     @State private var availability = BenchRunner.unavailableReason
     @Environment(\.scenePhase) private var phase
@@ -18,7 +18,16 @@ struct PromptCheckView: View {
 
     private enum Field { case prompt, instructions, answer }
 
+    /// Use the window's scratchpad for both the check and its handoffs.
+    init(playground: PlaygroundSession, store: EvaluationStore, busy: Bool) {
+        self.playground = playground
+        self.check = playground.check
+        self.store = store
+        self.busy = busy
+    }
+
     var body: some View {
+        let problem = check.input.problem
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("Check a prompt").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
@@ -38,12 +47,11 @@ struct PromptCheckView: View {
             .disabled(check.running)
             HStack(spacing: 10) {
                 Button("Swift test", systemImage: "chevron.left.forwardslash.chevron.right") {
-                    do { copied = false; source = try check.input.recipe.swiftTest(.a) }
-                    catch { store.notice = error.localizedDescription }
-                }.disabled(check.input.problem != nil || check.running)
+                    source = PromptCheckExport(input: check.input)
+                }.disabled(problem != nil || check.running)
                 Button("Save as suite…") {
                     saving = .init(project: store.selectedProjectID, input: check.input)
-                }.disabled(check.input.problem != nil || busy || check.running)
+                }.disabled(problem != nil || busy || check.running)
                 Spacer(minLength: 4)
                 if check.running {
                     ProgressView().controlSize(.small)
@@ -56,7 +64,7 @@ struct PromptCheckView: View {
                     }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(busy || check.input.problem != nil || availability != nil)
+                    .disabled(busy || problem != nil || availability != nil)
                 }
             }
             if let availability {
@@ -66,10 +74,25 @@ struct PromptCheckView: View {
                     Button("Check again") { self.availability = BenchRunner.unavailableReason }
                 }.font(.callout).foregroundStyle(.secondary)
             }
-            if let problem = check.input.problem, check.input != PromptCheckInput() {
-                Text(problem).font(.callout).foregroundStyle(.secondary)
+            if let problem, check.input != PromptCheckInput() {
+                HStack {
+                    Text(problem).foregroundStyle(.secondary)
+                    if check.input.exploratoryDraft != nil {
+                        Button("Try without scoring in Playground") {
+                            if playground.hasConversation { replacing = true }
+                            else { explore(replacing: false) }
+                        }
+                        .disabled(!playground.canLeaveForTutorialAction || check.running)
+                        .confirmationDialog("Replace your single prompt?", isPresented: $replacing, titleVisibility: .visible) {
+                            Button("Replace conversation", role: .destructive) { explore(replacing: true) }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("Start an on-device draft with this prompt and instructions. This replaces the current conversation, settings, attachments and replies in Playground.")
+                        }
+                    }
+                }.font(.callout)
             } else {
-                Text("On this Mac · 3 fresh sessions · Exact match after trimming whitespace")
+                Text("Temporary · 3 fresh sessions on this Mac · Ignores surrounding whitespace")
                     .font(.callout).foregroundStyle(.secondary)
             }
             if let result = check.current {
@@ -90,9 +113,12 @@ struct PromptCheckView: View {
             Text("This clears the temporary check on Overview. Saved suites and Playground drafts stay intact.")
         }
         .sheet(item: $saving) { item in PromptCheckSaveSheet(item: item, store: store) }
-        .sheet(isPresented: Binding(get: { source != nil }, set: { if !$0 { source = nil } })) {
-            if let source { codeSheet(source) }
-        }
+        .sheet(item: $source) { item in PromptCheckSourceSheet(export: item) }
+    }
+
+    /// Navigate only after a successful transfer. The text check stays intact on Overview.
+    private func explore(replacing: Bool) {
+        if playground.exploreCheck(replacing: replacing) { store.selection = .playground }
     }
 
     /// Keep multiline input compact and distinguish the check fields from the Playground editor.
@@ -117,8 +143,16 @@ struct PromptCheckView: View {
             if result.varied { Text("Raw replies varied").foregroundStyle(.secondary) }
             Spacer()
             if !check.running {
-                Button("Compare prompts") { compare(check.comparison) }
-                Button("Debug input") { debug(check.input.recipe) }
+                Group {
+                    Button("Compare prompts") {
+                        playground.compareInvestigation(check.comparison)
+                        store.selection = .playground
+                    }
+                    Button("Debug input") {
+                        playground.investigate(check.input.recipe, side: .a)
+                        store.selection = .playground
+                    }
+                }.disabled(!playground.canLeaveForTutorialAction)
             }
         }
         if let earlier = check.prior {
@@ -151,24 +185,73 @@ struct PromptCheckView: View {
         }
     }
 
-    /// Show all fixture text before the only operation that writes to the general pasteboard.
-    private func codeSheet(_ source: String) -> some View {
+}
+
+/// The preview, clipboard and file exporter use the same frozen fixture and code generator.
+struct PromptCheckExport: Identifiable {
+    let id = UUID()
+    let input: PromptCheckInput
+
+    /// Keep fixture text out of the suggested filename. The developer can rename the file in the save panel.
+    func document(named name: String) throws -> BenchExport {
+        var recipe = input.recipe
+        recipe.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let code = try recipe.swiftTest(.a)
+        return BenchExport(data: Data(code.utf8), type: .swiftSource, filename: "PromptCheckTests.swift")
+    }
+}
+
+struct PromptCheckSourceSheet: View {
+    let export: PromptCheckExport
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = "Prompt check"
+    @State private var showingExport = false
+    @State private var message: String?
+
+    var body: some View {
+        let document = Result { try export.document(named: name) }
         VStack(alignment: .leading, spacing: 14) {
             Text("Swift Testing").font(.title2.bold())
             Text("Add this file to an Xcode test target with Foundation Models. It includes your prompt, instructions and expected answer. Review them before sharing.")
                 .fixedSize(horizontal: false, vertical: true)
-            ScrollView([.vertical, .horizontal]) {
-                Text(verbatim: source).font(.body.monospaced()).textSelection(.enabled).padding()
-            }.workspaceInset()
-            HStack {
-                Button("Done") { self.source = nil }.keyboardShortcut(.cancelAction)
-                Spacer()
-                Button(copied ? "Copied" : "Copy Swift test") {
-                    NSPasteboard.general.clearContents()
-                    copied = NSPasteboard.general.setString(source, forType: .string)
-                }.buttonStyle(.borderedProminent)
+            LabeledContent("Test name") {
+                TextField("Test name", text: $name).textFieldStyle(.roundedBorder)
             }
-        }.padding(24).frame(width: 680, height: 490)
+            switch document {
+            case .failure:
+                Text("Use a test name of 1–100 characters.").foregroundStyle(.red)
+                Spacer()
+            case .success(let file):
+                let code = String(decoding: file.data, as: UTF8.self)
+                ScrollView {
+                    Text(verbatim: code).font(.callout.monospaced()).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true).padding()
+                }.workspaceInset()
+            }
+            if let message { Text(message).font(.callout).textSelection(.enabled) }
+            HStack {
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                Spacer()
+                if case .success(let file) = document {
+                    Button("Copy Swift test") {
+                        NSPasteboard.general.clearContents()
+                        message = NSPasteboard.general.setString(String(decoding: file.data, as: UTF8.self), forType: .string)
+                            ? "Copied Swift test." : "Couldn’t copy. Select the code or save a file."
+                    }
+                    Button("Save Swift file…") { showingExport = true }
+                        .buttonStyle(.borderedProminent)
+                        .fileExporter(isPresented: $showingExport, document: file, contentType: .swiftSource,
+                                      defaultFilename: file.filename) { result in
+                            switch result {
+                            case .success(let url): message = "Saved \(url.lastPathComponent)."
+                            case .failure(let error): message = error.localizedDescription
+                            }
+                        }
+                }
+            }
+        }.padding(24).frame(width: 680, height: 520)
+            .onChange(of: name) { message = nil }
     }
 }
 

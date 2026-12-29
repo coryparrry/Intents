@@ -59,13 +59,7 @@ struct WorkspaceOverviewView: View {
                     WorkspaceNotice(.info, message: notice)
                 }
                 if isLoaded, !hasAnyRun || checking {
-                    PromptCheckView(check: playground.check, store: store, busy: isBusy, compare: { recipe in
-                        playground.compareInvestigation(recipe)
-                        store.selection = .playground
-                    }, debug: { recipe in
-                        playground.investigate(recipe, side: .a)
-                        store.selection = .playground
-                    })
+                    PromptCheckView(playground: playground, store: store, busy: isBusy)
                 }
                 if let tutorial, tutorial.showInvitation {
                     TutorialInvitation(tutorial: tutorial)
@@ -180,14 +174,16 @@ struct WorkspaceOverviewView: View {
         let visibleRecords = visibleRecords(entries: entries)
         return VStack(alignment: .leading, spacing: 10) {
             WorkspaceSectionTitle("Suites", count: visibleRecords.count) {
-                Picker("Show", selection: $attentionOnly) {
-                    Text("All").tag(false)
-                    Text("Needs attention").tag(true)
+                if records.count > 1 || attentionOnly {
+                    Picker("Show", selection: $attentionOnly) {
+                        Text("All").tag(false)
+                        Text("Needs attention").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityLabel("Show only suites needing attention")
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .accessibilityLabel("Show only suites needing attention")
             }
             if visibleRecords.isEmpty, Self.awaitingAttentionResults(
                 attentionOnly: attentionOnly, loaded: summaries.count, total: records.count

@@ -32,7 +32,9 @@ In the [development build](../../README.md#build-from-source), open **Overview**
 3. Read each reply. Surrounding whitespace is ignored. `Paris.` misses because of the period. Request errors are counted separately. Three matches are a useful smoke test. They cannot tell you how often the prompt will fail in production.
 4. Edit just the instructions and run again. Previous counts appear for the same prompt and expected answer. Choose **Compare prompts** from the results to run both versions together or **Debug input** to see which edits change the answer. Check the number of requests before starting either tool.
 
-**Swift test** previews the current fields, including private fixture text. Choose **Copy Swift test** and paste into a Swift file in an Xcode test target with Foundation Models and Swift Testing. No extra package is needed. Run it on a supported device with Apple Intelligence ready. It checks the plain text request in fresh sessions. Your app’s own wrappers, tools and session history need separate tests.
+**Swift test** previews the current fields, including private fixture text. Give the test a useful name, such as `Final delivery city`. Choose **Save Swift file…** and include the file in an Xcode test target with Foundation Models and Swift Testing, or use **Copy Swift test**. No extra package is needed. Run it on a supported device with Apple Intelligence ready. It checks the plain text request in fresh sessions. Your app’s own wrappers, tools and session history need separate tests.
+
+**No single right answer?** Enter your prompt and leave the expected answer empty. Choose **Try without scoring in Playground** to move a copy of the prompt and instructions into an on-device draft. Intents asks before replacing an existing conversation. Nothing runs automatically.
 
 **Save as suite…** creates a named test in the current project. Run it there to start a saved history. Both actions work before running a check. Leaving Overview stops unfinished requests. Switching projects or quitting clears the temporary check and replies.
 
