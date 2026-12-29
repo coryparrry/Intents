@@ -15,9 +15,9 @@ struct SuiteAutosaveObserver: View {
                 if phase == .active {
                     store.refreshModelMetadata()
                 } else {
-                    store.saveSuite()
+                    store.saveEditorIfNeeded()
                 }
             }
-            .onDisappear { store.saveSuite() }
+            .onDisappear { store.saveEditorIfNeeded() }
     }
 }

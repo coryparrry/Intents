@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Observation
 import SwiftUI
 import Testing
 #if canImport(FoundationEvalsUIComponents)
@@ -33,12 +34,12 @@ private enum Destination: Hashable {
 }
 
 @MainActor
-private final class SidebarState: ObservableObject {
-    @Published var selection: Destination = .suite
+@Observable private final class SidebarState {
+    var selection: Destination = .suite
 }
 
 private struct SidebarProbe: View {
-    @ObservedObject var state: SidebarState
+    @Bindable var state: SidebarState
 
     var body: some View {
         SidebarNavigationList(selection: $state.selection) {
