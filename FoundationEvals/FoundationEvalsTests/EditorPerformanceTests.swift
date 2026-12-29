@@ -93,6 +93,7 @@ struct EditorPerformanceTests {
         try Data("Unavailable storage".utf8).write(to: location)
         store.editPrompt("Edit before quitting", for: old.cases[0].id)
         #expect(!runtime.persistAuthoredDraftsForTermination())
+        #expect(runtime.unsavedDraftKind == "suite draft")
         #expect(store.draftSaveFailed && store.notice != nil)
         #expect(store.promptText(for: old.cases[0].id) == "Edit before quitting")
         let latest = incomplete ? "" : "Latest after repair"
@@ -101,6 +102,7 @@ struct EditorPerformanceTests {
         try FileManager.default.removeItem(at: location)
         try FileManager.default.moveItem(at: retained, to: location)
         try #require(runtime.persistAuthoredDraftsForTermination())
+        #expect(runtime.unsavedDraftKind == nil)
         #expect(!store.draftSaveFailed && !store.isDraftSavePending)
         let saved = EvaluationStore(supportDirectory: directory)
         #expect(saved.draftSuite.name == "Still editable")

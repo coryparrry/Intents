@@ -21,3 +21,5 @@ Independent plan acceptance at 2026-12-29 11:26 UTC by read-only non-author plan
 The independent plan reviewer accepted the revised intent, specification and plan together at ca830cb0099cded3412eb3d195b97aec908f1489 against 69856b60432784baee6c95ebce8f4b342d850daa at 12:16 UTC, under the maintainer’s delegated plan gate. This covers the editor and review quit checks discovered in the coverage audit and the sidebar warning investigation.
 
 Before the shutdown repair the focused six-suite run reported 69 passes and four failures. Buffered edits and failed review notes did not prevent shutdown, a recovered incomplete draft was written again despite unavailable storage, and closing a clean linked editor recreated a removed repository definition. All four used isolated files. The existing sidebar selection probe passed independently with four Xcode runtime warnings. Both full native runs recorded the same warnings.
+
+The same six suites passed all 73 tests after the repair. Xcode reported zero runtime warnings. The tests now check the draft type in the alert and the absence of a repository write on a clean scheduled save as well as on quit.

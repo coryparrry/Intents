@@ -895,6 +895,7 @@ struct EvaluationReviewWorkflowTests {
         store.reviewDrafts.flush("pending")
         store.reviewDrafts.update(draft, for: "saved")
         #expect(!runtime.persistAuthoredDraftsForTermination())
+        #expect(runtime.unsavedDraftKind == "unfinished review")
         #expect(store.reviewDrafts.error != nil)
         #expect(EvaluationReviewDraftStore(directory: drafts).draft(for: "saved") == draft)
         try FileManager.default.removeItem(at: blocked)

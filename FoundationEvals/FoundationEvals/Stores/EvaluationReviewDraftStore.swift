@@ -14,6 +14,7 @@ final class EvaluationReviewDraftStore {
     private let directory: URL
     private var values: [String: Draft] = [:]
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var dirtyKeys = Set<String>()
     private(set) var error: String?
 
     /// Creates a main-actor review draft cache backed by the supplied directory, loading values lazily.
@@ -43,6 +44,7 @@ final class EvaluationReviewDraftStore {
     /// Updates the session cache and replaces this key's pending write with a 400 ms debounce task.
     func update(_ draft: Draft, for key: String) {
         values[key] = draft
+        dirtyKeys.insert(key)
         tasks[key]?.cancel()
         tasks[key] = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
@@ -53,10 +55,11 @@ final class EvaluationReviewDraftStore {
     /// Cancels the key's timer and atomically writes its cached draft, retaining the in-memory value and error on failure.
     func flush(_ key: String) {
         tasks[key]?.cancel(); tasks[key] = nil
-        guard let value = values[key] else { return }
+        guard dirtyKeys.contains(key), let value = values[key] else { return }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try CanonicalJSON.data(for: value).write(to: url(for: key), options: .atomic)
+            dirtyKeys.remove(key)
             error = nil
         } catch { self.error = "Unfinished review is retained in this session but could not be saved: \(error.localizedDescription)" }
     }
@@ -68,18 +71,21 @@ final class EvaluationReviewDraftStore {
         let url = url(for: key)
         if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
         values[key] = nil
+        dirtyKeys.remove(key)
         error = nil
     }
 
-    /// Flushes every cached draft, including earlier failed writes, and retains the first encountered error.
-    func flushPendingDrafts() {
+    /// Retry unsaved keys even after their timers fired. Cached reads and old read errors cannot veto quitting.
+    @discardableResult
+    func flushPendingDrafts() -> Bool {
+        guard !dirtyKeys.isEmpty else { return true }
         var firstError: String?
-        // Include drafts whose earlier write failed after its timer was removed.
-        for key in Array(values.keys).sorted() {
+        for key in dirtyKeys.sorted() {
             flush(key)
             firstError = firstError ?? error
         }
         error = firstError
+        return dirtyKeys.isEmpty
     }
 
     /// Returns the JSON file path for a draft key in this store's directory.

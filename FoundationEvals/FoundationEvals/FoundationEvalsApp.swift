@@ -267,7 +267,7 @@ private final class FoundationEvalsAppDelegate: NSObject, NSApplicationDelegate 
         guard !isTerminating else { return .terminateLater }
         guard runtime.persistAuthoredDraftsForTermination() else {
             let alert = NSAlert()
-            alert.messageText = "Your draft could not be saved"
+            alert.messageText = "Your \(runtime.unsavedDraftKind ?? "draft") could not be saved"
             alert.informativeText = "Intents will stay open to preserve your edits. Check the draft’s error and storage access, then retry quitting."
             alert.addButton(withTitle: "Keep editing")
             alert.runModal()

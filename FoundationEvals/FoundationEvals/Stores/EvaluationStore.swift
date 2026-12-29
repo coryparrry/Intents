@@ -101,6 +101,8 @@ final class EvaluationStore {
     }
     @ObservationIgnored lazy var reviewDrafts = EvaluationReviewDraftStore(directory: supportDirectory.appending(path: "ReviewDrafts"))
     @ObservationIgnored private var pendingPromptEdits: [UUID: String] = [:]
+    // A revision-bound draft can be the last durable editor state even when it differs from the canonical suite.
+    @ObservationIgnored private var persistedEditorDraft: EvaluationSuite?
     @ObservationIgnored private var draftSaveTask: Task<Void, Never>?
     @ObservationIgnored private var draftSaveGeneration: UInt64 = 0
     @ObservationIgnored private let onDeviceContextSizes = ModelContextSizeCache()
@@ -315,6 +317,7 @@ final class EvaluationStore {
         judgeConnections = loadedJudgeConnections.connections
         suite = initialSuite
         draftSuite = loadedDraft.suite ?? initialSuite
+        persistedEditorDraft = loadedDraft.suite
         runs = loadedRuns.runs
         latestRunHistorySequence = max(restoredHistorySequence, recovery.run?.historySequence ?? 0,
                                        recovery.pending?.completedRun?.historySequence ?? 0)
@@ -759,6 +762,7 @@ final class EvaluationStore {
             try CanonicalJSON.data(for: draft).write(to: draftSuiteURL, options: .atomic)
             suite = renamed
             draftSuite = renamedDraft
+            persistedEditorDraft = renamedDraft
             draftSaveFailed = false
             latestJudgeCheck = nil
         } catch {
@@ -876,6 +880,7 @@ final class EvaluationStore {
         let previousIsRunning = isRunning
         let previousLiveResponse = liveResponse
         let previousDraftSaveFailed = draftSaveFailed
+        let previousPersistedDraft = persistedEditorDraft
         do {
             selectedProjectID = projectID
             selectedSuiteID = suiteID
@@ -895,6 +900,7 @@ final class EvaluationStore {
             selectedSuiteID = previousSuiteID
             suite = previousSuite
             draftSuite = previousDraft
+            persistedEditorDraft = previousPersistedDraft
             runs = previousRuns
             suiteLocalState = previousLocalState
             latestJudgeCheck = previousJudgeCheck
@@ -1024,6 +1030,7 @@ final class EvaluationStore {
         suite = canonical
         latestJudgeCheck = nil
         draftSuite = draft.suite ?? canonical
+        persistedEditorDraft = draft.suite
         runs = loadedRuns.runs
         latestRunHistorySequence = max(latestRunHistorySequence, recovery.run?.historySequence ?? 0,
                                        recovery.pending?.completedRun?.historySequence ?? 0)
@@ -3206,6 +3213,7 @@ final class EvaluationStore {
             suite = blank
             latestJudgeCheck = nil
             draftSuite = blank
+            persistedEditorDraft = nil
         } catch {
             var rollbackErrors: [String] = []
             do { try restoreFile(previousCatalogFile) }
@@ -3517,8 +3525,22 @@ final class EvaluationStore {
         draftSaveTask = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(350)) }
             catch { return }
-            self?.saveSuite()
+            self?.saveEditorIfNeeded()
         }
+    }
+
+    /// Flush only edits at an autosave or quit boundary. A valid fallback draft is enough to reopen the editor.
+    /// Never republish a clean definition to a linked repository simply because a scene lost focus.
+    @discardableResult
+    func saveEditorIfNeeded() -> Bool {
+        guard !pendingPromptEdits.isEmpty || draftSuite != (persistedEditorDraft ?? suite) else {
+            draftSaveTask?.cancel()
+            draftSaveTask = nil
+            if isDraftSavePending { isDraftSavePending = false }
+            return true
+        }
+        _ = saveSuite()
+        return !draftSaveFailed
     }
 
     /// Awaits pending autosaves until the captured generation completes without a replacement.
@@ -3598,6 +3620,7 @@ final class EvaluationStore {
                 suite: draftSuite
             )
             try CanonicalJSON.data(for: record).write(to: draftSuiteURL, options: .atomic)
+            persistedEditorDraft = draftSuite
             draftSaveFailed = false
             if let fallbackNotice { notice = fallbackNotice }
         } catch {
@@ -3641,7 +3664,7 @@ final class EvaluationStore {
         await task?.value
         _ = await featureTask?.result
         await judgingTask?.value
-        _ = saveSuite()
+        saveEditorIfNeeded()
     }
 
     /// Closes new execution admission, flushes review drafts, and requests reassessment and run cancellation.
@@ -4704,6 +4727,7 @@ final class EvaluationStore {
             throw EvaluationStoreError.persistence(error.localizedDescription)
         }
 
+        if candidate == draftSuite || canonicalChanged { persistedEditorDraft = nil }
         guard FileManager.default.fileExists(atPath: draftSuiteURL.path) else { return }
         if candidate == draftSuite {
             do {
@@ -5215,6 +5239,7 @@ final class EvaluationStore {
         draftSuite = previousDraft
         do {
             try restoreFile(fileSnapshot)
+            persistedEditorDraft = fileSnapshot.data.flatMap { try? CanonicalJSON.decode(SuiteDraftRecord.self, from: $0).suite }
         } catch {
             throw EvaluationStoreError.persistence(
                 "\(failureMessage) Draft rollback also failed: \(error.localizedDescription)"
@@ -5258,6 +5283,7 @@ final class EvaluationStore {
         return CandidateAdoptionSnapshot(
             suite: suite,
             draft: draftSuite,
+            persistedEditorDraft: persistedEditorDraft,
             workspace: workspace,
             notice: notice,
             draftSaveFailed: draftSaveFailed,
@@ -5300,6 +5326,7 @@ final class EvaluationStore {
         }
         suite = snapshot.suite
         draftSuite = snapshot.draft
+        persistedEditorDraft = snapshot.persistedEditorDraft
         workspace = snapshot.workspace
         notice = snapshot.notice
         draftSaveFailed = snapshot.draftSaveFailed
@@ -5878,6 +5905,7 @@ private struct PersistedFileSnapshot {
 private struct CandidateAdoptionSnapshot {
     let suite: EvaluationSuite
     let draft: EvaluationSuite
+    let persistedEditorDraft: EvaluationSuite?
     let workspace: EvaluationWorkspaceCatalog
     let notice: String?
     let draftSaveFailed: Bool

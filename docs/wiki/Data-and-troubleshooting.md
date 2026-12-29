@@ -8,6 +8,10 @@ Intents saves projects, suites, imported files, and run history under `~/Library
 
 **Export Run as JSON** saves a copy of one run. Read the file before you share it.
 
+On a normal quit, Intents tries to save pending edits to suites, unfinished reviews, Siri conversations and batch reviews. If a write fails, the alert identifies the draft and keeps the app open. Check disk space and write access, then try quitting again. An incomplete suite can reopen as a local draft while the last valid suite stays intact. Force Quit and loss of power can still lose pending edits.
+
+The prompt check on Overview is temporary. Save it as a suite or export a Swift test before changing projects or quitting if you need the inputs again. Neither action adds those replies to run history.
+
 Deleting a run removes its saved results and trace. **Start from Scratch** can reset a suite, clear its runs and traces, or do both. The app cannot undo these actions. Before a reset, back up the Application Support data or export the evidence that you need.
 
 ## Back up and restore a complete workspace
