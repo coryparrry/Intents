@@ -172,3 +172,11 @@ timeout 1500 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.
 ```
 
 The full diff routes to all native tests, four hosted UI groups, the portable suites, the SDK consumer, ProductionEvals, 29 Python suites and two macOS Python suites. After the enrollment and route changes, 406 selected tests passed. The final local baseline checked documentation on 3,117 of 3,117 functions including 131 of 131 changed functions. ShellCheck, Python example compilation, JavaScript syntax, style consistency, 43 website tests and whitespace checks all passed. The portable and ProductionEvals inputs remain unchanged. The figures above use Xcode’s top-level test counts. The 13 enrollment cases are parameter combinations across four tests.
+
+## First window before any commands
+
+The independent plan reviewer plan_gate accepted criterion 12 with the combined intent, specification and plan at aceecb245a491ca749ef108328c6808359698d25 against 0b936f521109bde0d3d02e96e440ba86e4842201 at 14:30 UTC under the delegated Plan gate. The reviewer confirmed 26 launch sites in eight suites and requested an assertion before activation or menu navigation.
+
+The isolated standalone Debug app produced a fresh workspace and remained alive with no workspace window in both foreground and background. The existing check for a process would have passed. With the original EvaluationReviewUITests arguments it created the correct workspace file but exposed zero normal windows and zero accessibility windows. The launch-only probe used a new disposable directory and ignored restoration. It selected only the new process by bundle, PID and explicit storage argument. No user input was synthesized. The new hosted test requires an actual, usable Overview before requesting any navigation. The local evidence is from the running app, not a local XCUITest session.
+
+In a minimal SwiftUI example with the same data-driven WindowGroup, removing the custom New command or changing the window type was unnecessary. With the same following arguments, passing the bare connector switch or a different bare option produced zero visible windows. Giving the switch an explicit value or using just a paired storage option produced one. No change to the app scene or ordinary launch policy is warranted by these observations.
