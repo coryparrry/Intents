@@ -130,6 +130,22 @@ struct EditorPerformanceTests {
         #expect(!store.draftSaveFailed)
     }
 
+    /// Undoing an unsaved edit should restore the saved status without requiring write access.
+    @Test func undoAfterFailedAutosaveRestoresCleanStatus() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        let location = suiteDirectory(store, in: directory)
+        try FileManager.default.moveItem(at: location, to: directory.appending(path: "Retained"))
+        try Data("Unavailable".utf8).write(to: location)
+        store.draftSuite.name = "Cannot save"
+        try #require(!store.saveEditorIfNeeded() && store.draftSaveFailed)
+        store.draftSuite.name = store.suite.name
+        #expect(store.saveEditorIfNeeded())
+        #expect(!store.draftSaveFailed)
+        #expect(!store.isDraftSavePending)
+    }
+
     @Test func resetCannotBeOverwrittenByPendingAutosave() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
