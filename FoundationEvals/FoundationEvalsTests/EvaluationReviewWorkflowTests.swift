@@ -972,7 +972,8 @@ struct EvaluationReviewWorkflowTests {
     }
 }
 
-private struct ReviewFixture {
+/// Shared source and assessment builder for review and judge enrollment tests.
+struct ReviewFixture {
     var suite: EvaluationSuite
     var run: EvaluationRun
     var sample: EvaluationReviewSample {
