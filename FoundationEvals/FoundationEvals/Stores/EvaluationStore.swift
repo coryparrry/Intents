@@ -925,11 +925,9 @@ final class EvaluationStore {
         }
     }
 
-    /// Attempts a canonical save or durable draft save before leaving the current workspace.
-    /// Throws only when the draft could not be preserved, so an incomplete but saved draft may be left safely.
+    /// Preserve changed content before leaving without republishing an unchanged repository definition.
     private func preserveCurrentDraftBeforeWorkspaceChange() throws {
-        _ = saveSuite()
-        guard !draftSaveFailed else {
+        guard saveEditorIfNeeded() else {
             throw EvaluationStoreError.persistence("The current suite draft could not be saved before switching workspaces.")
         }
     }
@@ -3529,14 +3527,16 @@ final class EvaluationStore {
         }
     }
 
-    /// Flush only edits at an autosave or quit boundary. A valid fallback draft is enough to reopen the editor.
-    /// Never republish a clean definition to a linked repository simply because a scene lost focus.
+    /// Merge buffered prompts first so a quick Undo also counts as clean. An incomplete draft on disk is durable.
+    /// Keep explicit save and run requests separate because they require canonical validation.
     @discardableResult
     func saveEditorIfNeeded() -> Bool {
-        guard !pendingPromptEdits.isEmpty || draftSuite != (persistedEditorDraft ?? suite) else {
+        applyPendingPromptEdits()
+        guard draftSuite != (persistedEditorDraft ?? suite) else {
             draftSaveTask?.cancel()
             draftSaveTask = nil
             if isDraftSavePending { isDraftSavePending = false }
+            if draftSaveFailed && workspacePersistenceBlocker == nil { draftSaveFailed = false }
             return true
         }
         _ = saveSuite()
@@ -5108,8 +5108,7 @@ final class EvaluationStore {
     /// Flushes a scheduled suite save and throws when neither canonical content nor a local draft could be preserved.
     private func flushPendingSuiteSave() throws {
         guard isDraftSavePending else { return }
-        _ = saveSuite()
-        if draftSaveFailed {
+        guard saveEditorIfNeeded() else {
             throw EvaluationStoreError.persistence("Save the local draft before applying another change.")
         }
     }

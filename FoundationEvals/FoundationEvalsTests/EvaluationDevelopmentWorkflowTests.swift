@@ -2411,18 +2411,21 @@ struct EvaluationDevelopmentWorkflowTests {
         #expect(EvaluationStore(supportDirectory: directory).run(with: current.id) == nil)
     }
 
+    /// Fail the catalog write selecting the destination, whether or not an edited source needed a save first.
     @MainActor
-    @Test func failedWorkspaceSwitchRestoresPendingSaveOwnership() async throws {
+    @Test(arguments: [false, true])
+    func failedWorkspaceSwitchRestoresPendingSaveOwnership(editedSource: Bool) async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        var failPostLoadCatalogWrite = false
-        var switchCatalogWrites = 0
+        var failSelection: UUID?
+        var switchCatalogWrites: [UUID] = []
         let store = EvaluationStore(
             supportDirectory: directory,
             workspaceCatalogWriter: { catalog, supportDirectory in
-                if failPostLoadCatalogWrite {
-                    switchCatalogWrites += 1
-                    if switchCatalogWrites == 2 { throw CocoaError(.fileWriteNoPermission) }
+                if let failSelection,
+                   let selected = catalog.projects.first(where: { $0.id == catalog.selectedProjectID })?.selectedSuiteID {
+                    switchCatalogWrites.append(selected)
+                    if selected == failSelection { throw CocoaError(.fileWriteNoPermission) }
                 }
                 try EvaluationWorkspacePersistence.save(catalog, in: supportDirectory)
             }
@@ -2455,11 +2458,13 @@ struct EvaluationDevelopmentWorkflowTests {
         #expect(FileManager.default.fileExists(
             atPath: destinationDirectory.appending(path: "pending-completed-runs.json").path
         ))
-        failPostLoadCatalogWrite = true
+        if editedSource { store.draftSuite.name = "Preserve this edit" }
+        failSelection = destinationSuiteID
         #expect(throws: EvaluationStoreError.self) {
             try store.switchSuite(id: destinationSuiteID)
         }
-        #expect(switchCatalogWrites >= 2)
+        let expectedWrites = (editedSource ? [sourceSuiteID] : []) + [destinationSuiteID, sourceSuiteID]
+        #expect(switchCatalogWrites == expectedWrites)
         #expect(store.selectedSuiteID == sourceSuiteID)
         #expect(!store.hasUnsavedCompletedRun)
 
@@ -2470,6 +2475,17 @@ struct EvaluationDevelopmentWorkflowTests {
         #expect(!FileManager.default.fileExists(
             atPath: destinationDirectory.appending(path: "Runs/\(runID.uuidString).json").path
         ))
+
+        // Relaunch deliberately retries snapshot saves across all suites, after the source-only retry above.
+        let reopened = EvaluationStore(supportDirectory: directory)
+        #expect(reopened.selectedSuiteID == sourceSuiteID)
+        if editedSource { #expect(reopened.suite.name == "Preserve this edit") }
+        #expect(!reopened.runs.contains { $0.id == runID })
+        #expect(reopened.run(with: runID)?.suiteID == destinationSuiteID)
+        let saved = try CanonicalJSON.decode(EvaluationRun.self, from: Data(
+            contentsOf: destinationDirectory.appending(path: "Runs/\(runID.uuidString).json")
+        ))
+        #expect(saved.id == runID && saved.suiteID == destinationSuiteID)
     }
 
     @MainActor
