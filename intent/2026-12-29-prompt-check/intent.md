@@ -11,3 +11,5 @@ The production review uncovered an additional risk to authored work. If local st
 A developer returning to a saved failure needs to act on the reply they are reading. An eligible failed exact-text result should open as a temporary check from its original inputs. An AI judgment needs a link to a human correction tied to that individual reply. Repeated samples must be distinguishable. The automated assessment and saved inputs remain intact.
 
 When someone on the project has already identified a bad automated pass, the saved report and its approval and release views should bring that disagreement back to the developer's attention. A developer should be able to find the corrected replies directly without reading each one again.
+
+A corrected reply can also serve as a known-good example when testing a judge. The developer needs to know when those decisions differ. Prevent a second correction from quietly teaching the judge two different expectations for the same reply and assessment. Preserve prior evidence until its owner explicitly removes a judge example.
