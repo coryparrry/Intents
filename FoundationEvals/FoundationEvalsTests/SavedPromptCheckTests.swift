@@ -99,6 +99,22 @@ struct SavedPromptCheckTests {
             ("prepared bytes", { $0.results[0].effectivePrompt = "Cafe\u{301}" }),
             ("definition", { $0.suiteDefinition?.instructions = "Changed" }),
             ("duplicate", { $0.results.append(base.results[0]) }),
+            ("repeated slot", {
+                var copy = base.results[0]
+                copy.id = UUID()
+                $0.results.append(copy)
+            }),
+            ("unplanned repetition", { $0.results[0].repetition = 4 }),
+            ("different context", { $0.results[0].judgeSubjectContext?.entries = [.init(role: "user", content: "Older message")] }),
+            ("different instructions", { $0.results[0].judgeSubjectContext?.subjectInstructions = "Another request" }),
+            ("tool evidence", { $0.results[0].judgeToolEvidence = .init(text: "Tool result") }),
+            ("history", { $0.results[0].featureTrace?.conversation?.historyEntryCountBeforeFinal = 1 }),
+            ("turn identifier", { $0.results[0].featureTrace?.conversation?.turns[0].id = UUID() }),
+            ("turn prompt", { $0.results[0].featureTrace?.conversation?.turns[0].prompt = "Cafe\u{301}" }),
+            ("turn input", { $0.results[0].featureTrace?.conversation?.turns[0].effectivePrompt = "Changed" }),
+            ("turn answer", { $0.results[0].featureTrace?.conversation?.turns[0].response = "Another answer" }),
+            ("turn error", { $0.results[0].featureTrace?.conversation?.turns[0].errorMessage = "Failed" }),
+            ("unverified turn", { $0.results[0].featureTrace = nil }),
             ("duplicate case", { $0.plannedCases?.append(contentsOf: base.plannedCases ?? []) }),
             ("missing case", { $0.suiteDefinition?.cases = [] }),
             ("ambiguous assessment", { $0.selectedAssessmentID = UUID() }),
@@ -129,11 +145,17 @@ struct SavedPromptCheckTests {
         try PromptCheckInput.Save(project: store.selectedProjectID, input: input).create(name: "Café", in: store)
         let suite = store.suite
         let value = try #require(suite.cases.first)
-        let sample = EvaluationSampleResult(caseID: value.id, caseName: value.name, repetition: 1,
+        var sample = EvaluationSampleResult(caseID: value.id, caseName: value.name, repetition: 1,
             prompt: value.prompt, effectivePrompt: value.prompt, expected: value.expected, response: "Paris.",
             responseWasCaptured: true, status: .failed, score: nil, rationale: "Exact mismatch", durationMilliseconds: 1,
             usage: .init(), judgeDurationMilliseconds: nil, judgeUsage: nil,
             errorCategory: nil, errorMessage: nil, judgeErrorCategory: nil, judgeErrorMessage: nil)
+        sample.featureTrace = .init(conversation: .init(turns: [
+            .init(id: value.id, kind: .evaluation, prompt: sample.prompt, effectivePrompt: sample.effectivePrompt,
+                  response: sample.response, durationMilliseconds: 1, usage: .init())
+        ]))
+        sample.judgeSubjectContext = .init(subjectInstructions: suite.instructions)
+        sample.judgeToolEvidence = .init(text: nil)
         let run = EvaluationRun(id: UUID(), suiteID: suite.id, suiteName: suite.name, suiteVersion: suite.version,
             instructions: suite.instructions, criteria: suite.criteria, scoringMode: .exactMatch, repetitions: suite.repetitions,
             judgePromptVersion: nil, judgePassingScore: nil, plannedSampleCount: 1, plannedCases: suite.cases,
