@@ -23,3 +23,5 @@ The independent plan reviewer accepted the revised intent, specification and pla
 Before the shutdown repair the focused six-suite run reported 69 passes and four failures. Buffered edits and failed review notes did not prevent shutdown, a recovered incomplete draft was written again despite unavailable storage, and closing a clean linked editor recreated a removed repository definition. All four used isolated files. The existing sidebar selection probe passed independently with four Xcode runtime warnings. Both full native runs recorded the same warnings.
 
 The same six suites passed all 73 tests after the repair. Xcode reported zero runtime warnings. The tests now check the draft type in the alert and the absence of a repository write on a clean scheduled save as well as on quit.
+
+Additional probes against 4b56da2e2 caught two failures in the same scope. A deleted definition was re-created both after undoing a buffered edit and when saving a different suite from Overview. A failed save warning also survived undo back to the saved content. Both arguments of cleanEditorDoesNotRepublishWhenLeaving and the separate status test failed. The other 73 tests passed.
