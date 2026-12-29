@@ -775,6 +775,9 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(warning.waitForExistence(timeout: 5))
         let corrected = app.radioButtons["Corrected"]
         XCTAssertTrue(corrected.waitForExistence(timeout: 5))
+        let search = app.textFields["Search results"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.scrollViews["Run report scroll"].frame.contains(search.frame))
         corrected.click()
         XCTAssertTrue(app.staticTexts["Only the second reply."].waitForExistence(timeout: 5))
         app.buttons["Approve as baseline"].click()
