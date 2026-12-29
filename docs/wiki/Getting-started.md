@@ -38,6 +38,8 @@ In the [development build](../../README.md#build-from-source), open **Overview**
 
 **Save as suite…** creates a named test in the current project. Run it there to start a saved history. Both actions work before running a check. Leaving Overview stops unfinished requests. Switching projects or quitting clears the temporary check and replies.
 
+When a saved exact-text run fails, select the failed reply in **Report**. Use [**Recheck prompt…**](Runs-and-results.md#work-from-one-failed-reply) to try its original text on Overview without changing the suite.
+
 ## Run your first test with inline guidance
 
 In the [development build](../../README.md#build-from-source), choose **Overview → Start tutorial**. The 1.8.0 installer predates these guides. In Playground, the instructions sit beside the controls you’ll use. The pointer highlights the current field or action. A guide never starts a request or creates a suite for you.

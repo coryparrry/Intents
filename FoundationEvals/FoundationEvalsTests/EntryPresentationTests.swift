@@ -63,29 +63,35 @@ struct EntryPresentationTests {
             ("Discovery", AnyView(ProjectDiscoveryView(model: discovery, store: store)))
         ]
         for (name, screen) in screens {
-            let host = NSHostingView(rootView: screen
-                .frame(width: bounds.width, height: bounds.height, alignment: .topLeading)
-                .background(WorkspaceStyle.detailBackground)
-                .environment(\.colorScheme, dark ? .dark : .light))
-            let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: bounds.width, height: bounds.height),
-                                  styleMask: [.borderless], backing: .buffered, defer: false)
-            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            window.isReleasedWhenClosed = false
-            window.contentView = host
-            defer { window.orderOut(nil); window.contentView = nil }
-            try #require(NSScreen.screens.allSatisfy { !$0.frame.intersects(window.frame) })
-            window.orderBack(nil)
-            host.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(100))
-            window.displayIfNeeded()
-            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.layoutSubtreeIfNeeded()
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            let png = try #require(bitmap.representation(using: .png, properties: [:]))
-            #expect(png.count > 4_000)
-            Attachment.record(png, named: "\(name)-\(dark ? "dark" : "light").png")
+            try await Self.capture(screen, named: name, dark: dark, bounds: bounds)
         }
         #expect(store.suite == original && store.runs.isEmpty)
+    }
+
+    /// Capture the actual native content in a private, off-screen window at the requested size.
+    static func capture(_ screen: some View, named name: String, dark: Bool = false,
+                        bounds: NSRect = NSRect(x: 0, y: 0, width: 680, height: 660)) async throws {
+        let host = NSHostingView(rootView: screen
+            .frame(width: bounds.width, height: bounds.height, alignment: .topLeading)
+            .background(WorkspaceStyle.detailBackground)
+            .environment(\.colorScheme, dark ? .dark : .light))
+        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: bounds.width, height: bounds.height),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.orderOut(nil); window.contentView = nil }
+        try #require(NSScreen.screens.allSatisfy { !$0.frame.intersects(window.frame) })
+        window.orderBack(nil)
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+        window.displayIfNeeded()
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.layoutSubtreeIfNeeded()
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        let png = try #require(bitmap.representation(using: .png, properties: [:]))
+        #expect(png.count > 4_000)
+        Attachment.record(png, named: "\(name)-\(dark ? "dark" : "light").png")
     }
 
     /// Deliver the default button click to the sheet in an isolated window. Failures must stay in the sheet.

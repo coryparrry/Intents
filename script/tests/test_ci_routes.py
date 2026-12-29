@@ -287,6 +287,16 @@ class CoverageTests(unittest.TestCase):
             self.assertIn("FoundationEvalsUITests/EvaluationReviewUITests",
                           [test for group in matrix for test in group["tests"]])
 
+    def test_judgment_edits_retain_report_and_review_ui(self):
+        """Keep the report, selected reply, temporary check and correction menu covered together."""
+        for source in ("Views/RunWorkflowPanel.swift", "Views/JudgmentCorrectionView.swift",
+                       "Models/SavedPromptCheck.swift", "Views/RecheckPromptButton.swift",
+                       "Views/RunDetailView.swift", "Models/JudgmentTarget.swift"):
+            matrix = routes.coverage([routes.APP + source])["ui_matrix"]
+            tests = [test for group in matrix for test in group["tests"]]
+            self.assertIn("FoundationEvalsUITests/EvaluationReviewUITests", tests)
+            self.assertTrue(any("FoundationEvalsRunLifecycleUITests" in test for test in tests))
+
     def test_settings_controllers_still_compile_ui_test_bundle(self):
         for source in (
             "MCP/Installer/MCPSettingsController.swift",
