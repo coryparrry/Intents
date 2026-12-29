@@ -518,6 +518,11 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Run the saved case"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.textViews["Case prompt"].waitForExistence(timeout: 5))
         try await captureTutorial("Saved case", in: app)
+        for control in ["Pause tutorial", "Tutorials"] {
+            let button = app.buttons[control]
+            XCTAssertTrue(button.isHittable && window.frame.contains(button.frame),
+                          "Saving should keep \(control) inside the window")
+        }
         tryPlaygroundAction("Pause tutorial", in: app)
         tryPlaygroundAction("Tutorials", in: app)
         let search = app.textFields["Search tutorials"]
@@ -581,6 +586,8 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(original.contains("Lyon"))
         let overview = sidebarDestination("Sidebar overview", in: app)
         overview.click()
+        let recorded = app.buttons["Recorded example"]
+        XCTAssertTrue(recorded.waitForExistence(timeout: 5) && recorded.isHittable)
         tryPlaygroundAction("Recorded example", in: app)
         let edit = app.descendants(matching: .any)["Debugger reduced edit"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
