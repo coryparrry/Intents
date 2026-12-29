@@ -150,6 +150,17 @@ struct PromptToolsTests {
         #expect(lines.last?.hasPrefix("Free \((now + 5400).formatted())") == true)
     }
 
+    /// Preserve literal query characters without letting them override the edition or destination.
+    @Test(arguments: ["railways", "C++", "a&gl=US", "Été #1", "50% off"])
+    func newsEdition(_ topic: String) throws {
+        let url = try #require(PromptToolNetwork.newsURL(topic))
+        let parts = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        #expect(parts.host == "news.google.com" && parts.path == "/rss/search")
+        #expect(parts.percentEncodedQuery?.contains("+") == false)
+        #expect(parts.queryItems == [URLQueryItem(name: "q", value: topic), URLQueryItem(name: "hl", value: "en-GB"),
+                                     URLQueryItem(name: "gl", value: "GB"), URLQueryItem(name: "ceid", value: "GB:en")])
+    }
+
     /// A query without an edition redirects. Verify the real service only under explicit network opt-in.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["INTENTS_NEWS_LIVE"] == "1"))
     func newsWithoutRedirect() async throws {

@@ -30,3 +30,5 @@ The reader limits are deliberate. Files and Photos scan at most 5,000 entries. C
 ## Live news regression
 
 The first live lookup after the synthetic probes used only the public topic railways. The runner returned “News search unavailable.” The unqualified RSS address returned HTTP 302. The same query with explicit English UK edition parameters returned HTTP 200 and XML in a header check. Keep the redirect refusal. Reproduce with the opt-in newsWithoutRedirect case and the isolated probe. No private data was sent.
+
+After the failing test checkpoint df2e13841, the same isolated adapter probe returned **10 headlines** using an explicit UK edition. No redirect was followed and no headline content retained. The fixed edition avoids inferring the owner's location. Added deterministic URL checks for special characters and edition selection.

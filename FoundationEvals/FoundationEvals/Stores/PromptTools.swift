@@ -14,7 +14,7 @@ enum PromptTool: String, Codable, CaseIterable, Sendable {
         case .reminders: ("findReminders", "Find open reminders. Use 'overdue', an empty query for all, or a title keyword.", "Overdue · Return library books")
         case .files: ("findFiles", "Find files by keyword, newest modification first.", "Invoice June.pdf · modified 2026-06-01\nInvoice May.pdf · modified 2026-05-01")
         case .location: ("currentLocation", "Get approximate latitude and longitude. Use an empty query.", "51.50, -0.12")
-        case .web: ("searchNews", "Find recent Google News headlines by topic.", "City Gazette · New rail line opens")
+        case .web: ("searchNews", "Find recent Google News UK headlines by topic.", "City Gazette · New rail line opens")
         case .custom: ("lookupOrder", "Check an order by order number.", "Order 123 · Shipped")
         }
     }

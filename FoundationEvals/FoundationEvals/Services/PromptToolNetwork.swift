@@ -15,12 +15,7 @@ enum PromptToolNetwork {
             try Task.checkCancellation()
             return try await EvaluationLocalHTTPToolClient().post(body: data, to: url)
         }
-        var components = URLComponents()
-        components.scheme = "https"
-        components.host = "news.google.com"
-        components.path = "/rss/search"
-        components.queryItems = [.init(name: "q", value: query)]
-        guard kind == .web, let url = components.url else { throw PromptToolError("Invalid news request.") }
+        guard kind == .web, let url = newsURL(query) else { throw PromptToolError("Invalid news request.") }
         guard await approve("https://news.google.com/rss/search", query) else { throw denied }
         try Task.checkCancellation()
         let session = EvaluationHTTPPolicy.isolatedSession(timeout: 15)
@@ -33,6 +28,19 @@ enum PromptToolNetwork {
             data.append(byte)
         }
         return try Headlines.parse(data)
+    }
+
+    /// Preserve the exact approved topic and select a fixed edition without sharing location.
+    static func newsURL(_ query: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = "news.google.com"
+        components.path = "/rss/search"
+        // Request an explicit edition to avoid the locale-selection redirect.
+        components.queryItems = [.init(name: "q", value: query), .init(name: "hl", value: "en-GB"),
+                                 .init(name: "gl", value: "GB"), .init(name: "ceid", value: "GB:en")]
+        components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return components.url
     }
 
     /// Collect plain headline text only, ignoring embedded links and HTML descriptions.

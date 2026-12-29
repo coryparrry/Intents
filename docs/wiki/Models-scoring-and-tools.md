@@ -68,7 +68,7 @@ Choose **Real** and enable only the sources needed. Confirm each run and grant m
 | Reminders | Open reminders by title or `overdue`, with due dates. |
 | Files | Matching filenames and modification dates under the selected folder, newest first, up to 5,000 entries. Hidden files, packages and links are skipped. |
 | Location | Approximate latitude and longitude rounded to two decimals. |
-| Web | Google News headlines matching a topic. Internet access is required. |
+| Web | Google News UK headlines matching a topic. Internet access is required. |
 | Custom | A named function with a description and a single string argument. A trusted local HTTP service receives a JSON POST such as `{"query":"123"}` and returns UTF-8 text. |
 
 Results are capped at ten entries and 2 KiB per lookup. Calendar and Reminders require full macOS access for reads. The built-in readers do not modify records. Use System Settings → Privacy & Security to review permissions. Web and Custom each run alone in real mode. Review the exact query and destination before approving each request. A custom service at `http://127.0.0.1:PORT/path` can perform actions, so only connect a trusted read-only handler. Stopping cannot retract a sent request.
