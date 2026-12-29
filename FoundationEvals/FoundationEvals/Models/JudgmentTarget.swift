@@ -57,7 +57,15 @@ struct JudgmentTarget: Identifiable {
 
     /// Corrections are append-only, separate from automatic scores and specific to the displayed assessment.
     func latest(in state: EvaluationSuiteLocalState) -> EvaluationHumanCorrection? {
-        state.humanCorrections.last { $0.runID == runID && $0.assessmentID == assessmentID && $0.sampleID == id }
+        let last = state.humanCorrections.last { $0.runID == runID && $0.assessmentID == assessmentID && $0.sampleID == id }
+        return matching(last)
+    }
+
+    /// Require the original score as well as the identifiers when projecting local notes onto saved evidence.
+    fileprivate func matching(_ note: EvaluationHumanCorrection?) -> EvaluationHumanCorrection? {
+        guard let note, note.runID == runID, note.assessmentID == assessmentID, note.sampleID == id,
+              note.originalStatus == judgment.status, note.originalScore == judgment.score else { return nil }
+        return note
     }
 
     /// Share the reason for ineligibility between the correction sheet and the final write.
@@ -72,6 +80,50 @@ struct JudgmentTarget: Identifiable {
             return "Only an assessment using the current judge prompt can become a known-good judge check."
         }
         return nil
+    }
+}
+
+/// The latest local annotation per reply of the selected assessment. This never rescores a run.
+struct RunCorrections: Equatable {
+    struct Scope: Hashable {
+        let projectID: UUID
+        let suiteID: UUID
+        let runID: UUID
+        let assessmentID: UUID?
+    }
+
+    let scope: Scope
+    private(set) var byReply: [UUID: UUID] = [:]
+    private(set) var disputedPasses = 0
+
+    /// Follow append order, including when two corrections have the same timestamp. Visiting a report is read-only.
+    init(run: EvaluationRun, projectID: UUID, suiteID: UUID, state: EvaluationSuiteLocalState) {
+        scope = Scope(projectID: projectID, suiteID: suiteID, runID: run.id,
+                      assessmentID: run.selectedAssessmentID ?? run.selectedAssessment?.id)
+        guard run.suiteID == suiteID, let assessmentID = scope.assessmentID else { return }
+        var latest: [UUID: EvaluationHumanCorrection] = [:]
+        for note in state.humanCorrections where note.runID == run.id && note.assessmentID == assessmentID {
+            latest[note.sampleID] = note
+        }
+        guard !latest.isEmpty else { return }
+        for target in JudgmentTarget.choices(in: run, projectID: projectID) {
+            guard let note = target.matching(latest[target.id]) else { continue }
+            byReply[target.id] = note.id
+            if target.judgment.status == .passed && note.correctedStatus != .passed {
+                disputedPasses += 1
+            }
+        }
+    }
+
+    var disputeHeadline: String? {
+        guard disputedPasses > 0 else { return nil }
+        return disputedPasses == 1 ? "Review 1 disputed pass" : "Review \(disputedPasses) disputed passes"
+    }
+
+    /// Carry the disagreement into the existing decision text, without changing eligibility or the automatic verdict.
+    func decisionMessage(_ original: String) -> String {
+        guard let disputeHeadline else { return original }
+        return "\(disputeHeadline). Release checks still use the automated scores.\n\n\(original)"
     }
 }
 

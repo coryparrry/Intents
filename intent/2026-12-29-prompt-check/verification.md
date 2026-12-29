@@ -43,3 +43,35 @@ At cab3c24d8, twelve additional saved-run variations exposed offers on inconsist
 ## Disputed automatic passes
 
 The independent non-author plan_gate accepted the combined intent, specification and plan at 45a4ee7271ffdf30b37a1741b73b25170462a763 against 7352b286a80ef3d6e2d563e07431e7db2c3bc3f2 under the delegated planning gate at 2026-12-29 13:26 UTC. The separate holdout matched expected overall and requirement verdicts on 24 of 28 controls and included a false pass. Verify latest-correction precedence, mixed results and switching assessments with the same sample IDs. Keep approval and automatic policy results explicit. This warning is local and can only cover reviewed evidence.
+
+At 5f10faeed the fresh-store report still showed “All responses passed their checks” after the second of two automatic passes was marked unscored. The focused CI mapping test failed because editing the summary alone omitted EvaluationReviewUITests. After the change, 162 focused native tests passed with no skips or runtime warnings. The CI route modules passed all 76 tests. The full native pass with an expanded saved-report capture passed 1,206 tests and skipped five opt-in document campaigns, excluding the Core AI resources test. A visual inspection of the 665-point pane showed the search field overflowing to the right of Corrected. The layout needs another pass.
+
+## Frozen grading controls
+
+Each invocation of `EvaluationDocumentQualityTests/controlledAnswersHaveCorrectRequirementScores()` used its own output directory, the normal on-device scoring path and a checked-in fixture. All six invocations returned 65. Every expected control ID appeared once in its own set. Recomputing the status and sorted criterion pass flags from the evidence agreed with the harness's correctness flags. No model text, judge prompts or copied document data are included here.
+
+| Fixture | Disagreement |
+| --- | --- |
+| `pilot-v1`, repeated in fresh storage | Both times `wrong-member` returned the right overall decision but failed the second requirement in error. |
+| `corpus-v1` | The same attribution error, false failures on `source-match-correct` and `rollback-correct`, and no score for `rollback-wrong`. |
+| `holdout-v1` | A false pass for `read-only-omission`, a false failure for `cutoff-correct` and attribution errors for `rename-wrong-auditor` and `read-only-wrong-edit`. |
+| `generation-regressions-v3` | False passes on `repair-sync-protocol:6-wrong`, `repair-warehouse-runbook:8-wrong` and `v10-repair-editor-shortcuts:4-wrong`. False failure on `repair-editor-shortcuts:4-correct`. No score for `repair-retention-exceptions:6-correct`. |
+| `generation-followup-v1` | False passes on `v15-repair-booking-guide:7-wrong` and `v15-repair-editor-shortcuts:4-wrong`. |
+
+These checks used macOS 27.4 build 26D5036g on Apple silicon, Xcode 27.3 build 27C47, AFM 3 Core Advanced, 8,192 context tokens and greedy sampling. The document scorer and controls were unchanged across these runs. Pilot and main corpus checks preceded the saved-reply feature. Holdout and later controls preceded the disputed-pass presentation. They tested the document scorer directly. The release decision remains **hold**. See the [separate gates](../../docs/DOCUMENT_SUITE_QUALITY.md#review-and-qualification).
+
+For reproducibility, use the matching Debug test build and fresh absolute output and result paths. The test runner uses a new isolated workspace. The two variables removed below ensure there is no external judge. The additional opt-in generation and semantic checks have separate prerequisites. Per-control diagnostics were checked from `controls.jsonl` while the temporary outputs were available.
+
+```sh
+# Use a different name for each run. For example, pair holdout with holdout-v1.
+case_name=holdout
+fixture=holdout-v1
+timeout 1650 nice -n 10 env -u INTENTS_DOCUMENT_QUALITY_JUDGE_CONFIG -u TEST_RUNNER_INTENTS_DOCUMENT_QUALITY_JUDGE_CONFIG \
+  TEST_RUNNER_INTENTS_DOCUMENT_QUALITY_CORPUS="$PWD/Verification/Automation/Fixtures/DocumentQuality/$fixture.json" \
+  TEST_RUNNER_INTENTS_DOCUMENT_QUALITY_OUTPUT="$SCRATCH/$case_name" \
+  xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals \
+  -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" \
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test-without-building \
+  -only-testing:'FoundationEvalsTests/EvaluationDocumentQualityTests/controlledAnswersHaveCorrectRequirementScores()' \
+  -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/$case_name.xcresult"
+```

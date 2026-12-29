@@ -69,7 +69,7 @@ struct EntryPresentationTests {
     }
 
     /// Capture the actual native content in a private, off-screen window at the requested size.
-    static func capture(_ screen: some View, named name: String, dark: Bool = false,
+    static func capture(_ screen: some View, named name: String, dark: Bool = false, settle: Duration = .milliseconds(100),
                         bounds: NSRect = NSRect(x: 0, y: 0, width: 680, height: 660)) async throws {
         let host = NSHostingView(rootView: screen
             .frame(width: bounds.width, height: bounds.height, alignment: .topLeading)
@@ -84,7 +84,7 @@ struct EntryPresentationTests {
         try #require(NSScreen.screens.allSatisfy { !$0.frame.intersects(window.frame) })
         window.orderBack(nil)
         host.layoutSubtreeIfNeeded()
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: settle)
         window.displayIfNeeded()
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.layoutSubtreeIfNeeded()

@@ -79,11 +79,11 @@ UI_VIEW_GROUPS.update({
         "SpotlightSearchToolEditor", "PromptTextEditor",
     )},
     **{"Views/" + name + ".swift": {"runs"} for name in (
-        "SuiteResultsView", "RunReportSummary", "RunSummaryDashboard", "SuiteDashboardCards",
+        "SuiteResultsView", "RunSummaryDashboard", "SuiteDashboardCards",
         "SuiteExperimentsView", "DeveloperRunPresentation", "DeveloperDevicesView",
     )},
     **{path: {"runs", "traces", "review"} for path in (
-        "Views/RunDetailView.swift", "Views/RunWorkflowPanel.swift",
+        "Views/RunDetailView.swift", "Views/RunWorkflowPanel.swift", "Views/RunReportSummary.swift",
         "Models/JudgmentTarget.swift", "Views/JudgmentCorrectionView.swift",
         "Models/SavedPromptCheck.swift", "Views/RecheckPromptButton.swift",
     )},
