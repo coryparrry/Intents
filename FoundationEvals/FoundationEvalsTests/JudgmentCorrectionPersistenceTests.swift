@@ -182,6 +182,9 @@ struct JudgmentCorrectionPersistenceTests {
         #expect(restored.suiteLocalState.humanCorrections.count == 2)
         #expect(choices[0].latest(in: restored.suiteLocalState) == nil)
         #expect(choices[1].latest(in: restored.suiteLocalState)?.reason == edit.reason)
+        let report = RunReportPresentation(run: saved)
+        #expect(report.headline == "Review 1 disputed pass")
+        #expect(report.nextStep.contains("Corrected"))
         var alternate = choices[1].judgment
         alternate.id = UUID()
         assessment.id = UUID()
