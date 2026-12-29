@@ -1,0 +1,98 @@
+import Foundation
+import Testing
+@testable import FoundationEvals
+
+@MainActor struct CompatibilityTests {
+    private struct Evidence: Codable {
+        let projectID: UUID, judgedID: UUID, runID: UUID, assessmentID: UUID, sampleID: UUID
+        let reviewID: UUID, exampleIDs: [UUID], unfinishedID: UUID, attachmentID: UUID, interruption: UUID
+        let key: String
+        let linkedBytes: Data, image: Data
+    }
+
+    private struct Marker: Codable {
+        var summary: EvaluationActiveRun
+        var suite: EvaluationSuite
+        var results: [EvaluationSampleResult] = []
+    }
+
+    private func suiteDir(in root: URL, _ project: UUID, _ suite: UUID) -> URL {
+        EvaluationWorkspacePersistence.suiteDirectory(supportDirectory: root, projectID: project, suiteID: suite)
+    }
+
+    @Test func reopen() async throws {
+        let base = "$SCRATCH/Reopen/"
+        let leaf = try #require(ProcessInfo.processInfo.environment["INTENTS_REOPEN_CASE"])
+        try #require(leaf.range(of: #"^case[0-9]+$"#, options: .regularExpression) != nil)
+        let root = URL(filePath: base + leaf, directoryHint: .isDirectory)
+        let support = root.appending(path: "Support", directoryHint: .isDirectory)
+        let repository = root.appending(path: "Fixture", directoryHint: .isDirectory)
+        let evidenceURL = root.appending(path: "evidence.json")
+        let m = try JSONDecoder().decode(Evidence.self, from: Data(contentsOf: evidenceURL))
+        let active = suiteDir(in: support, m.projectID, m.unfinishedID)
+        let first = suiteDir(in: support, m.projectID, m.judgedID)
+        let originals = [active.appending(path: "suite-draft.json"), first.appending(path: "suite.json"),
+                         first.appending(path: "state.json"), first.appending(path: "Runs/\(m.runID.uuidString).json"),
+                         support.appending(path: "ReviewDrafts/\(m.key).json")]
+        let originalBytes = try originals.map { try Data(contentsOf: $0) }
+        let store = EvaluationStore(supportDirectory: support)
+        #expect(store.selectedProjectID == m.projectID && store.selectedSuiteID == m.unfinishedID)
+        #expect(store.suiteRecords.count == 2)
+        #expect(store.suite.cases.first?.prompt == "Reply READY" && store.draftSuite.cases.first?.prompt == "")
+        #expect(store.draftSuite.instructions == "Draft – preserve this line 🪴")
+        #expect(try store.attachmentData(id: m.attachmentID).data == m.image)
+        #expect(store.runs.count == 1 && store.runs.first?.id == m.interruption)
+        #expect(store.runs.first?.terminationReason == "interrupted")
+        #expect(!FileManager.default.fileExists(atPath: active.appending(path: "active-run.json").path))
+        try store.switchSuite(id: m.judgedID)
+        let linkedURL = try #require(EvaluationWorkspacePersistence.repositoryDefinitionURL(project: store.selectedProject, suite: store.selectedSuiteRecord))
+        var relation = FileManager.URLRelationship.other
+        try FileManager.default.getRelationship(&relation, ofDirectoryAt: repository, toItemAt: linkedURL)
+        try #require(relation == .contains)
+        #expect(try Data(contentsOf: linkedURL) == m.linkedBytes)
+        let run = try #require(store.runs.first)
+        #expect(store.runs.count == 1 && run.id == m.runID && run.selectedAssessment?.id == m.assessmentID)
+        #expect(run.subjectEvidence?.hasValidDigest == true)
+        #expect(store.activeBaselineApproval?.runID == m.runID && store.activeBaselineApproval?.assessmentID == m.assessmentID)
+        #expect(store.suiteLocalState.review.annotations.map(\.id) == [m.reviewID])
+        let reply = try store.reviewSample(runID: m.runID, sampleID: m.sampleID)
+        let key = EvaluationReviewDraftStore.key(for: reply)
+        #expect(key == m.key)
+        let pending = try #require(store.reviewDrafts.draft(for: key))
+        #expect(pending.reviewID == m.reviewID && pending.note == "Double-check expiry")
+        var edit = pending
+        edit.note += "?"
+        store.reviewDrafts.update(edit, for: key)
+        store.reviewDrafts.update(pending, for: key)
+        #expect(store.reviewDrafts.flushPendingDrafts())
+        #expect(store.suiteLocalState.reviewedJudgeExamples.map(\.id) == m.exampleIDs)
+        #expect(store.suiteLocalState.reviewedJudgeExamples.allSatisfy { $0.partition == .test })
+        let summary = RunCorrections(run: run, projectID: m.projectID, suiteID: m.judgedID, state: store.suiteLocalState)
+        #expect(summary.disputedPasses == 1 && summary.byReply[m.sampleID] != nil)
+        let target = try #require(JudgmentTarget.choices(in: run, projectID: m.projectID).first)
+        #expect(target.latest(in: store.suiteLocalState)?.reason == "Incorrect expiry")
+        let input = PromptCheckInput(instructions: "Exact text only.", example: .init(input: "Return this amount", expected: "$12.40"))
+        try PromptCheckInput.Save(project: m.projectID, input: input).create(name: "Price check", in: store)
+        let newID = store.selectedSuiteID
+        #expect(store.suiteRecords.count == 3 && store.runs.isEmpty && store.suite.repetitions == 3)
+        try store.switchSuite(id: m.unfinishedID)
+        let runtime = FoundationEvalsMCPRuntime(store: store, control: EvaluationAppControl(store: store, isolatedStorage: support))
+        try #require(runtime.persistAuthoredDraftsForTermination())
+        await runtime.prepareForTermination()
+        let again = EvaluationStore(supportDirectory: support)
+        #expect(again.selectedSuiteID == m.unfinishedID && again.draftSuite.instructions == "Draft – preserve this line 🪴")
+        #expect(again.runs.count == 1 && again.runs.first?.id == m.interruption)
+        #expect(try again.attachmentData(id: m.attachmentID).data == m.image)
+        try again.switchSuite(id: newID)
+        #expect(again.suite.cases.first?.expected == "$12.40" && again.runs.isEmpty)
+        try again.switchSuite(id: m.judgedID)
+        #expect(again.reviewDrafts.draft(for: key) == pending)
+        #expect(again.activeBaselineApproval?.assessmentID == m.assessmentID)
+        #expect(again.suiteLocalState.reviewedJudgeExamples.map(\.id) == m.exampleIDs)
+        #expect(try Data(contentsOf: linkedURL) == m.linkedBytes)
+        for (offset, url) in originals.enumerated() {
+            let current = try Data(contentsOf: url)
+            #expect(originalBytes[offset] == current, "Original evidence changed: \(url.lastPathComponent)")
+        }
+    }
+}

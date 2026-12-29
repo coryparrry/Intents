@@ -147,9 +147,9 @@
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:52",
         "state_change": "FoundationEvals/FoundationEvals/Stores/PromptCheck.swift:83",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:559",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:564",
         "readback": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:264",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/PromptCheck.swift:83"
       }
     },
@@ -192,9 +192,9 @@
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift:227",
         "state_change": "FoundationEvals/FoundationEvals/Services/WorkspaceOverviewLoader.swift",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:944",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:949",
         "readback": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:285",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift:227"
       }
     },
@@ -206,11 +206,11 @@
       "correction_explanation": "Archived projects and suites are restorable. Draft preservation can block switching.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/WorkspaceManagerView.swift",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:386",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:981",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:391",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:986",
         "readback": "FoundationEvals/FoundationEvals/Views/WorkspaceSidebar.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:196",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:531"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:201",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:536"
       }
     },
     {
@@ -221,11 +221,11 @@
       "correction_explanation": "A single run can also be removed from its context menu. Pending recovery can block deletion. There is no undo.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/WorkspaceResetControl.swift:25",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3117",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3259",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3122",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3264",
         "readback": "FoundationEvals/FoundationEvals/Views/WorkspaceSidebar.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2986"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:285",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2991"
       }
     },
     {
@@ -239,8 +239,8 @@
         "state_change": "FoundationEvals/FoundationEvals/Services/EvaluationWorkspacePersistence.swift:20",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/EvaluationWorkspacePersistence.swift:271",
         "readback": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5725"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:264",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5747"
       },
       "kind": "data_recovery"
     },
@@ -270,7 +270,7 @@
         "state_change": "FoundationEvals/FoundationEvals/Views/WorkspaceDashboardPanels.swift:235",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift:156",
         "readback": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:264",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift:161"
       }
     },
@@ -358,9 +358,9 @@
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/PlaygroundView.swift:298",
         "state_change": "FoundationEvals/FoundationEvals/Views/PlaygroundView.swift:486",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:611",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:616",
         "readback": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:264",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Views/PlaygroundView.swift:487"
       }
     },
@@ -418,10 +418,10 @@
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
         "state_change": "FoundationEvals/FoundationEvals/Views/CaseImportView.swift",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2821",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2826",
         "readback": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:273",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3602"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:278",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3621"
       }
     },
     {
@@ -432,11 +432,11 @@
       "correction_explanation": "Remove references explicitly. Validate imports before use.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:227",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3307",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:4586",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3312",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:4605",
         "readback": "FoundationEvals/FoundationEvals/Views/SuiteEditorView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3428"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:264",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3433"
       }
     },
     {
@@ -478,10 +478,10 @@
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/ModelControlsSection.swift",
         "state_change": "FoundationEvals/FoundationEvals/Views/FeatureControlsView.swift",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3569",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3588",
         "readback": "FoundationEvals/FoundationEvals/Views/FeatureConfigurationSummary.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2724"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:264",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2729"
       }
     },
     {
@@ -493,10 +493,10 @@
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/SuiteRunControls.swift:190",
         "state_change": "FoundationEvals/FoundationEvals/Views/SuiteRunControls.swift:229",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:4898",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:4920",
         "readback": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:285",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3666"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:290",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3685"
       }
     },
     {
@@ -508,9 +508,9 @@
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/FeatureControlsView.swift:65",
         "state_change": "FoundationEvals/FoundationEvals/Views/SpotlightSearchToolEditor.swift:17",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3569",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3588",
         "readback": "FoundationEvals/FoundationEvals/Views/FeatureTraceSection.swift:31",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:264",
         "correction_or_failure": "plugins/apple-foundation-evals/native/AppEngine/EvaluationSpotlightSearchRuntime.swift:160"
       }
     },
@@ -540,7 +540,7 @@
         "state_change": "FoundationEvals/FoundationEvals/Views/SuiteRunControls.swift:229",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/DeveloperRunnerStore.swift:116",
         "readback": "FoundationEvals/FoundationEvals/Views/DeveloperRunPresentation.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:285",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/DeveloperRunnerStore.swift:108"
       }
     },
@@ -555,7 +555,7 @@
         "state_change": "FoundationEvals/FoundationEvals/ContentView.swift",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:137",
         "readback": "FoundationEvals/FoundationEvals/Views/RunReportSummary.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5582",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5604",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:170"
       }
     },
@@ -567,10 +567,10 @@
       "correction_explanation": "Cancel the confirmation or select another valid baseline. Approval is tied to eligible evidence.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/SuiteResultsView.swift:31",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1480",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5181",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1485",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5203",
         "readback": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:303",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:151"
       }
     },
@@ -585,7 +585,7 @@
         "state_change": "FoundationEvals/FoundationEvals/ContentView.swift",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/WorkflowTraceView.swift",
         "readback": "FoundationEvals/FoundationEvals/Views/WorkflowSpanDetail.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5582",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5604",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Views/SampleTraceSection.swift"
       }
     },
@@ -598,9 +598,9 @@
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:96",
         "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:10",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1321",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1326",
         "readback": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:134",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:303",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:27"
       }
     },
@@ -612,10 +612,10 @@
       "correction_explanation": "The confirmation sheet allows editing the answer or cancelling before creation.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:119",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1331",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:4656",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1336",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:4675",
         "readback": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:264",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Services/EvaluationReviewWorkflow.swift:313"
       }
     },
@@ -627,40 +627,40 @@
       "correction_explanation": "A missing run or failed judge request leaves prior scores available. Recheck external evidence approval before sending.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:73",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1237",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1283",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1242",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1288",
         "readback": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:26",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1288"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:285",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1293"
       }
     },
     {
       "task": "Correct one repeated judgment",
       "source_status": "traced",
       "runtime_status": "Native fixtures",
-      "return_explanation": "Choose the individual reply or numbered menu item. The annotation belongs to that reply and assessment. Latest correction and automatic score reopen separately.",
+      "return_explanation": "Choose the individual reply or numbered menu item. The annotation belongs to that reply and assessment. The report shows the latest correction alongside the selected assessment, including a reassessment of an exact run.",
       "correction_explanation": "A changed target or write failure leaves the sheet open. Only an explicit choice creates a judge example. Only the displayed annotation and dispute count follow the newest note. Existing judge examples are retained.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/JudgmentCorrectionView.swift:100",
-        "state_change": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:217",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1321",
+        "state_change": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:233",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1326",
         "readback": "FoundationEvals/FoundationEvals/Views/JudgmentCorrectionView.swift:106",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1325"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:303",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1330"
       }
     },
     {
       "task": "Review disputed passes before approval",
       "source_status": "traced",
       "runtime_status": "Native fixtures",
-      "return_explanation": "A dispute applies to the latest matching correction for the selected assessment and reply. Corrected is available only when matching notes exist. Automated totals and policy are unchanged.",
+      "return_explanation": "A dispute applies to the latest matching correction for the selected assessment and reply. Corrected appears only for matching notes. The mode label follows the selected assessment. Automated totals and policy are unchanged.",
       "correction_explanation": "Read the reply before approval. Switching assessment resets result filtering and invalidates the approval message. A further correction can resolve a dispute.",
       "evidence": {
-        "action": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:641",
-        "state_change": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:171",
+        "action": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:638",
+        "state_change": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:187",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:154",
         "readback": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:95",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:303",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:242"
       }
     },
@@ -669,14 +669,14 @@
       "source_status": "traced",
       "runtime_status": "Live and fixtures",
       "return_explanation": "Open an eligible local exact-text miss from the saved report. The original run remains. The temporary copy disappears on quit or project switch. Reopen the saved reply to start again.",
-      "correction_explanation": "Cancel to keep existing work. The action checks identity and recorded inputs again at confirmation. Run the original suite when the request needs richer context.",
+      "correction_explanation": "Cancel to keep existing work. The action checks identity, recorded inputs and any subject snapshot again at confirmation. Run the original suite when the request needs richer context.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/RecheckPromptButton.swift:16",
-        "state_change": "FoundationEvals/FoundationEvals/Models/SavedPromptCheck.swift:83",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Models/SavedPromptCheck.swift:94",
+        "state_change": "FoundationEvals/FoundationEvals/Models/SavedPromptCheck.swift:91",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Models/SavedPromptCheck.swift:102",
         "readback": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift:62",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Models/SavedPromptCheck.swift:90"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:285",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Models/SavedPromptCheck.swift:98"
       }
     },
     {
@@ -688,9 +688,9 @@
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:123",
         "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:61",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5181",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5203",
         "readback": "FoundationEvals/FoundationEvals/Views/ReviewJudgeChecksPane.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:303",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:105"
       }
     },
@@ -702,10 +702,10 @@
       "correction_explanation": "A second correction cannot count twice for one reply and assessment. Save the note separately or explicitly remove the obsolete example and add its replacement. Removing the example keeps the review.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/JudgmentCorrectionView.swift:57",
-        "state_change": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:116",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1397",
+        "state_change": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:132",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1402",
         "readback": "FoundationEvals/FoundationEvals/Views/ReviewJudgeChecksPane.swift:81",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:303",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:105"
       }
     },
@@ -720,8 +720,8 @@
         "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:61",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:88",
         "readback": "FoundationEvals/FoundationEvals/Views/ReviewJudgeChecksPane.swift:73",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:122"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:303",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:138"
       }
     },
     {
@@ -732,11 +732,11 @@
       "correction_explanation": "Adoption rechecks frozen evidence. Failed saves can roll back.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/SuiteExperimentsView.swift:78",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1549",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5181",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1554",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5203",
         "readback": "FoundationEvals/FoundationEvals/Views/SuiteExperimentsView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1599"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:303",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1604"
       }
     },
     {
@@ -747,11 +747,11 @@
       "correction_explanation": "Cancel a comparison or reject a stale suggestion. Recheck newly applied instructions.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/PromptImprovementView.swift:127",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1684",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1787",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1689",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1792",
         "readback": "FoundationEvals/FoundationEvals/Views/PromptImprovementReportView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1806"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:303",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1811"
       }
     },
     {
@@ -1032,11 +1032,11 @@
       "correction_explanation": "Remove unused connections or replace missing credentials. No live judge called.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/JudgeConnectionsSettingsView.swift",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1070",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5361",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1075",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5383",
         "readback": "FoundationEvals/FoundationEvals/Views/JudgeConnectionsSettingsView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:295",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1117"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:300",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1122"
       }
     },
     {
@@ -1073,27 +1073,27 @@
       "task": "Keep a new suite edit on quit",
       "source_status": "traced",
       "runtime_status": "Native fixtures",
-      "return_explanation": "The editor merges any buffered prompt before comparing it to the latest saved draft or suite. Invalid edits can reopen from a draft tied to the same canonical revision.",
+      "return_explanation": "The editor merges buffered prompts and checks the exact bytes of the latest draft or suite, including Unicode spelling. Invalid edits can reopen from a draft tied to the same canonical revision.",
       "correction_explanation": "The app stays open on write failure. Undo to the saved value does not require another write.",
       "evidence": {
-        "action": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3480",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3520",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3609",
+        "action": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3485",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3539",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3628",
         "readback": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:270",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:273",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3614"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:278",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3633"
       }
     },
     {
       "task": "Keep an unfinished review on quit",
       "source_status": "traced",
       "runtime_status": "Native fixtures",
-      "return_explanation": "Unsent notes reload by sample identity. Only unsaved keys need another write. A later successful edit supersedes the pending draft.",
+      "return_explanation": "Unsent notes reload by sample identity. Undo to saved text cancels a write. A failed clear stays pending until it succeeds or a new edit supersedes it.",
       "correction_explanation": "Keep editing after a failure. Quit retries even after a debounce timer has fired. An old read error alone does not veto quit.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:194",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:47",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:61",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:71",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:107",
         "readback": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:92",
         "return_after_absence": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:136",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Services/FoundationEvalsMCPRuntime.swift:118"
@@ -1125,7 +1125,7 @@
         "state_change": "FoundationEvals/FoundationEvals/Stores/QuickActionsPillViewModel.swift:95",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/QuickActionsRewriteService.swift:47",
         "readback": "FoundationEvals/FoundationEvals/Views/Components/PromptQuickActionsSection.swift:13",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:273",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:278",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/QuickActionsPillViewModel.swift:82"
       }
     },
@@ -1138,9 +1138,9 @@
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/CustomProviderControls.swift",
         "state_change": "FoundationEvals/FoundationEvals/Views/ModelControlsSection.swift",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3569",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3588",
         "readback": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:264",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Services/EvaluationHTTPLanguageModel.swift:326"
       }
     },
@@ -1155,7 +1155,7 @@
         "state_change": "FoundationEvals/FoundationEvals/Views/ConversationConfigurationEditor.swift",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/EvaluationRunner.swift:340",
         "readback": "FoundationEvals/FoundationEvals/Views/FeatureTraceSection.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:285",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Views/RefusalExplanationView.swift"
       }
     },
@@ -1166,11 +1166,11 @@
       "return_explanation": "Copy or export retained transcript JSON, or prepare an Apple feedback file locally. No automatic submission.",
       "correction_explanation": "Missing capture or model identity blocks the corresponding export. Cancelling invalidates late file preparation.",
       "evidence": {
-        "action": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:822",
+        "action": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:819",
         "state_change": "FoundationEvals/FoundationEvals/Views/TranscriptFeedbackSection.swift:188",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/TranscriptFeedbackSection.swift:231",
         "readback": "FoundationEvals/FoundationEvals/Views/TranscriptFeedbackSection.swift:27",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:285",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Views/TranscriptFeedbackSection.swift:196"
       }
     },
@@ -1183,10 +1183,10 @@
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/SuiteReviewView.swift",
         "state_change": "FoundationEvals/FoundationEvals/Services/EvaluationReviewWorkflow.swift:277",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:61",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:107",
         "readback": "FoundationEvals/FoundationEvals/Views/ReviewPatternsPane.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:30",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:69"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:45",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:92"
       }
     },
     {
@@ -1197,10 +1197,10 @@
       "correction_explanation": "Follow the report guidance when checks fail or evidence is insufficient.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:81",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1940",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1945",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:96",
         "readback": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:95",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:303",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:112"
       }
     },
@@ -1212,11 +1212,11 @@
       "correction_explanation": "Reconcile conflicting local and repository revisions before writing.",
       "evidence": {
         "action": "FoundationEvals/FoundationEvals/Services/MCPWorkspaceControl.swift:219",
-        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2491",
-        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5402",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2496",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5424",
         "readback": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2563",
-        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2576"
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2568",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2581"
       }
     },
     {
@@ -1245,7 +1245,7 @@
         "state_change": "FoundationEvals/FoundationEvals/Services/MCPDeviceControl.swift:62",
         "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/DeveloperRunnerStore.swift:116",
         "readback": "FoundationEvals/FoundationEvals/Services/MCPDeviceControl.swift:21",
-        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:285",
         "correction_or_failure": "FoundationEvals/FoundationEvals/Services/MCPDeviceControl.swift:91"
       }
     },

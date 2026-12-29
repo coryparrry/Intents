@@ -41,7 +41,7 @@ label:hover{color:var(--action)}
 input:checked+label{border-color:var(--line);color:var(--ink);background:var(--card)}
 input:focus-visible+label,a:focus-visible{outline:3px solid var(--action);outline-offset:3px}
 fieldset figure{display:none}
-#original:checked~.original,#revised:checked~.revised,#old:checked~.old,#now:checked~.now,#miss:checked~.miss,#swift:checked~.swift,#open:checked~.open,#reply:checked~.reply,#disputed:checked~.disputed,#edit:checked~.edit{display:block}
+#again:checked~.again,#original:checked~.original,#revised:checked~.revised,#old:checked~.old,#now:checked~.now,#miss:checked~.miss,#swift:checked~.swift,#open:checked~.open,#reply:checked~.reply,#disputed:checked~.disputed,#edit:checked~.edit{display:block}
 img{display:block;width:100%;height:auto;border-radius:10px;background:#f5f6f8;border:1px solid var(--line)}
 fieldset img{margin-top:15px;box-shadow:0 12px 24px -10px #0d244226}
 figcaption{font-size:.8rem;line-height:1.45;margin-top:13px}
@@ -87,17 +87,20 @@ caption{text-align:left;font-weight:650;font-size:1rem;margin-bottom:5px}
 <span class="kicker">01 &nbsp; Live on this Mac</span>
 <h2>Where did the dollar sign go?</h2>
 <p>The public refund example starts with <code>Could you refund $12.40 for the broken mug?</code> Adding one stray <code>R</code> at the beginning changed the result.</p>
-<p>With the original instructions the model returned <code>12.40</code> three times. The first character should have been <code>$</code>. I kept the input and expected answer fixed and asked it to preserve the original notation.</p>
-<p><strong>0 of 3 → 3 of 3 matches.</strong> Compare the two live results. Intents keeps the previous count when only the instructions change.</p>
+<p>With the original instructions the first run returned <code>12.40</code> three times. The first character should have been <code>$</code>. I kept the input and expected answer fixed and asked it to preserve the original notation.</p>
+<p><strong>0 of 3 → 3 of 3 matches.</strong> Intents shows the previous count when only the instructions change.</p>
+<p>On three more runs the original matched once, once and then <b>all three times</b>. The revised version matched every time on this Mac. Three green replies can still hide a problem.</p>
 <h3>What happened in Swift Testing?</h3>
-<p>Fresh requests in clean test packages produced one match with the <a href="evidence/RefundOriginal.swift.txt">original test</a> and three with the <a href="evidence/RefundAmountTests.swift">revised test</a>. Each test requires every reply to match. In <a href="evidence/refund-original-repeat.png">a second run in Intents</a> the original instructions also matched once and the <a href="evidence/refund-revised-repeat.png">new instructions</a> matched all three. Your results can vary.</p>
+<p>The <a href="evidence/RefundOriginal.swift.txt">original test</a> matched once and failed. The <a href="evidence/RefundAmountTests.swift">revised test</a> passed all three attempts in a fresh package. <a href="verification.md#four-on-device-comparisons">See all four comparisons</a>.</p>
 </div>
 <fieldset>
 <legend>Compare live model responses before and after the instruction change</legend>
 <input id="original" type="radio" name="refund" checked><label for="original">Original · 0/3</label>
 <input id="revised" type="radio" name="refund"><label for="revised">Revised · 3/3</label>
+<input id="again" type="radio" name="refund"><label for="again">Original again · 3/3</label>
 <figure class="original"><a href="evidence/refund-original.png"><img src="evidence/refund-original.png" alt="All three replies to the mistyped refund request omit the dollar sign. The screen identifies the first character."></a><figcaption>Live on-device replies to synthetic text, captured in the native check view. The leading R is intentional.</figcaption></figure>
 <figure class="revised"><a href="evidence/refund-revised.png"><img src="evidence/refund-revised.png" alt="Revised instructions retain currency and trailing zeros. All three replies match and the prior count is visible."></a><figcaption>The next three live replies. Each attempt used a fresh local model session, default sampling and a 256-token response limit.</figcaption></figure>
+<figure class="again"><a href="evidence/refund-original-last.png"><img src="evidence/refund-original-last.png" alt="All three replies kept the dollar sign with the original instructions in the last run."></a><figcaption>The same original input with three matches on a later run. The original prompt, instructions and expected price are identical to the first run.</figcaption></figure>
 </fieldset>
 </section>
 <section class="split">
