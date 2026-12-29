@@ -68,8 +68,14 @@ struct JudgmentTarget: Identifiable {
         return note
     }
 
+    /// A saved example is independent of the latest note. Only match this assessment of this reply.
+    func retainedExamples(in state: EvaluationSuiteLocalState) -> RetainedJudgeExamples {
+        let key = RetainedJudgeExamples.Key(run: runID, assessment: assessmentID, sample: id)
+        return RetainedJudgeExamples(key: key, in: state)
+    }
+
     /// Share the reason for ineligibility between the correction sheet and the final write.
-    func collectionIssue(for status: EvaluationResultStatus) -> String? {
+    func collectionIssue(for status: EvaluationResultStatus, retained: RetainedJudgeExamples? = nil) -> String? {
         guard reply.hasCompleteSubjectEvidenceForJudging else {
             return "Only a complete saved subject response can become a known-good judge check."
         }
@@ -79,7 +85,67 @@ struct JudgmentTarget: Identifiable {
         guard promptVersion == EvaluationRunner.judgePromptVersion else {
             return "Only an assessment using the current judge prompt can become a known-good judge check."
         }
-        return nil
+        return retained?.correctionIssue(for: status)
+    }
+}
+
+/// Calibration examples outlive edits to annotations. Enrollment must preserve the original examples.
+struct RetainedJudgeExamples {
+    struct Key: Hashable {
+        let run: UUID
+        let assessment: UUID
+        let sample: UUID
+    }
+
+    private let examples: [EvaluationReviewedJudgeExample]
+
+    /// Keep separate assessments independent even when they use the same recorded reply.
+    init(key: Key, in state: EvaluationSuiteLocalState) {
+        examples = state.reviewedJudgeExamples.filter { $0.sourceKey == key }
+    }
+
+    var reminder: String? {
+        guard let first = examples.first else { return nil }
+        let verdict = examples.contains { $0.expectedStatus != first.expectedStatus }
+            ? "This reply has conflicting verdicts in Judge checks."
+            : "Judge checks will still use “\(first.expectedStatus.rawValue)” for this reply."
+        return "\(verdict) To change the verdict, remove the old example in Review → Judge checks (assessment \(first.sourceAssessmentID.uuidString.prefix(8)))."
+    }
+
+    /// Preserve one matching example from each source. Repeating a correction must not increase its weight.
+    func correctionIssue(for status: EvaluationResultStatus) -> String? {
+        examples.contains { $0.reviewSource == nil || $0.expectedStatus != status } ? reminder : nil
+    }
+
+    /// A repeat request for the identical sample review can move its case group without replacing its identity.
+    /// A changed review or contradictory correction needs an explicit removal in Judge checks first.
+    func needsEnrollment(of review: EvaluationReviewedJudgeExample) throws -> Bool {
+        let previous = examples.filter { $0.reviewSource != nil }
+        guard review.reviewSource != nil, previous.count <= 1,
+              examples.allSatisfy({ $0.expectedStatus == review.expectedStatus }),
+              previous.allSatisfy({
+                  $0.reviewSource == review.reviewSource && $0.reason.utf8.elementsEqual(review.reason.utf8)
+                      && $0.scoringContract == review.scoringContract && $0.subjectEvidenceDigest == review.subjectEvidenceDigest
+              }) else {
+            throw EvaluationReviewError.invalid(
+                "This reply already has a different judge example. Check the saved verdict and reason in Review → Judge checks. Remove the old example before replacing it.")
+        }
+        return previous.isEmpty
+    }
+
+    /// Flag historical contradictions without changing the examples or the automatic scores.
+    static func conflicts(in examples: [EvaluationReviewedJudgeExample]) -> Set<Key> {
+        let groups = Dictionary(grouping: examples, by: \.sourceKey)
+        return Set(groups.compactMap { key, entries in
+            guard let first = entries.first else { return nil }
+            return entries.contains { $0.expectedStatus != first.expectedStatus } ? key : nil
+        })
+    }
+}
+
+extension EvaluationReviewedJudgeExample {
+    var sourceKey: RetainedJudgeExamples.Key {
+        .init(run: sourceRunID, assessment: sourceAssessmentID, sample: sampleID)
     }
 }
 

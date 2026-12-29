@@ -56,6 +56,8 @@ Approve a completed baseline with `eval_production_baseline_approve` after readi
 
 Use the [Review guide](EVAL_REVIEW_GUIDE.md) for human labels, failure patterns, regression promotion, and Development/Held-out judge checks. Use the [production guide](PRODUCTION_EVALS_GUIDE.md) for original-output audits and current-evidence baseline approval. A committed operation receipt proves that a request was recorded; inspect its saved result before reporting a pass.
 
+In the development build, `eval_judge_check_add` retains earlier examples when you enroll a reviewed sample for another assessment. Reusing the identical review can move its whole case between partitions. A contradictory verdict or a changed review for an already enrolled reply and assessment is rejected. Have the reviewer inspect the saved examples in **Review → Judge checks** and explicitly remove the outdated one before enrolling its replacement.
+
 Judge secrets are bound in Keychain to the saved connection ID, provider, and exact endpoint. Keys are resolved at execution time and never included in frozen context. Older unbound keys or endpoint/provider changes require explicit key re-entry in judge settings. Imported worker metadata cannot redirect an existing bound credential.
 
 ### Polling large batches

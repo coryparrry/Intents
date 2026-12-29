@@ -15,7 +15,8 @@ struct JudgmentCorrectionView: View {
 
     var body: some View {
         let target = edit.target
-        let issue = target.collectionIssue(for: edit.status)
+        let retained = target.retainedExamples(in: store.suiteLocalState)
+        let issue = target.collectionIssue(for: edit.status, retained: retained)
         VStack(alignment: .leading, spacing: 12) {
             Text("Correct judgment").font(.title2.bold())
             Text(target.title).font(.headline).lineLimit(2)
@@ -56,6 +57,11 @@ struct JudgmentCorrectionView: View {
             Toggle("Keep as a known-good judge check", isOn: $edit.keepExample)
                 .disabled(issue != nil)
                 .help(issue ?? "Replay this saved response when checking a judge connection.")
+                .onChange(of: issue) { if issue != nil { edit.keepExample = false } }
+            if let reminder = retained.reminder {
+                Text(reminder).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let errorMessage {
                 ScrollView {
                     Text(errorMessage).font(.callout).foregroundStyle(.red)
@@ -102,6 +108,9 @@ struct ReplyJudgmentView: View {
                     Text(verbatim: latest.reason).textSelection(.enabled)
                     Text("The original judgment still counts toward the run total.")
                         .font(.caption).foregroundStyle(.secondary)
+                    if let reminder = target.retainedExamples(in: store.suiteLocalState).reminder {
+                        Text(reminder).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(10).workspaceInset()
             }

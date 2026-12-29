@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import FoundationEvals
 
@@ -146,5 +147,46 @@ struct JudgeExampleEnrollmentTests {
         #expect(examples.first?.id == example.id)
         #expect(examples.first?.partition == (verdict == .passed ? .development : .test))
         #expect(examples.count == (verdict == .passed ? 1 : 2))
+    }
+
+    /// A retained label follows only the same run, assessment and sample. Legacy conflicts are read-only on load.
+    @Test func retainedVerdicts() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (store, fixture) = try setup(at: root)
+        let target = try #require(JudgmentTarget.choices(in: fixture.run, projectID: store.selectedProjectID).first)
+        try correct(store, status: .failed)
+        let original = try #require(store.suiteLocalState.reviewedJudgeExamples.first)
+        let existing = target.retainedExamples(in: store.suiteLocalState)
+        #expect(existing.reminder?.contains("failed") == true)
+        #expect(target.collectionIssue(for: .passed, retained: existing) != nil)
+        #expect(target.collectionIssue(for: .failed, retained: existing) != nil)
+        try await EntryPresentationTests.capture(JudgmentCorrectionView(store: store, target: target),
+            named: "Retained example", bounds: NSRect(x: 0, y: 0, width: 520, height: 640))
+        var contrary = original
+        contrary.id = UUID()
+        contrary.expectedStatus = .passed
+        contrary.reason = "Later expectation"
+        for key in [\EvaluationReviewedJudgeExample.sourceRunID, \.sourceAssessmentID, \.sampleID] {
+            var other = contrary
+            other[keyPath: key] = UUID()
+            #expect(RetainedJudgeExamples.conflicts(in: [original, other]).isEmpty)
+            var detached = store.suiteLocalState
+            detached.reviewedJudgeExamples = [other]
+            #expect(target.retainedExamples(in: detached).reminder == nil)
+        }
+        var legacy = store.suiteLocalState
+        legacy.reviewedJudgeExamples.append(contrary)
+        try store.commitReviewLocalState(legacy)
+        let restored = EvaluationStore(supportDirectory: root)
+        let both = restored.suiteLocalState.reviewedJudgeExamples
+        #expect(RetainedJudgeExamples.conflicts(in: both) == [original.sourceKey])
+        #expect(target.retainedExamples(in: restored.suiteLocalState).reminder?.contains("conflicting") == true)
+        try await EntryPresentationTests.capture(ReviewJudgeChecksPane(store: restored, showSamples: {}).padding(),
+            named: "Conflicting examples", bounds: NSRect(x: 0, y: 0, width: 660, height: 640))
+        #expect(restored.suiteLocalState.reviewedJudgeExamples.map(\.id) == [original.id, contrary.id])
+        try restored.removeJudgeCheckExample(id: original.id)
+        #expect(RetainedJudgeExamples.conflicts(in: restored.suiteLocalState.reviewedJudgeExamples).isEmpty)
+        #expect(restored.suiteLocalState.humanCorrections.count == 1)
     }
 }

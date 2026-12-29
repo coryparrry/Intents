@@ -17,6 +17,8 @@ class NativeRoutingTests(unittest.TestCase):
         for source in ("Views/JudgmentCorrectionView.swift", "Models/JudgmentTarget.swift"):
             tests = select_native_tests([APP + source], True, ROOT)
             self.assertIn(TARGET + "/JudgmentCorrectionPersistenceTests", tests)
+            self.assertIn(TARGET + "/JudgeExampleEnrollmentTests", tests)
+            self.assertIn(TARGET + "/EvaluationReviewWorkflowTests", tests)
             self.assertIn(TARGET + "/EvaluationReassessmentIntegrityTests", tests)
             self.assertIn(TARGET + "/EvaluationDevelopmentWorkflowTests", tests)
 
