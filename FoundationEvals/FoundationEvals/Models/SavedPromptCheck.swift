@@ -16,19 +16,24 @@ struct SavedPromptCheck: Equatable {
     init?(run: EvaluationRun, sampleID: UUID) {
         guard let projectID = run.projectID, let definition = run.suiteDefinition,
               definition.id == run.suiteID, definition.instructions.utf8.elementsEqual(run.instructions.utf8),
+              definition.repetitions == run.repetitions,
               run.scoringMode == .exactMatch, definition.scoringMode == .exactMatch,
               run.developerExecution == nil, run.attachments.isEmpty, run.selectedAssessmentID == nil,
               run.assessments?.isEmpty != false, !run.cancelled, !run.stoppedEarly,
               let execution = run.execution, execution.toolNames.isEmpty,
               execution.configuration == definition.modelConfiguration,
               execution.configuration.provider == .onDevice, execution.configuration.customization == nil,
+              execution.configuration.customProvider == nil, execution.configuration.coreAI == nil,
+              execution.configuration.referenceMode == .inline,
               execution.features == EvaluationFeatureConfiguration(), definition.features == execution.features,
               run.results.count(where: { $0.id == sampleID }) == 1,
               let sample = run.results.first(where: { $0.id == sampleID }),
+              sample.repetition > 0, sample.repetition <= run.repetitions,
+              run.results.count(where: { $0.caseID == sample.caseID && $0.repetition == sample.repetition }) == 1,
               sample.status == .failed, sample.responseWasCaptured == true, sample.hasCompleteSubjectEvidenceForJudging,
               sample.judgeErrorCategory == nil, sample.judgeErrorMessage == nil, sample.refusal == nil,
               sample.structuredFeatureEvidence == nil, sample.fieldAssertionResults?.isEmpty != false,
-              sample.toolCalls?.isEmpty != false, Self.isPlainText(sample.featureTrace),
+              sample.toolCalls?.isEmpty != false, Self.isPlainText(sample, instructions: run.instructions),
               let sent = sample.effectivePrompt, sent.utf8.elementsEqual(sample.prompt.utf8),
               let planned = run.plannedCases, Self.matches(sample, in: planned), Self.matches(sample, in: definition.cases)
         else { return nil }
@@ -56,14 +61,22 @@ struct SavedPromptCheck: Equatable {
             && saved.conversation == EvaluationConversationConfiguration()
     }
 
-    /// Treat unexpected traces as evidence of a richer request even when the suite settings look plain.
-    private static func isPlainText(_ trace: EvaluationFeatureTrace?) -> Bool {
-        guard let trace else { return true }
-        guard trace.customToolCalls.isEmpty, trace.builtinToolCalls?.isEmpty != false,
-              trace.profileEvents.isEmpty, trace.spotlightSearch == nil else { return false }
-        guard let conversation = trace.conversation else { return true }
-        return conversation.restoredEntryCount == 0 && conversation.turns.count == 1
-            && conversation.turns.first?.kind == .evaluation
+    /// Require one observed turn with the same text and no earlier messages or tool evidence.
+    private static func isPlainText(_ sample: EvaluationSampleResult, instructions: String) -> Bool {
+        guard let trace = sample.featureTrace, trace.customToolCalls.isEmpty, trace.builtinToolCalls?.isEmpty != false,
+              trace.profileEvents.isEmpty, trace.spotlightSearch == nil,
+              let conversation = trace.conversation, conversation.restoredEntryCount == 0,
+              conversation.historyEntryCountBeforeFinal == 0, conversation.historyEntryCountAfterPolicy == 0,
+              (conversation.modelFacingHistoryEntryCountBeforeFinal ?? 0) == 0,
+              let context = sample.judgeSubjectContext, context.formatVersion == 1, context.entries.isEmpty,
+              context.unavailableReason == nil, context.subjectInstructions?.utf8.elementsEqual(instructions.utf8) == true,
+              let tools = sample.judgeToolEvidence, tools.formatVersion == 1, tools.unavailableReason == nil,
+              tools.text == nil, conversation.turns.count == 1, let turn = conversation.turns.first else { return false }
+        return turn.kind == .evaluation && turn.id == sample.caseID
+            && turn.errorCategory == nil && turn.errorMessage == nil && turn.refusal == nil
+            && turn.prompt.utf8.elementsEqual(sample.prompt.utf8)
+            && turn.effectivePrompt?.utf8.elementsEqual(sample.prompt.utf8) == true
+            && turn.response?.utf8.elementsEqual(sample.response.utf8) == true
     }
 
     /// Recheck the current selection and saved bytes before touching the window's scratch check.

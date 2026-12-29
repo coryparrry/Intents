@@ -80,7 +80,7 @@ struct JudgmentCorrectionPersistenceTests {
         store.selection = .run(run.id)
         let target = try #require(JudgmentTarget.choices(in: run, projectID: store.selectedProjectID).first)
         try await EntryPresentationTests.capture(JudgmentCorrectionView(store: store, target: target),
-            named: "Correction", bounds: NSRect(x: 0, y: 0, width: 520, height: 550))
+            named: "Correction", bounds: NSRect(x: 0, y: 0, width: 520, height: 600))
         var edit = JudgmentEdit(target: target)
         edit.reason = "Leaving migrations in place means they are not reversed."
         try edit.save(in: store)
@@ -155,6 +155,12 @@ struct JudgmentCorrectionPersistenceTests {
         edit.score = 1
         edit.reason = "Check the second reply"
         store.runs[0].results[1].response = "Changed while editing"
+        #expect(throws: EvaluationStoreError.self) { try edit.save(in: store) }
+        store.runs = [run]
+        store.runs[0].results[1].effectivePrompt = "Rewritten input"
+        #expect(throws: EvaluationStoreError.self) { try edit.save(in: store) }
+        store.runs = [run]
+        store.runs[0].assessments?[0].samples[0].rationale = "New reasoning"
         #expect(throws: EvaluationStoreError.self) { try edit.save(in: store) }
         store.runs = [run]
         store.selection = .overview

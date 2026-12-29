@@ -20,13 +20,18 @@ struct JudgmentCorrectionView: View {
             Text("Correct judgment").font(.title2.bold())
             Text(target.title).font(.headline).lineLimit(2)
             ScrollView {
-                Text(verbatim: target.reply.response.isEmpty ? "Empty response" : target.reply.response)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(10)
+                VStack(alignment: .leading, spacing: 8) {
+                    LabeledText(label: "Response", text: target.reply.response.isEmpty ? "Empty response" : target.reply.response)
+                    if !target.reply.expected.isEmpty {
+                        LabeledText(label: "Expected or reference answer", text: target.reply.expected)
+                    }
+                    LabeledText(label: "Prompt", text: target.reply.prompt)
+                }
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
             }
-            .frame(height: 76).workspaceInset()
+            .frame(height: 142).workspaceInset()
             Text("The original judgment (\(target.judgment.status.rawValue)), run totals and release checks stay unchanged.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -84,7 +89,7 @@ struct ReplyJudgmentView: View {
         let latest = target.latest(in: store.suiteLocalState)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("AI judgment").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Judgment").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
                 Button("Correct judgment…") { editing = target }
                     .buttonStyle(.borderless)
