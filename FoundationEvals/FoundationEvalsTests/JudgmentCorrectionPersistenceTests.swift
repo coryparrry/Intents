@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import FoundationEvals
 
@@ -61,6 +62,34 @@ struct JudgmentCorrectionPersistenceTests {
         #expect(store.suiteLocalState.humanCorrections.isEmpty)
     }
 
+    /// Inspect the actual correction sheet and its readback in the selected result.
+    @Test func correctionPresentation() async throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        var (run, assessment) = makeFixture(store: store, promptVersion: EvaluationRunner.judgePromptVersion)
+        run.results[0].caseName = "Rollback"
+        run.results[0].prompt = "Does rollback reverse database migrations?"
+        run.results[0].expected = "No."
+        run.results[0].response = "Database migrations are left in place by rollback."
+        assessment.samples[0].status = .failed
+        assessment.samples[0].score = 1
+        assessment.samples[0].rationale = "The candidate contradicts the requirement."
+        run.assessments = [assessment]
+        store.runs = [run]
+        store.selection = .run(run.id)
+        let target = try #require(JudgmentTarget.choices(in: run, projectID: store.selectedProjectID).first)
+        try await EntryPresentationTests.capture(JudgmentCorrectionView(store: store, target: target),
+            named: "Correction", bounds: NSRect(x: 0, y: 0, width: 520, height: 550))
+        var edit = JudgmentEdit(target: target)
+        edit.reason = "Leaving migrations in place means they are not reversed."
+        try edit.save(in: store)
+        let detail = EvaluationResultDetail(result: run.effectiveResults[0], scoringMode: run.scoringMode, repetitions: 1,
+            subjectModelName: "On device", modelConfiguration: nil,
+            judgment: ReplyJudgmentView(store: store, target: target))
+        try await EntryPresentationTests.capture(detail.padding(), named: "Reviewed reply")
+    }
+
     @Test func failedCorrectionPersistenceRollsBackCorrectionAndReviewedExample() throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -87,6 +116,74 @@ struct JudgmentCorrectionPersistenceTests {
         }
         #expect(store.suiteLocalState.humanCorrections.isEmpty)
         #expect(store.suiteLocalState.reviewedJudgeExamples.isEmpty)
+    }
+
+    /// Repeated answers keep their own correction across relaunch without affecting automatic totals.
+    @Test func repeatedRepliesKeepSeparateCorrectionsOnReopen() throws {
+        let root = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EvaluationStore(supportDirectory: root)
+        var (run, assessment) = makeFixture(store: store, promptVersion: EvaluationRunner.judgePromptVersion)
+        var second = run.results[0]
+        second.id = UUID()
+        second.repetition = 2
+        second.response = "Second reply"
+        run.repetitions = 2
+        run.plannedSampleCount = 2
+        run.results.append(second)
+        var secondScore = assessment.samples[0]
+        secondScore.id = UUID()
+        secondScore.sampleID = second.id
+        assessment.samples.insert(secondScore, at: 0)
+        run.assessments = [assessment]
+        store.runs = [run]
+        store.selection = .run(run.id)
+        let url = EvaluationWorkspacePersistence.suiteDirectory(
+            supportDirectory: root, projectID: store.selectedProjectID, suiteID: store.selectedSuiteID
+        ).appending(path: "Runs/\(run.id.uuidString).json")
+        let originalBytes = try CanonicalJSON.data(for: run)
+        try originalBytes.write(to: url)
+
+        let choices = JudgmentTarget.choices(in: run, projectID: store.selectedProjectID)
+        try #require(choices.count == 2)
+        #expect(choices[0].title != choices[1].title)
+        #expect(choices[1].title == "2. \(second.caseName) · Reply 2")
+        #expect(choices[1].judgment.id == secondScore.id)
+        var edit = JudgmentEdit(target: choices[1])
+        #expect(!edit.keepExample)
+        edit.status = .failed
+        edit.score = 1
+        edit.reason = "Check the second reply"
+        store.runs[0].results[1].response = "Changed while editing"
+        #expect(throws: EvaluationStoreError.self) { try edit.save(in: store) }
+        store.runs = [run]
+        store.selection = .overview
+        #expect(throws: EvaluationStoreError.self) { try edit.save(in: store) }
+        #expect(store.suiteLocalState.humanCorrections.isEmpty)
+        store.selection = .run(run.id)
+        try edit.save(in: store)
+        edit.keepExample = true
+        edit.status = .unscored
+        #expect(edit.score == nil && !edit.keepExample)
+        edit.reason = "Only reply two lacks evidence"
+        try edit.save(in: store)
+
+        let restored = EvaluationStore(supportDirectory: root)
+        let saved = try #require(restored.runs.first { $0.id == run.id })
+        #expect(saved.passedCount == 2 && saved.failedCount == 0)
+        #expect(try Data(contentsOf: url) == originalBytes)
+        #expect(restored.suiteLocalState.reviewedJudgeExamples.isEmpty)
+        #expect(restored.suiteLocalState.humanCorrections.count == 2)
+        #expect(choices[0].latest(in: restored.suiteLocalState) == nil)
+        #expect(choices[1].latest(in: restored.suiteLocalState)?.reason == edit.reason)
+        var alternate = choices[1].judgment
+        alternate.id = UUID()
+        assessment.id = UUID()
+        assessment.samples = [alternate]
+        run.assessments = [assessment]
+        run.selectedAssessmentID = assessment.id
+        let other = try #require(JudgmentTarget.choices(in: run, projectID: restored.selectedProjectID).first)
+        #expect(other.latest(in: restored.suiteLocalState) == nil)
     }
 
     @Test func unscoredAndOldPromptCorrectionsPersistOnlyWithoutCollection() throws {

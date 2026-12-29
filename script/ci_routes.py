@@ -82,10 +82,14 @@ UI_VIEW_GROUPS.update({
         "SuiteResultsView", "RunReportSummary", "RunSummaryDashboard", "SuiteDashboardCards",
         "SuiteExperimentsView", "DeveloperRunPresentation", "DeveloperDevicesView",
     )},
-    "Views/RunDetailView.swift": {"runs", "traces", "review"},
+    **{path: {"runs", "traces", "review"} for path in (
+        "Views/RunDetailView.swift", "Views/RunWorkflowPanel.swift",
+        "Models/JudgmentTarget.swift", "Views/JudgmentCorrectionView.swift",
+        "Models/SavedPromptCheck.swift", "Views/RecheckPromptButton.swift",
+    )},
     "Views/RunAnalysisSection.swift": {"runs", "traces"},
     **{"Views/" + name + ".swift": {"traces"} for name in (
-        "RunWorkflowPanel", "SampleTraceSection", "FeatureTraceSection", "ConversationTraceSection",
+        "SampleTraceSection", "FeatureTraceSection", "ConversationTraceSection",
         "SpotlightSearchTraceView", "JudgeEvidenceSection", "RefusalExplanationView",
         "LiveResponseSection", "ProductionReviewPane",
     )},

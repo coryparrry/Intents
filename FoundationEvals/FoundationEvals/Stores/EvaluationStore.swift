@@ -1352,9 +1352,8 @@ final class EvaluationStore {
         return regression.id
     }
 
-    /// Persists a human correction without rewriting the original assessment.
-    /// When collecting a judge check, requires a complete subject response, pass/fail correction, and current judge prompt.
-    /// A failed local-state write restores the prior corrections and examples.
+    /// Persist a human correction against the selected evidence without rewriting the automated assessment.
+    /// A sheet also supplies the original target so switching projects, runs or sample content cannot redirect its edits.
     func markJudgmentIncorrect(
         runID: UUID,
         assessmentID: UUID,
@@ -1363,36 +1362,27 @@ final class EvaluationStore {
         correctedScore: Int?,
         reason: String,
         reviewer: String? = nil,
-        collectAsJudgeCheck: Bool
+        collectAsJudgeCheck: Bool,
+        reviewed: JudgmentTarget? = nil
     ) throws {
         let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw EvaluationStoreError.invalidSuite("Explain why the judgment is incorrect.") }
-        guard let run = runs.first(where: { $0.id == runID }),
-              let assessment = run.assessments?.first(where: { $0.id == assessmentID }),
-              let sample = assessment.samples.first(where: { $0.sampleID == sampleID }) else {
+        guard runs.count(where: { $0.id == runID }) == 1,
+              let run = runs.first(where: { $0.id == runID }), run.suiteID == selectedSuiteID,
+              let assessment = run.selectedAssessment, assessment.id == assessmentID,
+              let target = JudgmentTarget.choices(in: run, projectID: selectedProjectID).first(where: { $0.id == sampleID }) else {
             throw EvaluationStoreError.resourceNotFound("Judgment")
         }
-        if collectAsJudgeCheck {
-            guard let subjectSample = run.results.first(where: { $0.id == sampleID }) else {
-                throw EvaluationStoreError.invalidSuite(
-                    "Only a complete saved subject response can become a known-good judge check."
-                )
-            }
-            guard subjectSample.hasCompleteSubjectEvidenceForJudging else {
-                throw EvaluationStoreError.invalidSuite(
-                    "Only a complete saved subject response can become a known-good judge check."
-                )
-            }
-            guard correctedStatus == .passed || correctedStatus == .failed else {
-                throw EvaluationStoreError.invalidSuite(
-                    "A known-good judge check must use a passed or failed corrected status."
-                )
-            }
-            guard assessment.promptVersion == EvaluationRunner.judgePromptVersion else {
-                throw EvaluationStoreError.invalidSuite(
-                    "Only an assessment using the current judge prompt can become a known-good judge check."
-                )
-            }
+        if let reviewed, selection != .run(runID) || !reviewed.matches(target) {
+            throw EvaluationStoreError.invalidSuite("This result changed. Reopen the saved reply before correcting it.")
+        }
+        guard correctedStatus != .error,
+              correctedScore.map({ target.scores(for: correctedStatus).contains($0) }) ?? true else {
+            throw EvaluationStoreError.invalidSuite("Choose a score that matches the correction or leave it blank.")
+        }
+        let sample = target.judgment
+        if collectAsJudgeCheck, let issue = target.collectionIssue(for: correctedStatus) {
+            throw EvaluationStoreError.invalidSuite(issue)
         }
         let correction = EvaluationHumanCorrection(
             id: UUID(), runID: runID, assessmentID: assessmentID, sampleID: sampleID,
@@ -1403,10 +1393,7 @@ final class EvaluationStore {
         var candidateState = suiteLocalState
         candidateState.humanCorrections.append(correction)
         if collectAsJudgeCheck {
-            guard let caseID = run.results.first(where: { $0.id == sampleID })?.caseID else {
-                throw EvaluationStoreError.resourceNotFound("Reviewed source sample")
-            }
-            let partition = EvaluationReviewJudgePartitions.existing(caseID: caseID, state: candidateState, runs: runs)
+            let partition = EvaluationReviewJudgePartitions.existing(caseID: target.reply.caseID, state: candidateState, runs: runs)
             candidateState.reviewedJudgeExamples.append(.init(
                 partition: partition, id: UUID(), sourceRunID: runID, sourceAssessmentID: assessmentID,
                 sampleID: sampleID, expectedStatus: correctedStatus, reason: trimmed, createdAt: Date(),

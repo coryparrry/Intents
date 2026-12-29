@@ -51,6 +51,7 @@ private enum RunPage: CaseIterable, Hashable, Identifiable, Sendable {
 struct RunDetailView: View {
     let run: EvaluationRun
     @Bindable var store: EvaluationStore
+    let check: PromptCheck
     let baselineRuns: [EvaluationRun]
     let openCase: (UUID) -> Void
     @State private var exportDocument = JSONDocument()
@@ -63,9 +64,11 @@ struct RunDetailView: View {
     @State private var selectedBaselineID: UUID?
 
     /// Seeds the comparison baseline and accepts a route back to the current case editor.
-    init(run: EvaluationRun, store: EvaluationStore, opensTrace: Bool = false, baselineRuns: [EvaluationRun], openCase: @escaping (UUID) -> Void) {
+    init(run: EvaluationRun, store: EvaluationStore, check: PromptCheck, opensTrace: Bool = false,
+         baselineRuns: [EvaluationRun], openCase: @escaping (UUID) -> Void) {
         self.run = run
         self.store = store
+        self.check = check
         self.baselineRuns = baselineRuns
         self.openCase = openCase
         _selectedPage = State(initialValue: opensTrace ? .workflow : .report)
@@ -171,7 +174,7 @@ struct RunDetailView: View {
                         Button("Inspect trace", systemImage: "point.3.connected.trianglepath.dotted") { selectedPage = .workflow }
                         Button("Compare performance", systemImage: "chart.xyaxis.line") { selectedPage = .performance }
                     }.buttonStyle(.borderless).foregroundStyle(Color.accentColor)
-                    ResultsSection(run: run, selectedResultID: $selectedSampleID)
+                    ResultsSection(run: run, store: store, check: check, selectedResultID: $selectedSampleID)
                         .id(run.id)
                     RunConfigurationSection(run: run)
                         .padding(.top, 6)
@@ -410,6 +413,8 @@ private struct RunConfigurationSection: View {
 
 private struct ResultsSection: View {
     let run: EvaluationRun
+    let store: EvaluationStore
+    let check: PromptCheck
     @State private var filter = ResultFilter.all
     @State private var searchText = ""
     @Binding var selectedResultID: UUID?
@@ -437,6 +442,23 @@ private struct ResultsSection: View {
     private var selectedResult: EvaluationSampleResult? {
         guard let selectedResultID else { return results.first }
         return results.first(where: { $0.id == selectedResultID }) ?? results.first
+    }
+
+    /// Only saved results from the selected suite own human corrections. Batch details share the read-only view.
+    private func judgment(for result: EvaluationSampleResult) -> ReplyJudgmentView? {
+        guard run.scoringMode == .modelJudge, run.suiteID == store.selectedSuiteID,
+              store.runs.contains(where: { $0.id == run.id }),
+              let target = JudgmentTarget.choices(in: run, projectID: store.selectedProjectID)
+                .first(where: { $0.id == result.id }) else { return nil }
+        return ReplyJudgmentView(store: store, target: target)
+    }
+
+    /// Carry a supported historical failure to the window's existing temporary check.
+    private func recheck(for result: EvaluationSampleResult) -> RecheckPromptButton? {
+        guard run.suiteID == store.selectedSuiteID, run.projectID == store.selectedProjectID,
+              store.runs.contains(where: { $0.id == run.id }),
+              let source = SavedPromptCheck(run: run, sampleID: result.id) else { return nil }
+        return RecheckPromptButton(source: source, store: store, check: check, selected: $selectedResultID)
     }
 
     var body: some View {
@@ -534,7 +556,9 @@ private struct ResultsSection: View {
                         scoringMode: run.scoringMode,
                         repetitions: run.repetitions,
                         subjectModelName: run.execution?.modelDisplayName ?? run.environment.model,
-                        modelConfiguration: run.execution?.configuration
+                        modelConfiguration: run.execution?.configuration,
+                        judgment: judgment(for: selectedResult),
+                        recheck: recheck(for: selectedResult)
                     )
                     .id(selectedResult.id)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -649,6 +673,8 @@ struct EvaluationResultDetail: View {
     let repetitions: Int
     let subjectModelName: String
     let modelConfiguration: EvaluationModelConfiguration?
+    var judgment: ReplyJudgmentView? = nil
+    var recheck: RecheckPromptButton? = nil
     @State private var hasCopiedResponse = false
 
     var body: some View {
@@ -705,7 +731,11 @@ struct EvaluationResultDetail: View {
                 )
             }
 
-            if let rationale = result.rationale {
+            if let judgment {
+                judgment
+            } else if let recheck {
+                recheck
+            } else if let rationale = result.rationale {
                 LabeledText(
                     label: "Scoring rationale",
                     text: rationale

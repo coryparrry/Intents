@@ -38,6 +38,8 @@ Use **Compare instruction changes** to open the existing comparison workflow aft
 
 ## Check a judge against human decisions
 
+For one incorrect AI judgment, you can also [save a correction on the individual reply](wiki/Runs-and-results.md#correct-an-ai-judgment) in the development build. A correction alone annotates the saved score. Only select **Keep as a known-good judge check** if you intend to reuse the sample for judge checks. Choosing it does not run a judge.
+
 1. Save human reviews of both successes and failures.
 2. On each reviewed sample, select **Use as judge check → Development** or **Held-out test**.
 3. Open **Review → Judge checks** and select a configured **Judge connection**.

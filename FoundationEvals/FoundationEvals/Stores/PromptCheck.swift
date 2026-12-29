@@ -139,6 +139,8 @@ final class PromptCheck {
     }
 
     var input = PromptCheckInput()
+    var shownOverHistory = false
+    var hasWork: Bool { input != PromptCheckInput() || result != nil || previous != nil }
     private(set) var result: Result?
     private(set) var previous: Result?
     private(set) var task: Task<Void, Never>?

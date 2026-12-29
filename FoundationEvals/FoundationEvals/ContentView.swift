@@ -193,6 +193,7 @@ struct ContentView: View {
                 RunDetailView(
                     run: run,
                     store: store,
+                    check: playground.check,
                     opensTrace: traceRunID == id,
                     baselineRuns: store.runs.filter {
                         $0.id != run.id

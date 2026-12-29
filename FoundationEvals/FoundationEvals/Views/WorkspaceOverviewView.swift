@@ -4,7 +4,7 @@ struct WorkspaceOverviewView: View {
     @Bindable var store: EvaluationStore
     var tutorial: WorkspaceTutorial?
     var playground = PlaygroundSession()
-    @State private var checking = false
+    private var checking: Bool { playground.check.shownOverHistory }
     @State private var showingExample = false
     @Environment(DeveloperRunnerStore.self) private var runners
     @State private var savedSummaries: [SuiteOverviewSummary] = []
@@ -124,7 +124,7 @@ struct WorkspaceOverviewView: View {
         WorkspacePageHeader(store.selectedProject.name, eyebrow: eyebrow) {
             if hasHistory {
                 Button(checking ? "Hide check" : "Check a prompt", systemImage: checking ? "chevron.up" : "play") {
-                    checking.toggle()
+                    playground.check.shownOverHistory.toggle()
                 }.disabled(playground.check.running)
             }
             Menu("Tools", systemImage: "ellipsis.circle") {
