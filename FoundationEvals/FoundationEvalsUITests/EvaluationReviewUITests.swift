@@ -803,6 +803,26 @@ final class EvaluationReviewUITests: XCTestCase {
         item.click()
     }
 
+    /// First use must present Overview without a shortcut, menu selection or other request to open a window.
+    @MainActor func testFirstLaunchPresentsOverview() throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "first-window")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.buttons["Use an example"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(app.windows.count, 1, app.debugDescription)
+        XCTAssertTrue(window.buttons["Use an example"].isHittable)
+        XCTAssertTrue(window.textFields["Check Prompt"].exists)
+        XCTAssertTrue(window.textFields["Check Expected answer"].exists)
+        let run = window.buttons["Run 3 checks"]
+        XCTAssertTrue(run.exists && !run.isEnabled && window.frame.contains(run.frame))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: storage.appending(path: "workspace-v1.json").path))
+    }
+
     /// Use a synthetic fixture without a local model. Neither the check nor the catalog runs the selected suite.
     @MainActor func testOverviewCheckExportsAndSavesWithoutRunning() throws {
         continueAfterFailure = false
