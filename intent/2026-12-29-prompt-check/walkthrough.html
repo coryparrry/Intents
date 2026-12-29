@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'">
+<title>Intents · From a prompt to an Xcode test</title>
+<style>
+:root{color-scheme:light dark;--paper:#f5f6f8;--ink:#171e2b;--muted:#495a70;--line:#d6dce5;--card:white;--action:#0b579f;--warn:#933817;--tint:#fce9d9}
+@media(prefers-color-scheme:dark){:root{--paper:#161a20;--ink:#edf1f8;--muted:#becada;--line:#394555;--card:#212934;--action:#91c6ff;--warn:#ffc59c;--tint:#492e23}}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);margin:0;font:16px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main,header,footer{max-width:1180px;width:92%;margin:auto}
+header,footer{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:20px 0;font-size:.9rem;color:var(--muted)}
+header{border-bottom:1px solid var(--line)}
+header strong{font-size:1.15rem;letter-spacing:-.04em;color:var(--ink);margin-right:10px}
+header a,footer a{margin-inline-end:14px}
+a{color:var(--action);text-underline-offset:.18em}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(2.2rem,3.55vw,3.6rem);line-height:1.04;letter-spacing:-.046em;font-weight:680;max-width:15ch}
+h2{font-size:clamp(1.55rem,2.3vw,2.15rem);line-height:1.12;letter-spacing:-.035em;font-weight:660;margin-bottom:14px}
+h3{font-size:1rem;margin:1em 0 .25em}
+p{margin-top:12px;max-width:68ch}
+p,figcaption,footer{color:var(--muted)}
+code{font-family:ui-monospace,monospace;font-size:.9em}
+p strong,b,li{color:var(--ink)}
+section{padding:clamp(28px,4vw,58px) 0;border-bottom:1px solid var(--line)}
+.split{display:grid;grid-template-columns: minmax(0,.83fr) minmax(0,1.35fr);gap:clamp(22px,4vw,62px);align-items:center}
+section>div{min-width:0}
+.note{border-left:3px solid var(--warn);padding:4px 0 4px 14px;margin-top:25px;font-size:.92rem}
+.note strong{color:var(--warn)}
+.kicker{display:block;font-size:.78rem;font-weight:690;color:var(--action);letter-spacing:.065em;text-transform:uppercase;margin:0 0 10px}
+.steps{padding:0 0 0 21px;margin:23px 0}
+.steps li{margin:.52em 0;padding-left:6px}
+.steps li::marker{color:var(--action);font-weight:670}
+fieldset{position:relative;border:0;margin:0;padding:0;min-width:0}
+fieldset input,legend{position:absolute;inline-size:1px;block-size:1px;clip-path:inset(50%);overflow:hidden}
+label{display:inline-block;cursor:pointer;padding:7px 14px;border-radius:30px;font-size:.86rem;color:var(--muted);font-weight:610;border:1px solid transparent}
+label:hover{color:var(--action)}
+input:checked+label{border-color:var(--line);color:var(--ink);background:var(--card)}
+input:focus-visible+label,a:focus-visible{outline:3px solid var(--action);outline-offset:3px}
+fieldset figure{display:none}
+#original:checked~.original,#revised:checked~.revised,#old:checked~.old,#now:checked~.now,#miss:checked~.miss,#swift:checked~.swift,#open:checked~.open,#reply:checked~.reply,#disputed:checked~.disputed,#edit:checked~.edit{display:block}
+img{display:block;width:100%;height:auto;border-radius:10px;background:#f5f6f8;border:1px solid var(--line)}
+fieldset img{margin-top:15px;box-shadow:0 12px 24px -10px #0d244226}
+figcaption{font-size:.8rem;line-height:1.45;margin-top:13px}
+.verdict{font-weight:650;color:var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:12px 9px;text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:550;color:var(--muted)}
+td:nth-child(2){font-weight:650}
+td:last-child{color:var(--warn)}
+caption{text-align:left;font-weight:650;font-size:1rem;margin-bottom:5px}
+@media(max-width:870px){.split{grid-template-columns:1fr;gap:24px}h1{max-width:22ch}fieldset{max-width:690px}section{padding-block:34px}}
+@media(max-width:470px){label{padding:6px 9px}body{font-size:15px}th,td{padding:10px 5px}header{padding:12px 0}}
+@media print{fieldset figure{display:block!important;break-inside:avoid}label{display:none}.split{display:block}img{max-width:500px}section{padding-block:20px}}
+</style>
+</head>
+<body>
+<header><span><strong>Intents</strong> macOS · Local review</span>
+<nav aria-label="Sections"><a href="#check">Test a prompt</a><a href="#review">Review a score</a><a href="#readiness">Readiness</a></nav></header>
+<main>
+<section class="split">
+<div>
+<span class="kicker">Developer workflow</span>
+<h1>Turn one failure into an Xcode test.</h1>
+<p>Paste a troublesome prompt and see what changes when you edit the instructions. Keep a runnable test in your project.</p>
+<ol class="steps">
+<li>Choose <b>Use an example</b> or paste a prompt and its expected answer.</li>
+<li>Choose <b>Run 3 checks</b>. Inspect each reply, then edit the instructions.</li>
+<li>Choose <b>Swift test</b> for Xcode or <b>Save as suite</b> for a history in Intents.</li>
+</ol>
+<p class="note"><strong>Hold the release.</strong> The text check worked on this Mac. The separate AI judge accepted incomplete answers. <a href="#readiness">See the evidence</a>.</p>
+</div>
+<fieldset>
+<legend>Compare Overview before and after</legend>
+<input id="now" type="radio" name="start" checked><label for="now">New Overview</label>
+<input id="old" type="radio" name="start"><label for="old">Before</label>
+<figure class="now"><a href="evidence/first-window.png"><img src="evidence/first-window.png" alt="The new Overview contains the prompt, instructions, expected answer and run controls."></a><figcaption>New development build with a fresh workspace. Select any screenshot to inspect it at full size.</figcaption></figure>
+<figure class="old"><a href="evidence/before-overview.png"><img src="evidence/before-overview.png" alt="Previous Overview with several competing shortcuts, an example and a suite."></a><figcaption>Earlier hosted UI run. Starting with your own prompt required choosing a destination first.</figcaption></figure>
+</fieldset>
+</section>
+<section id="check" class="split">
+<div>
+<span class="kicker">01 &nbsp; Live on this Mac</span>
+<h2>Where did the dollar sign go?</h2>
+<p>The public refund example starts with <code>Could you refund $12.40 for the broken mug?</code> Adding one stray <code>R</code> at the beginning changed the result.</p>
+<p>With the original instructions the model returned <code>12.40</code> three times. The first character should have been <code>$</code>. I kept the input and expected answer fixed and asked it to preserve the original notation.</p>
+<p><strong>0 of 3 → 3 of 3 matches.</strong> Compare the two live results. Intents keeps the previous count when only the instructions change.</p>
+<h3>What happened in Swift Testing?</h3>
+<p>Fresh requests in clean test packages produced one match with the <a href="evidence/RefundOriginal.swift.txt">original test</a> and three with the <a href="evidence/RefundAmountTests.swift">revised test</a>. Each test requires every reply to match. In <a href="evidence/refund-original-repeat.png">a second run in Intents</a> the original instructions also matched once and the <a href="evidence/refund-revised-repeat.png">new instructions</a> matched all three. Your results can vary.</p>
+</div>
+<fieldset>
+<legend>Compare live model responses before and after the instruction change</legend>
+<input id="original" type="radio" name="refund" checked><label for="original">Original · 0/3</label>
+<input id="revised" type="radio" name="refund"><label for="revised">Revised · 3/3</label>
+<figure class="original"><a href="evidence/refund-original.png"><img src="evidence/refund-original.png" alt="All three replies to the mistyped refund request omit the dollar sign. The screen identifies the first character."></a><figcaption>Live on-device replies to synthetic text, captured in the native check view. The leading R is intentional.</figcaption></figure>
+<figure class="revised"><a href="evidence/refund-revised.png"><img src="evidence/refund-revised.png" alt="Revised instructions retain currency and trailing zeros. All three replies match and the prior count is visible."></a><figcaption>The next three live replies. Each attempt used a fresh local model session, default sampling and a 256-token response limit.</figcaption></figure>
+</fieldset>
+</section>
+<section class="split">
+<div>
+<span class="kicker">02 &nbsp; Save and return</span>
+<h2>One period can break a contract.</h2>
+<p>The delivery example asks for <code>Paris</code>. A final period fails the whole-answer check. Leading and trailing whitespace is ignored. Request errors stay separate.</p>
+<p>The check runs three new on-device sessions in sequence. The last result stays comparable while you edit just the instructions. Three matches are a smoke test.</p>
+<h3>Keep the test</h3>
+<p>Save the <a href="evidence/DeliveryCityTests.swift">actual exported file</a> in a Swift Testing target with Foundation Models. It contains the example text. The clean package passed on this Mac. Changing only the expected city failed all three attempts.</p>
+<h3>Come back to a failure</h3>
+<p>On a saved local text mismatch, choose <b>Recheck prompt…</b> to use its original inputs. Open-ended tasks can start in Playground without scoring.</p>
+</div>
+<fieldset>
+<legend>Inspect an exact-text result and the export</legend>
+<input id="miss" type="radio" name="check" checked><label for="miss">Mismatch</label>
+<input id="swift" type="radio" name="check"><label for="swift">Swift test</label>
+<input id="open" type="radio" name="check"><label for="open">Saved failure</label>
+<figure class="miss"><a href="evidence/check-results.png"><img src="evidence/check-results.png" alt="Native prompt check with two matches and a period at character six in reply two."></a><figcaption>The extra period is a deliberate fixture. All three live delivery attempts matched on this Mac.</figcaption></figure>
+<figure class="swift"><a href="evidence/swift-test.png"><img src="evidence/swift-test.png" alt="Swift Testing preview with a name field and buttons to copy or save the code."></a><figcaption>Native test preview. Check for private text before saving or sharing.</figcaption></figure>
+<figure class="open"><a href="evidence/recheck.png"><img src="evidence/recheck.png" alt="A failed reply with a Recheck prompt button beside the exact difference."></a><figcaption>Native saved-reply fixture. The temporary copy leaves the suite and its results unchanged.</figcaption></figure>
+</fieldset>
+</section>
+<section id="review" class="split">
+<div>
+<span class="kicker">03 &nbsp; Review</span>
+<h2>Flag a pass the judge got wrong.</h2>
+<p>In a saved run, inspect the answer beside its reference and scoring evidence. Choose <b>Correct judgment…</b> and explain your decision. Each repeated answer has its own identity.</p>
+<p>The <b>Corrected</b> filter appears when this assessment has notes. A disputed pass is flagged again before approving a baseline and beside the release result.</p>
+<p>A saved judge example has its own verdict. Inspect <a href="evidence/conflicting-examples.png">older conflicting examples</a> in <b>Review → Judge checks</b> before replay.</p>
+<p class="note"><strong>The score still counts.</strong> A correction stays local to the suite. It preserves the original grade and does not change the automatic release decision. An unreviewed reply can still be wrong.</p>
+</div>
+<fieldset>
+<legend>Inspect the human review workflow</legend>
+<input id="disputed" type="radio" name="review" checked><label for="disputed">Disputed pass</label>
+<input id="edit" type="radio" name="review"><label for="edit">Correct</label>
+<input id="reply" type="radio" name="review"><label for="reply">Read back</label>
+<figure class="disputed"><a href="evidence/disputed-pass.png"><img src="evidence/disputed-pass.png" alt="A disputed pass warning beside the unchanged automated count of two passes."></a><figcaption>Reopened synthetic run. The second of two automated passes was marked unscored.</figcaption></figure>
+<figure class="edit"><a href="evidence/correction.png"><img src="evidence/correction.png" alt="Review sheet containing the reply, reference, prompt, status and optional score."></a><figcaption>A separate rollback example. Adding the reply to the judge's calibration cases is optional.</figcaption></figure>
+<figure class="reply"><a href="evidence/reviewed-reply.png"><img src="evidence/reviewed-reply.png" alt="The original judgment and reviewer’s explanation are shown together."></a><figcaption>The rollback example after saving a correction. The original assessment stays visible.</figcaption></figure>
+</fieldset>
+</section>
+<section id="readiness" class="split">
+<div>
+<span class="kicker verdict">Release decision</span>
+<h2>Useful locally. Hold distribution.</h2>
+<p>One question asked if a read-only user could export and modify reports. The answer mentioned only modification. The local AI judge gave full marks for both.</p>
+<p>Recheck AI grading, run the hosted UI suite, then qualify a signed upgrade and the supported device paths. Have developers try their own troublesome prompt before treating the workflow as validated.</p>
+<p><a href="review.md">Read the market research and audit</a> · <a href="verification.md">Check the evidence</a></p>
+</div>
+<div>
+<table>
+<caption>On-device document scoring</caption>
+<thead><tr><th scope="col">Frozen cases</th><th scope="col">All grades right</th><th scope="col">False passes</th></tr></thead>
+<tbody>
+<tr><td>Main</td><td>24 / 28</td><td>0</td></tr>
+<tr><td>Holdout</td><td>24 / 28</td><td>1</td></tr>
+<tr><td>Past regressions</td><td>41 / 46</td><td>3</td></tr>
+<tr><td>Follow-up cases</td><td>6 / 8</td><td>2</td></tr>
+</tbody>
+</table>
+<p><small>Each set is separate. The judge had to get every requirement and the overall outcome right. These challenging cases on one Mac cannot estimate typical failure rates. The Overview check uses exact text comparison.</small></p>
+</div>
+</section>
+</main>
+<footer><span>Intents · 29 December 2026 · Synthetic examples</span><nav aria-label="Guides"><a href="../../docs/wiki/Getting-started.md">User guide</a><a href="../../docs/wiki/Runs-and-results.md">Saved runs</a></nav></footer>
+</body>
+</html>

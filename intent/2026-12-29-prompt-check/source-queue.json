@@ -1,0 +1,1268 @@
+{
+  "data_recovery": {
+    "applicability": "applicable"
+  },
+  "surface_inventory": [
+    {
+      "surface": "Overview and project menu",
+      "evidence": "FoundationEvals/FoundationEvals/Views/WorkspaceSidebar.swift",
+      "journeys": [
+        "Check a prompt",
+        "Save a named suite",
+        "Take a regression test to Xcode",
+        "Try a prompt without an exact answer",
+        "Find a failing run",
+        "Manage projects and suites",
+        "Delete or reset",
+        "Recover local data",
+        "Use guided and recorded examples",
+        "Use the delivery or other starter suites",
+        "Compare a check result",
+        "Debug a check result"
+      ]
+    },
+    {
+      "surface": "Project discovery and Playground",
+      "evidence": "FoundationEvals/FoundationEvals/ContentView.swift",
+      "journeys": [
+        "Inspect Swift",
+        "Run one prompt or conversation",
+        "Generate structured output or Swift",
+        "Turn a Playground prompt into a test",
+        "Compare versions and reuse evidence",
+        "Isolate an input failure",
+        "Compare another Mac"
+      ]
+    },
+    {
+      "surface": "Suite editor, destinations and history",
+      "evidence": "FoundationEvals/FoundationEvals/Views/SuiteEditorView.swift",
+      "journeys": [
+        "Author and import cases",
+        "Attach references",
+        "Generate a document suite",
+        "Transfer a document suite",
+        "Configure models and tools",
+        "Run, cancel and retry",
+        "Search an approved Spotlight source",
+        "Trust and disconnect a device",
+        "Run app code on a paired device",
+        "Inspect and export a run",
+        "Compare runs and approve a baseline",
+        "Diagnose a trace",
+        "Rewrite a prompt",
+        "Choose a custom or cloud model",
+        "Check tools, schemas and conversations",
+        "Prepare Apple feedback"
+      ]
+    },
+    {
+      "surface": "Review, scoring and release decisions",
+      "evidence": "FoundationEvals/FoundationEvals/Views/SuiteReviewView.swift",
+      "journeys": [
+        "Save a human review or resolve a suggestion",
+        "Turn a reviewed miss into a case",
+        "Reassess saved replies",
+        "Correct one repeated judgment",
+        "Review disputed passes before approval",
+        "Recheck a saved text mismatch",
+        "Calibrate a judge",
+        "Keep or replace a judge example",
+        "Enroll a sample after a correction",
+        "Run an instruction experiment",
+        "Improve instructions on held-out cases",
+        "Review patterns and recover notes",
+        "Decide whether a run is ready"
+      ]
+    },
+    {
+      "surface": "Batch runs",
+      "evidence": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift",
+      "journeys": [
+        "Freeze a suite",
+        "Import a dataset",
+        "Create a batch",
+        "Run and resume batches",
+        "Review captured outputs",
+        "Schedule a batch",
+        "Review and correct a batch result",
+        "Reconcile an uncertain action",
+        "Record an outstanding charge",
+        "Approve batch evidence",
+        "Export batch evidence"
+      ]
+    },
+    {
+      "surface": "App Intents and Siri Studio",
+      "evidence": "FoundationEvals/FoundationEvals/Views/MacIntentTestingView.swift",
+      "journeys": [
+        "Inspect a built app and invoke an intent",
+        "Save and recover Siri conversations",
+        "Export scenarios and import device evidence",
+        "Run and share Siri evidence"
+      ]
+    },
+    {
+      "surface": "Settings, commands and app lifecycle",
+      "evidence": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift",
+      "journeys": [
+        "Install and remove the MCP connector",
+        "Copy manual connector configuration",
+        "Run an agent operation",
+        "Configure external scoring",
+        "Change diagnostics consent",
+        "Quit with authored drafts",
+        "Keep a new suite edit on quit",
+        "Keep an unfinished review on quit",
+        "Check for an update",
+        "Link suite definitions to a repository",
+        "Control batches from an agent",
+        "Control devices from an agent",
+        "Copy a diagnostic report"
+      ]
+    }
+  ],
+  "journeys": [
+    {
+      "task": "Check a prompt",
+      "source_status": "traced",
+      "runtime_status": "Live and fixtures",
+      "return_explanation": "Scratch only. Navigation preserves the session. A project change or relaunch starts empty.",
+      "correction_explanation": "Stop invalidates the pending generation. Changing the fixture suppresses prior comparisons.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:60",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/PromptCheck.swift:181",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/PromptBench/BenchRunner.swift:152",
+        "readback": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:137",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:126",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/PromptCheck.swift:210"
+      }
+    },
+    {
+      "task": "Save a named suite",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Reopening the suite reads the frozen settings, prompt and answer, with no invented run history.",
+      "correction_explanation": "A project mismatch or failed write prevents creation.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:52",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/PromptCheck.swift:83",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:559",
+        "readback": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/PromptCheck.swift:83"
+      }
+    },
+    {
+      "task": "Take a regression test to Xcode",
+      "source_status": "traced",
+      "runtime_status": "Generated Swift",
+      "return_explanation": "Only explicit Copy or Save takes the reviewed code out of the preview. The test file belongs to the developer and can be run independently.",
+      "correction_explanation": "Correct the name or retry a failed save. Missing models and incorrect replies fail the generated test.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:49",
+        "state_change": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:196",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/PromptBench/BenchSwiftExport.swift",
+        "readback": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:211",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Views/BenchView.swift:178",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:248"
+      }
+    },
+    {
+      "task": "Try a prompt without an exact answer",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "A new on-device draft goes to Single prompt. The temporary check stays in the same window.",
+      "correction_explanation": "Decline replacement to preserve another conversation.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:81",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/PromptCheck.swift:101",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:138",
+        "readback": "FoundationEvals/FoundationEvals/Views/PlaygroundView.swift:314",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:126",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:87"
+      }
+    },
+    {
+      "task": "Find a failing run",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Refresh reads active suites. The selected suite includes local drafts. An existing run opens in its owning suite.",
+      "correction_explanation": "A failed switch shows a notice. The attention filter waits for inventory.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift:227",
+        "state_change": "FoundationEvals/FoundationEvals/Services/WorkspaceOverviewLoader.swift",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:944",
+        "readback": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift:227"
+      }
+    },
+    {
+      "task": "Manage projects and suites",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "The workspace catalog records creation, copies, names, archives and selection. Switching loads the owning suite.",
+      "correction_explanation": "Archived projects and suites are restorable. Draft preservation can block switching.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/WorkspaceManagerView.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:386",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:981",
+        "readback": "FoundationEvals/FoundationEvals/Views/WorkspaceSidebar.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:196",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:531"
+      }
+    },
+    {
+      "task": "Delete or reset",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Reset and clear history are separate commits. Saved runs survive a suite-only reset.",
+      "correction_explanation": "A single run can also be removed from its context menu. Pending recovery can block deletion. There is no undo.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/WorkspaceResetControl.swift:25",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3117",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3259",
+        "readback": "FoundationEvals/FoundationEvals/Views/WorkspaceSidebar.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2986"
+      }
+    },
+    {
+      "task": "Recover local data",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Startup reads the catalog, suite, draft, runs, judge metadata and state. Legacy migration copies selected files. Keys remain in Keychain.",
+      "correction_explanation": "Interrupted runs are recovered separately. Damaged data can require manual repair. No whole-workspace restore wizard.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:30",
+        "state_change": "FoundationEvals/FoundationEvals/Services/EvaluationWorkspacePersistence.swift:20",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/EvaluationWorkspacePersistence.swift:271",
+        "readback": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5725"
+      },
+      "kind": "data_recovery"
+    },
+    {
+      "task": "Use guided and recorded examples",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Guide index and recording step are preferences. The recorded exercise uses shipped responses.",
+      "correction_explanation": "Pause keeps the step. Missing recordings fall back to the catalog.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/WorkspaceTutorialView.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/WorkspaceTutorial.swift:276",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/WorkspaceTutorial.swift:281",
+        "readback": "FoundationEvals/FoundationEvals/Views/RefundWalkthrough.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/WorkspaceTutorial.swift:157",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/WorkspaceTutorial.swift:199"
+      }
+    },
+    {
+      "task": "Use the delivery or other starter suites",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Tools opens a simulated correction. Creating a starter copies the selected example into a new durable suite.",
+      "correction_explanation": "Reset the demonstration without writing data, pick another example or close the sheet.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift:137",
+        "state_change": "FoundationEvals/FoundationEvals/Views/WorkspaceDashboardPanels.swift:235",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift:156",
+        "readback": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift:161"
+      }
+    },
+    {
+      "task": "Compare a check result",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Completed or stopped checks propose the current fixture. A previous comparable run can supply the first instructions. Scratch state clears when changing projects.",
+      "correction_explanation": "Cancel the replacement to keep existing work. The Tools menu only restores the tool.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:147",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/PromptCheck.swift:171",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:119",
+        "readback": "FoundationEvals/FoundationEvals/Views/BenchView.swift:93",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:126",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/BenchView.swift:96"
+      }
+    },
+    {
+      "task": "Debug a check result",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "A completed or stopped check proposes the current input and exact answer to a local debugger draft. No previous replies are imported.",
+      "correction_explanation": "Declining preserves the investigation. Tools reopens an existing debugger without a transfer.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/PromptCheckView.swift:151",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:112",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/DebuggerSession.swift:130",
+        "readback": "FoundationEvals/FoundationEvals/Views/InputDebuggerView.swift:101",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:126",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/InputDebuggerView.swift:106"
+      }
+    },
+    {
+      "task": "Inspect Swift",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Scanning creates in-memory findings and optional editable prompt text. No automatic linking or project execution.",
+      "correction_explanation": "Cancel clears the scan. Unsupported literals require manual input.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProjectDiscoveryView.swift:125",
+        "state_change": "FoundationEvals/FoundationEvals/Views/ProjectDiscoveryView.swift:27",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/ProjectScanner.swift",
+        "readback": "FoundationEvals/FoundationEvals/Views/DiscoveredPromptSheet.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Services/SwiftPromptLiteral.swift"
+      }
+    },
+    {
+      "task": "Run one prompt or conversation",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Single, multiple turns, images and model comparisons remain temporary unless explicitly saved.",
+      "correction_explanation": "Private Cloud Compute has a confirmation dialog. Stopping preserves partial text.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/PlaygroundView.swift:314",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:156",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:197",
+        "readback": "FoundationEvals/FoundationEvals/Views/PlaygroundView.swift:383",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:126",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:146"
+      }
+    },
+    {
+      "task": "Generate structured output or Swift",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "The Swift example can be copied. The current schema is a temporary draft until explicitly saved.",
+      "correction_explanation": "Confirm replacing schema fields. Image and tool handling still need app code.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/PlaygroundView.swift:282",
+        "state_change": "FoundationEvals/FoundationEvals/Services/PlaygroundJSON.swift",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/PlaygroundSwiftSource.swift",
+        "readback": "FoundationEvals/FoundationEvals/Views/PlaygroundView.swift:445",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/PlaygroundSession.swift:126",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/PlaygroundJSONSheet.swift"
+      }
+    },
+    {
+      "task": "Turn a Playground prompt into a test",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "The save sheet snapshots the model, prompt and optional image. The created suite reopens in the selected project.",
+      "correction_explanation": "A changed project or invalid model selection blocks the save.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/PlaygroundView.swift:298",
+        "state_change": "FoundationEvals/FoundationEvals/Views/PlaygroundView.swift:486",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:611",
+        "readback": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/PlaygroundView.swift:487"
+      }
+    },
+    {
+      "task": "Compare versions and reuse evidence",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "A saved recipe can be opened again. A version saved as a suite reloads separately. Scratch replies do not.",
+      "correction_explanation": "Cancel or decline replacement. A report uses the frozen recipe. Exports distinguish summaries from raw replies.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/BenchView.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/BenchSession.swift:131",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/PromptBench/BenchRunner.swift",
+        "readback": "FoundationEvals/FoundationEvals/Views/BenchResults.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/BenchSession.swift:112",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/BenchSession.swift:156"
+      }
+    },
+    {
+      "task": "Isolate an input failure",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Open a saved two-input reproduction to rerun. A replay, discovery test and verified repair have different export contracts.",
+      "correction_explanation": "Previous work prompts before replacement. Stopping invalidates late events. A candidate needs separate verification.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/InputDebuggerView.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/DebuggerSession.swift:229",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/PromptBench/InputDebugger.swift",
+        "readback": "FoundationEvals/FoundationEvals/Views/DebuggerResults.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/DebuggerSession.swift:205",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/DebuggerSession.swift:181"
+      }
+    },
+    {
+      "task": "Compare another Mac",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Save the local result and import compatible results. The comparison itself lives in the debugger session.",
+      "correction_explanation": "Mismatched experiment identities are rejected. Stop cancels work.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/MacCheckSheet.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/MacCheckSession.swift:40",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/PromptBench/MacCheck.swift",
+        "readback": "FoundationEvals/FoundationEvals/Views/MacCheckSheet.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/MacCheckSession.swift:73",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/MacCheckSession.swift:30"
+      }
+    },
+    {
+      "task": "Author and import cases",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Cases use the suite save path. Invalid work can be retained as a separate draft.",
+      "correction_explanation": "Rejected imports preserve the existing suite. Duplicate and remove are explicit actions.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Views/CaseImportView.swift",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2821",
+        "readback": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:273",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3602"
+      }
+    },
+    {
+      "task": "Attach references",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Copied attachments belong to the suite. Reselecting the suite reads the definition and references.",
+      "correction_explanation": "Remove references explicitly. Validate imports before use.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:227",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3307",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:4586",
+        "readback": "FoundationEvals/FoundationEvals/Views/SuiteEditorView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3428"
+      }
+    },
+    {
+      "task": "Generate a document suite",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Project-scoped drafts resume from DocumentDrafts. Accepted evidence goes through normal suite creation.",
+      "correction_explanation": "Stop, retry failures or discard. The selected semantic reviewer requires disclosure.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/DocumentSuiteView.swift:247",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationDocumentDraftController.swift:101",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationDocumentDraftController.swift:288",
+        "readback": "FoundationEvals/FoundationEvals/Views/DocumentEvidenceReview.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationDocumentDraftController.swift:34",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationDocumentDraftController.swift:271"
+      }
+    },
+    {
+      "task": "Transfer a document suite",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "An exported document archive can reopen as a project draft, including retained source content.",
+      "correction_explanation": "Review imported evidence again before creating the suite. This is a scoped archive.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/DocumentSuiteExportButton.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Services/EvaluationDocumentArchive.swift:5",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/EvaluationDocumentArchive.swift:25",
+        "readback": "FoundationEvals/FoundationEvals/Views/DocumentSuiteView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationDocumentDraftController.swift:84",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationDocumentDraftController.swift:229"
+      }
+    },
+    {
+      "task": "Configure models and tools",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Model, scoring, structured output, tool and conversation settings belong to the suite. Local resources are machine-dependent.",
+      "correction_explanation": "Model availability or invalid configuration can block execution. Local Core AI resources need separate qualification.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ModelControlsSection.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Views/FeatureControlsView.swift",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3569",
+        "readback": "FoundationEvals/FoundationEvals/Views/FeatureConfigurationSummary.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2724"
+      }
+    },
+    {
+      "task": "Run, cancel and retry",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Active markers and completed run files survive interruption. Saved evidence can appear in history.",
+      "correction_explanation": "Cancel, retry a failed save or preserve unreadable pending evidence before continuing.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/SuiteRunControls.swift:190",
+        "state_change": "FoundationEvals/FoundationEvals/Views/SuiteRunControls.swift:229",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:4898",
+        "readback": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:285",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3666"
+      }
+    },
+    {
+      "task": "Search an approved Spotlight source",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "The suite retains search settings including scope and optional contact fields. Runs can expose aggregate tool metadata.",
+      "correction_explanation": "Unavailable or overly broad folders fail. Mail requires a signed entitlement. No live personal content was searched.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/FeatureControlsView.swift:65",
+        "state_change": "FoundationEvals/FoundationEvals/Views/SpotlightSearchToolEditor.swift:17",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3569",
+        "readback": "FoundationEvals/FoundationEvals/Views/FeatureTraceSection.swift:31",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "correction_or_failure": "plugins/apple-foundation-evals/native/AppEngine/EvaluationSpotlightSearchRuntime.swift:160"
+      }
+    },
+    {
+      "task": "Trust and disconnect a device",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "A desktop ID and local trust receipts persist under DeveloperRunners in the workspace. Disconnect leaves trust intact.",
+      "correction_explanation": "Cancel pairing or explicitly forget saved trust. No actual device was paired.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/DeveloperDevicesView.swift:161",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/DeveloperRunnerStore.swift:97",
+        "persistence_or_handoff": "Sources/FoundationEvalsDeveloper/DeveloperRunnerClient.swift:948",
+        "readback": "FoundationEvals/FoundationEvals/Views/DeveloperDevicesView.swift:149",
+        "return_after_absence": "Sources/FoundationEvalsDeveloper/DeveloperRunnerClient.swift:74",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/DeveloperRunnerStore.swift:108"
+      }
+    },
+    {
+      "task": "Run app code on a paired device",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "The runner receives a selected suite. Results return to the suite history. Devices and connection state have separate lifetimes.",
+      "correction_explanation": "Pairing is explicit. Disconnect, forget trust or cancel a run. Physical-device qualification is separate.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/SuiteRunControls.swift:190",
+        "state_change": "FoundationEvals/FoundationEvals/Views/SuiteRunControls.swift:229",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/DeveloperRunnerStore.swift:116",
+        "readback": "FoundationEvals/FoundationEvals/Views/DeveloperRunPresentation.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/DeveloperRunnerStore.swift:108"
+      }
+    },
+    {
+      "task": "Inspect and export a run",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Existing reports reopen from run history. JSON export is a separate file handoff.",
+      "correction_explanation": "Review filters, return to a case and rerun. Failed file export shows an error.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/SuiteResultsView.swift:37",
+        "state_change": "FoundationEvals/FoundationEvals/ContentView.swift",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:137",
+        "readback": "FoundationEvals/FoundationEvals/Views/RunReportSummary.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5582",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:170"
+      }
+    },
+    {
+      "task": "Compare runs and approve a baseline",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Approved evidence lives in suite state. The comparison picker also permits older runs from the same suite.",
+      "correction_explanation": "Cancel the confirmation or select another valid baseline. Approval is tied to eligible evidence.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/SuiteResultsView.swift:31",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1480",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5181",
+        "readback": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:151"
+      }
+    },
+    {
+      "task": "Diagnose a trace",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "A saved run supplies its trace and span details on return.",
+      "correction_explanation": "Inspect individual samples where available. Deleting the owning run removes its history.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/WorkspaceTracesView.swift",
+        "state_change": "FoundationEvals/FoundationEvals/ContentView.swift",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/WorkflowTraceView.swift",
+        "readback": "FoundationEvals/FoundationEvals/Views/WorkflowSpanDetail.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5582",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/SampleTraceSection.swift"
+      }
+    },
+    {
+      "task": "Save a human review or resolve a suggestion",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Review annotations and proposal decisions persist separately from run replies. Unsaved review text has its own draft store.",
+      "correction_explanation": "Accept or reject suggestions. Invalid or stale evidence cannot be treated as a fresh label.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:96",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:10",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1321",
+        "readback": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:134",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:27"
+      }
+    },
+    {
+      "task": "Turn a reviewed miss into a case",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "The new case uses reviewed evidence and the suite commit path. Patterns aggregate current reviews.",
+      "correction_explanation": "The confirmation sheet allows editing the answer or cancelling before creation.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:119",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1331",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:4656",
+        "readback": "FoundationEvals/FoundationEvals/Views/SuiteCasesView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Services/EvaluationReviewWorkflow.swift:313"
+      }
+    },
+    {
+      "task": "Reassess saved replies",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "A new assessment is retained alongside the original. Selection updates only after saving the run.",
+      "correction_explanation": "A missing run or failed judge request leaves prior scores available. Recheck external evidence approval before sending.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:73",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1237",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1283",
+        "readback": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:26",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1288"
+      }
+    },
+    {
+      "task": "Correct one repeated judgment",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Choose the individual reply or numbered menu item. The annotation belongs to that reply and assessment. Latest correction and automatic score reopen separately.",
+      "correction_explanation": "A changed target or write failure leaves the sheet open. Only an explicit choice creates a judge example. Only the displayed annotation and dispute count follow the newest note. Existing judge examples are retained.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/JudgmentCorrectionView.swift:100",
+        "state_change": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:217",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1321",
+        "readback": "FoundationEvals/FoundationEvals/Views/JudgmentCorrectionView.swift:106",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1325"
+      }
+    },
+    {
+      "task": "Review disputed passes before approval",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "A dispute applies to the latest matching correction for the selected assessment and reply. Corrected is available only when matching notes exist. Automated totals and policy are unchanged.",
+      "correction_explanation": "Read the reply before approval. Switching assessment resets result filtering and invalidates the approval message. A further correction can resolve a dispute.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:641",
+        "state_change": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:171",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:154",
+        "readback": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:95",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:242"
+      }
+    },
+    {
+      "task": "Recheck a saved text mismatch",
+      "source_status": "traced",
+      "runtime_status": "Live and fixtures",
+      "return_explanation": "Open an eligible local exact-text miss from the saved report. The original run remains. The temporary copy disappears on quit or project switch. Reopen the saved reply to start again.",
+      "correction_explanation": "Cancel to keep existing work. The action checks identity and recorded inputs again at confirmation. Run the original suite when the request needs richer context.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/RecheckPromptButton.swift:16",
+        "state_change": "FoundationEvals/FoundationEvals/Models/SavedPromptCheck.swift:83",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Models/SavedPromptCheck.swift:94",
+        "readback": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift:62",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Models/SavedPromptCheck.swift:90"
+      }
+    },
+    {
+      "task": "Calibrate a judge",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Judge check examples carry a partition. Each retained example is replayed separately on a configured connection. Both a matching sample review and a correction can count.",
+      "correction_explanation": "Look for opposite verdicts before replay. Repartition a case or remove an outdated example. External judges need a connection and evidence approval.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:123",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:61",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5181",
+        "readback": "FoundationEvals/FoundationEvals/Views/ReviewJudgeChecksPane.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:105"
+      }
+    },
+    {
+      "task": "Keep or replace a judge example",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Only a separate opt-in retains a correction as a judge example. The original label persists independently of further corrections. Historical conflicts are flagged in Judge checks.",
+      "correction_explanation": "A second correction cannot count twice for one reply and assessment. Save the note separately or explicitly remove the obsolete example and add its replacement. Removing the example keeps the review.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/JudgmentCorrectionView.swift:57",
+        "state_change": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:116",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1397",
+        "readback": "FoundationEvals/FoundationEvals/Views/ReviewJudgeChecksPane.swift:81",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:105"
+      }
+    },
+    {
+      "task": "Enroll a sample after a correction",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Mac and connector enrollment preserve earlier assessment examples. A matching sample review and correction can coexist. Explicit case grouping still spans repetitions.",
+      "correction_explanation": "A changed snapshot or opposing expectation rejects the request before committing. Identical enrollment can move groups while keeping its example ID. Resolve the conflict in Judge checks.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:123",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:61",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore+Review.swift:88",
+        "readback": "FoundationEvals/FoundationEvals/Views/ReviewJudgeChecksPane.swift:73",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Models/JudgmentTarget.swift:122"
+      }
+    },
+    {
+      "task": "Run an instruction experiment",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "A frozen baseline and candidate share examples. Saved state tracks decisions.",
+      "correction_explanation": "Adoption rechecks frozen evidence. Failed saves can roll back.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/SuiteExperimentsView.swift:78",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1549",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5181",
+        "readback": "FoundationEvals/FoundationEvals/Views/SuiteExperimentsView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1599"
+      }
+    },
+    {
+      "task": "Improve instructions on held-out cases",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "History keeps comparison checkpoints. The user chooses whether to change the suite.",
+      "correction_explanation": "Cancel a comparison or reject a stale suggestion. Recheck newly applied instructions.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/PromptImprovementView.swift:127",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1684",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1787",
+        "readback": "FoundationEvals/FoundationEvals/Views/PromptImprovementReportView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1806"
+      }
+    },
+    {
+      "task": "Freeze a suite",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "A temporary JSONL snapshot of draft cases becomes a versioned dataset. Refresh lists revisions.",
+      "correction_explanation": "Document suites cannot be flattened. Review source cases before freezing again.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:145",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:276",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:292",
+        "readback": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:176",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:108",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:278"
+      }
+    },
+    {
+      "task": "Import a dataset",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "After field selection and production-data confirmation the import publishes a dataset revision.",
+      "correction_explanation": "Check dataset details or import a corrected copy. Operations report storage failures.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:155",
+        "state_change": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceSheets.swift:103",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:269",
+        "readback": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:176",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:108",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:208"
+      }
+    },
+    {
+      "task": "Create a batch",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "The chosen revision, frozen configuration and thresholds are bound to the new job.",
+      "correction_explanation": "Correct invalid execution settings or create a new job.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:191",
+        "state_change": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceSheets.swift:250",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:329",
+        "readback": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:277",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:108",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:297"
+      }
+    },
+    {
+      "task": "Run and resume batches",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Refresh reads job progress and records. A repeated job has a new identity.",
+      "correction_explanation": "Pause, cancel or resume unfinished work. Check external scoring before starting.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:260",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:369",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:443",
+        "readback": "FoundationEvals/FoundationEvals/Views/ProductionBatchOutcomeSummary.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:108",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:350"
+      }
+    },
+    {
+      "task": "Review captured outputs",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Captured outputs create a separate review job for the selected dataset.",
+      "correction_explanation": "Correct missing captured data before importing another revision.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:196",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:345",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:346",
+        "readback": "FoundationEvals/FoundationEvals/Views/ProductionReviewPane.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:108",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:208"
+      }
+    },
+    {
+      "task": "Schedule a batch",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Scheduling writes a template, cadence and remaining count. A worker must process due jobs.",
+      "correction_explanation": "Pause or resume against the expected schedule revision. Background delivery was not qualified.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:345",
+        "state_change": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:347",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:347",
+        "readback": "FoundationEvals/FoundationEvals/Views/ProductionWorkspaceView.swift:334",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:108",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:359"
+      }
+    },
+    {
+      "task": "Review and correct a batch result",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Refresh reads the review resolution. Unsubmitted edits use ProductionReviewDrafts.json.",
+      "correction_explanation": "Guard dirty or unreadable drafts. Failed event writes surface an error.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProductionResultDetailView.swift:126",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:484",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:499",
+        "readback": "FoundationEvals/FoundationEvals/Views/ProductionReviewPane.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:108",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:91"
+      }
+    },
+    {
+      "task": "Reconcile an uncertain action",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "The audit records a verified pass or failure separately from the interrupted record. Budgeted jobs also update cost control.",
+      "correction_explanation": "Only an assigned reviewer with a verified result may reconcile an unresolved action. Never assume an automatic retry is safe.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProductionResultDetailView.swift:71",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:484",
+        "persistence_or_handoff": "Packages/ProductionEvals/Sources/ProductionEvals/Services/ProductionReviewAudit.swift:98",
+        "readback": "FoundationEvals/FoundationEvals/Views/ProductionResultDetailView.swift:85",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:179",
+        "correction_or_failure": "Packages/ProductionEvals/Sources/ProductionEvals/Services/ProductionReviewAudit.swift:69"
+      }
+    },
+    {
+      "task": "Record an outstanding charge",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "A verified charge is a persisted review event. Estimates remain distinct. Budgeted jobs recompute cost control.",
+      "correction_explanation": "One assigned reviewer may record a previously unknown charge once. Negative, nonfinite or duplicate values fail.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProductionResultDetailView.swift:81",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:484",
+        "persistence_or_handoff": "Packages/ProductionEvals/Sources/ProductionEvals/Services/ProductionReviewAudit.swift:98",
+        "readback": "FoundationEvals/FoundationEvals/Views/ProductionResultDetailView.swift:74",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:179",
+        "correction_or_failure": "Packages/ProductionEvals/Sources/ProductionEvals/Services/ProductionReviewAudit.swift:58"
+      }
+    },
+    {
+      "task": "Approve batch evidence",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Baseline approval checks evidence revision. Refresh loads the report.",
+      "correction_explanation": "Cancel approval or refresh a stale report before retrying.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProductionReportPane.swift:80",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:383",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:385",
+        "readback": "FoundationEvals/FoundationEvals/Views/ProductionReportPane.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:124",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/ProductionReportPane.swift:132"
+      }
+    },
+    {
+      "task": "Export batch evidence",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Export writes a separate directory. The local report stays in the selected job.",
+      "correction_explanation": "Dismiss the panel to cancel or select a different destination.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ProductionReportPane.swift:79",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:514",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:525",
+        "readback": "FoundationEvals/FoundationEvals/Views/ProductionReportPane.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:108",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:518"
+      }
+    },
+    {
+      "task": "Inspect a built app and invoke an intent",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Choose a built app again to refresh its catalog. Open the generated result bundle separately. Direct test edits are transient.",
+      "correction_explanation": "Cancel the runner or correct JSON and signing. A successful inspection does not prove invocation.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/MacIntentTestingView.swift:67",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/MacIntentTestingStore.swift:60",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/MacIntentTestingStore.swift:145",
+        "readback": "FoundationEvals/FoundationEvals/Views/MacIntentTestingView.swift:208",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/MacIntentTestingStore.swift:60",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/MacIntentTestingStore.swift:209"
+      }
+    },
+    {
+      "task": "Save and recover Siri conversations",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Documents and atomic per-bundle recovery drafts are distinct. Selecting the same app can restore edits.",
+      "correction_explanation": "Unreadable recovery data is preserved. Save before switching.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/SiriStudio/SiriStudioView.swift:100",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:124",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:332",
+        "readback": "FoundationEvals/FoundationEvals/Views/SiriStudio/SiriStudioConversation.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:78",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:353"
+      }
+    },
+    {
+      "task": "Export scenarios and import device evidence",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Swift export and document export are distinct. Reopen a saved run or import its Xcode bundle.",
+      "correction_explanation": "Check bundle identity. Opening a new document saves current work first.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/SiriStudio/SiriStudioView.swift:382",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:157",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:218",
+        "readback": "FoundationEvals/FoundationEvals/Views/SiriStudio/SiriStudioInspector.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:231",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:145"
+      }
+    },
+    {
+      "task": "Run and share Siri evidence",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "A run has its own directory. The export menu distinguishes a verdict summary from private transcripts.",
+      "correction_explanation": "Cancel, inspect unmet prerequisites or return to setup. Real Siri behavior remains unverified.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/SiriStudio/SiriStudioView.swift:397",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:183",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:392",
+        "readback": "FoundationEvals/FoundationEvals/Views/SiriStudio/SiriStudioInspector.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:231",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:284"
+      }
+    },
+    {
+      "task": "Install and remove the MCP connector",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Configuration and credentials live separately. Launch checks installation before starting. Manual configuration can be copied.",
+      "correction_explanation": "Remove from Codex after confirmation or resolve the installation notice. No live client connected.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/MCPSettingsView.swift:41",
+        "state_change": "FoundationEvals/FoundationEvals/MCP/Installer/MCPSettingsController.swift:158",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/MCP/Installer/MCPSettingsController.swift:170",
+        "readback": "FoundationEvals/FoundationEvals/Views/MCPSettingsView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:159",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/MCP/Installer/MCPSettingsController.swift:200"
+      }
+    },
+    {
+      "task": "Copy manual connector configuration",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "The explicit copy places credential-bearing settings on the system clipboard and attempts to start the listener. The client must store its own configuration.",
+      "correction_explanation": "An error after copying can leave that configuration on the clipboard. Recheck the listener before reconnecting. No managed entry is installed.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/MCPSettingsView.swift:56",
+        "state_change": "FoundationEvals/FoundationEvals/MCP/Installer/MCPSettingsController.swift:245",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/MCP/Installer/MCPSettingsController.swift:257",
+        "readback": "FoundationEvals/FoundationEvals/MCP/Installer/MCPSettingsController.swift:260",
+        "return_after_absence": "FoundationEvals/FoundationEvals/MCP/Installer/MCPSettingsController.swift:298",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/MCP/Installer/MCPSettingsController.swift:263"
+      }
+    },
+    {
+      "task": "Run an agent operation",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Tool calls route to workspace, device or batch owners. Mutation receipts let the service identify previous operations.",
+      "correction_explanation": "Closing drains tracked work. Confirmation and revision requirements vary by action.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Services/FoundationEvalsMCPRuntime.swift:57",
+        "state_change": "FoundationEvals/FoundationEvals/Services/MCPControlService.swift:27",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/MCPControlService.swift:199",
+        "readback": "FoundationEvals/FoundationEvals/Services/MCPControlService.swift:228",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Services/MCPControlService.swift:184",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Services/MCPControlService.swift:152"
+      }
+    },
+    {
+      "task": "Configure external scoring",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Connection metadata reloads separately from the key. Test the connection and approve applicable disclosures.",
+      "correction_explanation": "Remove unused connections or replace missing credentials. No live judge called.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/JudgeConnectionsSettingsView.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1070",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5361",
+        "readback": "FoundationEvals/FoundationEvals/Views/JudgeConnectionsSettingsView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:295",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1117"
+      }
+    },
+    {
+      "task": "Change diagnostics consent",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Consent is a defaults preference. Diagnostics have an additional switch. Isolated workspaces disable the bundled client.",
+      "correction_explanation": "Changing consent rotates the delivery epoch. The transport filters payloads.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/TelemetrySettingsView.swift:22",
+        "state_change": "FoundationEvals/FoundationEvals/Services/TelemetryController.swift:112",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/TelemetryController.swift:130",
+        "readback": "FoundationEvals/FoundationEvals/Views/TelemetrySettingsView.swift:11",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Services/TelemetryController.swift:94",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Services/TelemetryTransport.swift:94"
+      }
+    },
+    {
+      "task": "Quit with authored drafts",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Normal quit checks Siri, batch, ordinary review and suite edits before teardown. Overview and Playground drafts remain temporary.",
+      "correction_explanation": "The alert names the first type that failed. Repair storage, then quit again. Force Quit bypasses these checks.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:265",
+        "state_change": "FoundationEvals/FoundationEvals/Services/FoundationEvalsMCPRuntime.swift:110",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/FoundationEvalsMCPRuntime.swift:115",
+        "readback": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:270",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/SiriStudioStore.swift:78",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:274"
+      }
+    },
+    {
+      "task": "Keep a new suite edit on quit",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "The editor merges any buffered prompt before comparing it to the latest saved draft or suite. Invalid edits can reopen from a draft tied to the same canonical revision.",
+      "correction_explanation": "The app stays open on write failure. Undo to the saved value does not require another write.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3480",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3520",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3609",
+        "readback": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:270",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:273",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3614"
+      }
+    },
+    {
+      "task": "Keep an unfinished review on quit",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Unsent notes reload by sample identity. Only unsaved keys need another write. A later successful edit supersedes the pending draft.",
+      "correction_explanation": "Keep editing after a failure. Quit retries even after a debounce timer has fired. An old read error alone does not veto quit.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:194",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:47",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:61",
+        "readback": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:92",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Views/ReviewSampleEditor.swift:136",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Services/FoundationEvalsMCPRuntime.swift:118"
+      }
+    },
+    {
+      "task": "Check for an update",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Release builds use Sparkle and expose its update command. Installation and relaunch belong to the distribution path.",
+      "correction_explanation": "Debug builds omit the command. Verify the signed feed and upgrade before release.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:197",
+        "state_change": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:16",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:290",
+        "readback": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:292",
+        "return_after_absence": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:16",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/FoundationEvalsApp.swift:15"
+      }
+    },
+    {
+      "task": "Rewrite a prompt",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Only Keep writes a suggestion back to the prompt binding. Normal draft persistence applies afterward.",
+      "correction_explanation": "Dismiss or retry. The original source must still match before accepting an edit.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/Components/PromptQuickActionsSection.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/QuickActionsPillViewModel.swift:95",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/QuickActionsRewriteService.swift:47",
+        "readback": "FoundationEvals/FoundationEvals/Views/Components/PromptQuickActionsSection.swift:13",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:273",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/QuickActionsPillViewModel.swift:82"
+      }
+    },
+    {
+      "task": "Choose a custom or cloud model",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Suite configuration is persistent. A custom tokenizer can receive the full prompt. Cloud availability is refreshed separately.",
+      "correction_explanation": "Check the destination, tokenizer and timeout before running. Budget errors propagate as generation errors.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/CustomProviderControls.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Views/ModelControlsSection.swift",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:3569",
+        "readback": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:259",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Services/EvaluationHTTPLanguageModel.swift:326"
+      }
+    },
+    {
+      "task": "Check tools, schemas and conversations",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "Saved run evidence can include tool calls, refusals and per-turn traces. Schema and field assertions belong to the suite.",
+      "correction_explanation": "Change a fixture or assertion and rerun. Simulated tools do not establish a real service call.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/FeatureControlsView.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Views/ConversationConfigurationEditor.swift",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/EvaluationRunner.swift:340",
+        "readback": "FoundationEvals/FoundationEvals/Views/FeatureTraceSection.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/RefusalExplanationView.swift"
+      }
+    },
+    {
+      "task": "Prepare Apple feedback",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Copy or export retained transcript JSON, or prepare an Apple feedback file locally. No automatic submission.",
+      "correction_explanation": "Missing capture or model identity blocks the corresponding export. Cancelling invalidates late file preparation.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/RunDetailView.swift:822",
+        "state_change": "FoundationEvals/FoundationEvals/Views/TranscriptFeedbackSection.swift:188",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/TranscriptFeedbackSection.swift:231",
+        "readback": "FoundationEvals/FoundationEvals/Views/TranscriptFeedbackSection.swift:27",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/TranscriptFeedbackSection.swift:196"
+      }
+    },
+    {
+      "task": "Review patterns and recover notes",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Pattern counts derive from current annotations. Unsubmitted notes are keyed to a sample and written separately.",
+      "correction_explanation": "Flush drafts before quitting. Clearing a draft is distinct from changing a saved review.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/SuiteReviewView.swift",
+        "state_change": "FoundationEvals/FoundationEvals/Services/EvaluationReviewWorkflow.swift:277",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:61",
+        "readback": "FoundationEvals/FoundationEvals/Views/ReviewPatternsPane.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:30",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationReviewDraftStore.swift:69"
+      }
+    },
+    {
+      "task": "Decide whether a run is ready",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "The release report is derived again from run and baseline evidence when requested. It is separate from installer qualification.",
+      "correction_explanation": "Follow the report guidance when checks fail or evidence is insufficient.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:81",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:1940",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:96",
+        "readback": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:95",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:298",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/RunWorkflowPanel.swift:112"
+      }
+    },
+    {
+      "task": "Link suite definitions to a repository",
+      "source_status": "traced",
+      "runtime_status": "Native fixtures",
+      "return_explanation": "The agent link command associates definitions with a Git root. A discovery scan never creates this binding.",
+      "correction_explanation": "Reconcile conflicting local and repository revisions before writing.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Services/MCPWorkspaceControl.swift:219",
+        "state_change": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2491",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:5402",
+        "readback": "FoundationEvals/FoundationEvals/Views/WorkspaceOverviewView.swift",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2563",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:2576"
+      }
+    },
+    {
+      "task": "Control batches from an agent",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Agent requests use production storage. Refresh reads persisted batch state.",
+      "correction_explanation": "A changed job revision fails validation.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Services/MCPControlService.swift:173",
+        "state_change": "FoundationEvals/FoundationEvals/Services/MCPProductionControl.swift:94",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Services/MCPProductionControl.swift:172",
+        "readback": "FoundationEvals/FoundationEvals/Services/MCPProductionControl.swift:184",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/ProductionWorkspaceStore.swift:108",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Services/MCPProductionControl.swift:146"
+      }
+    },
+    {
+      "task": "Control devices from an agent",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Device selection is session state. Completed runs feed the suite history.",
+      "correction_explanation": "Explicit runner discovery and trust precede execution. Cancel an active request.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Services/MCPDeviceControl.swift:60",
+        "state_change": "FoundationEvals/FoundationEvals/Services/MCPDeviceControl.swift:62",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Stores/DeveloperRunnerStore.swift:116",
+        "readback": "FoundationEvals/FoundationEvals/Services/MCPDeviceControl.swift:21",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Stores/EvaluationStore.swift:280",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Services/MCPDeviceControl.swift:91"
+      }
+    },
+    {
+      "task": "Copy a diagnostic report",
+      "source_status": "traced",
+      "runtime_status": "Source only",
+      "return_explanation": "Recent events are local to this session. Only an explicit copy places the report on the clipboard.",
+      "correction_explanation": "Retry uploads when sharing is enabled. The clipboard is outside Intents.",
+      "evidence": {
+        "action": "FoundationEvals/FoundationEvals/Views/TelemetrySettingsView.swift:56",
+        "state_change": "FoundationEvals/FoundationEvals/Services/TelemetryController.swift:303",
+        "persistence_or_handoff": "FoundationEvals/FoundationEvals/Views/TelemetrySettingsView.swift:58",
+        "readback": "FoundationEvals/FoundationEvals/Views/TelemetrySettingsView.swift:56",
+        "return_after_absence": "FoundationEvals/FoundationEvals/Services/TelemetryController.swift:269",
+        "correction_or_failure": "FoundationEvals/FoundationEvals/Views/TelemetrySettingsView.swift:45"
+      }
+    }
+  ]
+}
