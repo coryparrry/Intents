@@ -75,3 +75,7 @@ timeout 1650 nice -n 10 env -u INTENTS_DOCUMENT_QUALITY_JUDGE_CONFIG -u TEST_RUN
   -only-testing:'FoundationEvalsTests/EvaluationDocumentQualityTests/controlledAnswersHaveCorrectRequirementScores()' \
   -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/$case_name.xcresult"
 ```
+
+## Narrow report
+
+At f1b1774f9 the native search field ended at 684.5 points in a 665-point pane. The added inspection also drew two isolation warnings from its nested AppKit helper. After fitting search alongside the heading, wrapping the picker below it where needed and isolating the helper to the main actor, the same assertion passed. The complete field is inside the pane with at least 20 points to spare and there were no warnings. The UI target has a corresponding assertion for the hosted viewport. The two "Example" rows still carried identical case and score labels in the narrow report even though the correction menu distinguished them.
