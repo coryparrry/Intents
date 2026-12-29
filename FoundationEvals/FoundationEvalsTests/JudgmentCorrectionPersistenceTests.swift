@@ -119,7 +119,7 @@ struct JudgmentCorrectionPersistenceTests {
     }
 
     /// Repeated answers keep their own correction across relaunch without affecting automatic totals.
-    @Test func repeatedRepliesKeepSeparateCorrectionsOnReopen() throws {
+    @Test func repeatedRepliesKeepSeparateCorrectionsOnReopen() async throws {
         let root = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = EvaluationStore(supportDirectory: root)
@@ -182,9 +182,26 @@ struct JudgmentCorrectionPersistenceTests {
         #expect(restored.suiteLocalState.humanCorrections.count == 2)
         #expect(choices[0].latest(in: restored.suiteLocalState) == nil)
         #expect(choices[1].latest(in: restored.suiteLocalState)?.reason == edit.reason)
-        let report = RunReportPresentation(run: saved)
+        let notes = RunCorrections(run: saved, projectID: restored.selectedProjectID,
+                                   suiteID: restored.selectedSuiteID, state: restored.suiteLocalState)
+        let report = RunReportPresentation(run: saved, corrections: notes)
         #expect(report.headline == "Review 1 disputed pass")
         #expect(report.nextStep.contains("Corrected"))
+        #expect(notes.byReply == [second.id: restored.suiteLocalState.humanCorrections[1].id])
+        #expect(ResultFilter.available(for: notes).contains(.corrected))
+        let matches = saved.effectiveResults.filter { ResultFilter.corrected.includes($0, corrections: notes) }
+        #expect(matches.map(\.id) == [second.id])
+        var selected = saved.results.first?.id
+        repairEditorSelection(selected, ids: matches.map(\.id)) { selected = $0 }
+        #expect(selected == second.id)
+        for action in ["Use as baseline", "This run meets the configured checks."] {
+            let message = notes.decisionMessage(action)
+            #expect(message.contains("1 disputed pass") && message.contains("automated scores") && message.contains(action))
+        }
+        restored.selection = .run(saved.id)
+        let detail = RunDetailView(run: saved, store: restored, check: PromptCheck(), baselineRuns: [], openCase: { _ in })
+        try await EntryPresentationTests.capture(detail, named: "Disputed pass", settle: .milliseconds(600),
+            bounds: NSRect(x: 0, y: 0, width: 665, height: 680))
         var alternate = choices[1].judgment
         alternate.id = UUID()
         assessment.id = UUID()
@@ -193,6 +210,70 @@ struct JudgmentCorrectionPersistenceTests {
         run.selectedAssessmentID = assessment.id
         let other = try #require(JudgmentTarget.choices(in: run, projectID: restored.selectedProjectID).first)
         #expect(other.latest(in: restored.suiteLocalState) == nil)
+        let alternateNotes = RunCorrections(run: run, projectID: restored.selectedProjectID,
+                                             suiteID: restored.selectedSuiteID, state: restored.suiteLocalState)
+        #expect(alternateNotes.scope != notes.scope)
+        #expect(!ResultFilter.available(for: alternateNotes).contains(.corrected))
+        #expect(alternateNotes.decisionMessage("Original") == "Original")
+    }
+
+    /// A change to one reply can resolve the disagreement but must never rewrite the automatic assessment.
+    @Test func disputedPassFollowsLatestMatchingCorrection() throws {
+        let root = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EvaluationStore(supportDirectory: root)
+        var (run, assessment) = makeFixture(store: store, promptVersion: EvaluationRunner.judgePromptVersion)
+        run.projectID = store.selectedProjectID
+        let sampleID = run.results[0].id
+        try store.markJudgmentIncorrect(runID: run.id, assessmentID: assessment.id, sampleID: sampleID,
+                                        correctedStatus: .failed, correctedScore: 1, reason: "Omitted export",
+                                        collectAsJudgeCheck: false)
+        var state = store.suiteLocalState
+        /// Project the current local evidence onto one selected saved run.
+        func summary(_ value: EvaluationRun) -> RunCorrections {
+            RunCorrections(run: value, projectID: store.selectedProjectID, suiteID: store.selectedSuiteID, state: state)
+        }
+        let original = summary(run)
+        #expect(original.disputedPasses == 1)
+        var changed = run
+        changed.projectID = UUID()
+        #expect(summary(changed).byReply.isEmpty)
+        changed = run
+        changed.suiteID = UUID()
+        #expect(summary(changed).byReply.isEmpty)
+        changed = run
+        changed.assessments?[0].samples[0].score = 3
+        #expect(summary(changed).byReply.isEmpty)
+        changed.assessments = [assessment, assessment]
+        #expect(summary(changed).byReply.isEmpty)
+        changed = run
+        changed.cancelled = true
+        let cancelled = RunReportPresentation(run: changed, corrections: summary(changed))
+        #expect(cancelled.headline.contains("cancelled") && cancelled.nextStep.contains("disputed pass"))
+        var second = run.results[0]
+        second.id = UUID()
+        second.repetition = 2
+        run.repetitions = 2
+        run.results.append(second)
+        run.plannedSampleCount = 2
+        var score = assessment.samples[0]
+        score.id = UUID()
+        score.sampleID = second.id
+        score.status = .failed
+        score.score = 1
+        assessment.samples.append(score)
+        run.assessments = [assessment]
+        #expect(run.passedCount == 1 && run.failedCount == 1)
+        #expect(RunReportPresentation(run: run, corrections: summary(run)).headline.contains("disputed pass"))
+        var latest = try #require(state.humanCorrections.first)
+        latest.id = UUID()
+        latest.correctedStatus = .passed
+        latest.correctedScore = 3
+        state.humanCorrections.append(latest)
+        let reconciled = summary(run)
+        #expect(reconciled.disputedPasses == 0 && reconciled.byReply == [sampleID: latest.id])
+        #expect(reconciled != original && reconciled.decisionMessage("Original") == "Original")
+        #expect(run.passedCount == 1 && run.failedCount == 1)
     }
 
     @Test func unscoredAndOldPromptCorrectionsPersistOnlyWithoutCollection() throws {

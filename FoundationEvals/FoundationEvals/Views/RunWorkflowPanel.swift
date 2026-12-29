@@ -3,6 +3,7 @@ import SwiftUI
 struct RunWorkflowPanel: View {
     @Bindable var store: EvaluationStore
     let run: EvaluationRun
+    let corrections: RunCorrections
     @State private var correctionSample: JudgmentTarget?
     @State private var releaseReportRunID: UUID?
 
@@ -90,8 +91,8 @@ struct RunWorkflowPanel: View {
 
                 if releaseReportRunID == run.id {
                     let report = store.releaseCheckReport(runID: run.id)
-                    WorkspaceNotice(report.outcome == .passed ? .success : .warning,
-                                    title: report.summary, message: releaseGuidance(report.outcome))
+                    WorkspaceNotice(report.outcome == .passed && corrections.disputedPasses == 0 ? .success : .warning,
+                                    title: report.summary, message: corrections.decisionMessage(releaseGuidance(report.outcome)))
                     Text(EvaluationReleaseCheckEvaluator.markdown(report))
                         .font(.caption.monospaced())
                         .textSelection(.enabled)

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RunReportPresentation {
     let run: EvaluationRun
+    var corrections: RunCorrections? = nil
 
     var attentionCount: Int {
         run.effectiveResults.count {
@@ -15,6 +16,7 @@ struct RunReportPresentation {
         if run.cancelled { return "This run was cancelled" }
         if run.results.isEmpty { return "No responses were collected" }
         if run.results.count < run.plannedResultCount { return "This run is incomplete" }
+        if let dispute = corrections?.disputeHeadline { return dispute }
         if run.failedCount > 0 {
             return run.results.count == 1 ? "The response failed its check" : "Some responses failed their checks"
         }
@@ -23,6 +25,13 @@ struct RunReportPresentation {
     }
 
     var nextStep: String {
+        if let corrections, !corrections.byReply.isEmpty {
+            let instruction = "Choose Corrected below to see the human review. Counts use automated scores."
+            if (run.cancelled || run.results.count < run.plannedResultCount), let dispute = corrections.disputeHeadline {
+                return "\(dispute). \(instruction)"
+            }
+            return instruction
+        }
         if run.cancelled || run.results.count < run.plannedResultCount || run.results.isEmpty {
             return "Review any collected responses below, then start a new run to complete the check."
         }
@@ -61,7 +70,8 @@ struct RunReportPresentation {
 }
 
 struct RunReportSummary: View {
-    let run: EvaluationRun
+    let presentation: RunReportPresentation
+    private var run: EvaluationRun { presentation.run }
     let editCase: (() -> Void)?
     @State private var shown = false
 
@@ -70,7 +80,6 @@ struct RunReportSummary: View {
     }
 
     var body: some View {
-        let presentation = RunReportPresentation(run: run)
         let shortCheck = presentation.shortTextCheck
         VStack(alignment: .leading, spacing: 12) {
             overview(presentation, showsNextStep: shortCheck == nil)
@@ -111,7 +120,7 @@ struct RunReportSummary: View {
     /// Shows the run outcome and counts alongside the evidence the reader can inspect.
     private func overview(_ presentation: RunReportPresentation, showsNextStep: Bool) -> some View {
         let mark: WorkspaceStatusMark.State = run.failedCount > 0 ? .failed
-            : isIncomplete || presentation.attentionCount > 0 ? .attention : .passed
+            : isIncomplete || presentation.attentionCount > 0 || presentation.corrections?.disputeHeadline != nil ? .attention : .passed
         return HStack(alignment: .center, spacing: 24) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 WorkspaceStatusMark(state: shown ? mark : .running, size: 30)
@@ -119,6 +128,7 @@ struct RunReportSummary: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(presentation.headline)
                         .font(.title3.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("Evaluation result headline")
                     if showsNextStep {
                         Text(presentation.nextStep).font(.callout).foregroundStyle(WorkspaceStyle.secondaryText)

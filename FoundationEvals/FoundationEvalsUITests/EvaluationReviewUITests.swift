@@ -731,6 +731,8 @@ final class EvaluationReviewUITests: XCTestCase {
         var score = try XCTUnwrap(scores.first)
         score["id"] = UUID().uuidString
         score["sampleID"] = sampleID
+        score["status"] = "passed"
+        score["score"] = 4
         scores.append(score)
         assessments[0]["samples"] = scores
         run["assessments"] = assessments
@@ -763,6 +765,25 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertEqual(corrections.count, 1)
         XCTAssertEqual(corrections.first?["sampleID"] as? String, sampleID)
         XCTAssertEqual((state["reviewedJudgeExamples"] as? [[String: Any]])?.count, 1)
+        app.terminate()
+        launchWorkspace(app)
+        assertReviewFixture(in: app)
+        XCTAssertTrue(latest.waitForExistence(timeout: 5))
+        latest.click()
+        let title = "Review 1 disputed pass"
+        let warning = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND (label == %@ OR value == %@)", "Evaluation result headline", title, title
+        )).firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        let corrected = app.radioButtons["Corrected"]
+        XCTAssertTrue(corrected.waitForExistence(timeout: 5))
+        corrected.click()
+        XCTAssertTrue(app.staticTexts["Only the second reply."].waitForExistence(timeout: 5))
+        app.buttons["Approve as baseline"].click()
+        let message = "Release checks still use the automated scores."
+        let warningText = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", message, message))
+        XCTAssertTrue(warningText.firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Cancel"].firstMatch.click()
     }
 
     /// The Tools menu remains available before and after the first saved run.

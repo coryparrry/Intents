@@ -45,6 +45,10 @@ In the development build, select the reply in **Report** and choose **Correct ju
 
 **Save correction** records the reason on this reply and assessment. Reopen the reply to see the latest correction alongside the original judgment. The run totals, release checks and baseline stay unchanged. **Keep as a known-good judge check** is a separate choice for eligible examples. [Check a judge against human decisions](../EVAL_REVIEW_GUIDE.md#check-a-judge-against-human-decisions) before relying on its scores.
 
+Choose **Corrected** above the results to see just the replies with corrections. The filter appears when the selected assessment has a matching note. Each reply appears once, even after several corrections. A later correction supersedes the earlier one.
+
+If a reviewer changes an automatic pass to failed or unscored, the report flags the disputed pass. Baseline confirmation and **Release report** remind you that the automated score still counts. Read the reply and requirements before you approve it. A missing warning only means there is no matching dispute recorded for this assessment. These notes live in the suite's local state. They are separate from the exported run and automated release policy.
+
 ## Read scores
 
 - **Exact text** compares the whole response after it removes whitespace at both ends.
