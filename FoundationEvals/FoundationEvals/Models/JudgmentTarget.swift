@@ -1,5 +1,10 @@
 import Foundation
 
+extension EvaluationRun {
+    /// Scoring mode used to label the visible results in the Mac report.
+    var reportScoringMode: ScoringMode { scoringMode }
+}
+
 /// One selected assessment of one recorded reply. The editor keeps this value while its sheet is open.
 struct JudgmentTarget: Identifiable {
     let projectID: UUID
@@ -30,6 +35,13 @@ struct JudgmentTarget: Identifiable {
                         assessmentID: assessment.id, promptVersion: assessment.promptVersion,
                         passingScore: assessment.passingScore, reply: result, judgment: sample, position: index + 1)
         }
+    }
+
+    /// Only saved results from the selected suite own human corrections. Batch details share the read-only view.
+    @MainActor static func savedReply(in run: EvaluationRun, id: UUID, store: EvaluationStore) -> Self? {
+        guard run.scoringMode == .modelJudge, run.suiteID == store.selectedSuiteID,
+              store.runs.contains(where: { $0.id == run.id }) else { return nil }
+        return choices(in: run, projectID: store.selectedProjectID).first { $0.id == id }
     }
 
     /// A human can omit the score. When supplied it must agree with the assessment's own threshold.

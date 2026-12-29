@@ -231,6 +231,46 @@ struct JudgmentCorrectionPersistenceTests {
         #expect(alternateNotes.decisionMessage("Original") == "Original")
     }
 
+    /// A later assessment can use a different scorer than the original run. Its corrections belong beside the reply.
+    @Test(arguments: [ScoringMode.exactMatch, .modelJudge])
+    func exactRunKeepsSelectedAssessmentNote(mode: ScoringMode) throws {
+        let root = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EvaluationStore(supportDirectory: root)
+        store.draftSuite.scoringMode = .exactMatch
+        try #require(store.saveSuite())
+        var (run, assessment) = makeFixture(store: store, promptVersion: EvaluationRunner.judgePromptVersion)
+        run.scoringMode = .exactMatch
+        run.projectID = store.selectedProjectID
+        var scoring = store.suite
+        scoring.scoringMode = mode
+        assessment.scoringContract = try EvaluationScoringContract(suite: scoring)
+        run.assessments = [assessment]
+        let id = run.results[0].id
+        store.runs = [run]
+        let file = EvaluationWorkspacePersistence.suiteDirectory(
+            supportDirectory: root, projectID: store.selectedProjectID, suiteID: store.selectedSuiteID
+        ).appending(path: "Runs/\(run.id.uuidString).json")
+        let bytes = try CanonicalJSON.data(for: run)
+        try bytes.write(to: file)
+        try store.markJudgmentIncorrect(runID: run.id, assessmentID: assessment.id, sampleID: id,
+            correctedStatus: .failed, correctedScore: nil, reason: "Missing the deadline", collectAsJudgeCheck: false)
+        let reopened = EvaluationStore(supportDirectory: root)
+        let saved = try #require(reopened.runs.first)
+        let corrections = RunCorrections(run: saved, projectID: reopened.selectedProjectID,
+                                          suiteID: reopened.selectedSuiteID, state: reopened.suiteLocalState)
+        try #require(corrections.disputedPasses == 1 && corrections.byReply[id] != nil)
+        #expect(saved.reportScoringMode == mode)
+        let reply = try #require(JudgmentTarget.savedReply(in: saved, id: id, store: reopened))
+        #expect(reply.latest(in: reopened.suiteLocalState)?.reason == "Missing the deadline")
+        #expect(try Data(contentsOf: file) == bytes)
+        var foreign = saved
+        foreign.projectID = UUID()
+        #expect(JudgmentTarget.savedReply(in: foreign, id: id, store: reopened) == nil)
+        reopened.runs = []
+        #expect(JudgmentTarget.savedReply(in: saved, id: id, store: reopened) == nil)
+    }
+
     /// A change to one reply can resolve the disagreement but must never rewrite the automatic assessment.
     @Test func disputedPassFollowsLatestMatchingCorrection() throws {
         let root = temporaryDirectory()
