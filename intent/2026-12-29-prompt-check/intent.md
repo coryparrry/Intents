@@ -15,3 +15,5 @@ When someone on the project has already identified a bad automated pass, the sav
 A corrected reply can also serve as a known-good example when testing a judge. The developer needs to know when those decisions differ. Prevent a second correction from quietly teaching the judge two different expectations for the same reply and assessment. Preserve prior evidence until its owner explicitly removes a judge example.
 
 The same protection applies when a developer starts with a saved correction, then uses **Use as judge check** on a sample review. Adding an example for a different assessment must keep earlier evidence.
+
+The local preview and the hosted first-use exercise need to show a workspace without a menu workaround. Keep their evaluation storage separate and the local connector off. No change to ordinary app launch policy, production workers or saved window state.
