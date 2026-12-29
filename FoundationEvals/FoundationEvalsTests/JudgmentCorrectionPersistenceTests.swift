@@ -204,7 +204,7 @@ struct JudgmentCorrectionPersistenceTests {
         try await EntryPresentationTests.capture(detail, named: "Disputed pass", settle: .milliseconds(600),
             bounds: NSRect(x: 0, y: 0, width: 665, height: 680)) { host in
             /// The saved report has one editable field. Its trailing clear action must stay inside the pane.
-            func searchField(_ view: NSView) -> NSTextField? {
+            @MainActor func searchField(_ view: NSView) -> NSTextField? {
                 if let field = view as? NSTextField, field.isEditable { return field }
                 for child in view.subviews {
                     if let field = searchField(child) { return field }

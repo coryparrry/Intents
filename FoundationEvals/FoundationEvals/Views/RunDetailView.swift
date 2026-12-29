@@ -495,13 +495,22 @@ private struct ResultsSection: View {
                 HStack(spacing: 16) {
                     resultsHeading
                     Spacer(minLength: 0)
-                    resultControls
+                    if !run.results.isEmpty {
+                        resultPicker.pickerStyle(.segmented).fixedSize()
+                        resultSearch
+                    }
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    resultsHeading
                     HStack(spacing: 12) {
-                        resultControls
+                        resultsHeading
                         Spacer(minLength: 0)
+                        if !run.results.isEmpty { resultSearch }
+                    }
+                    if !run.results.isEmpty {
+                        ViewThatFits(in: .horizontal) {
+                            resultPicker.pickerStyle(.segmented).fixedSize()
+                            resultPicker.pickerStyle(.menu)
+                        }
                     }
                 }
             }
@@ -624,32 +633,31 @@ private struct ResultsSection: View {
         .fixedSize()
     }
 
-    @ViewBuilder
-    private var resultControls: some View {
-        if !run.results.isEmpty {
-            Picker("Result filter", selection: $filter) {
-                ForEach(ResultFilter.available(for: corrections)) { filter in Text(filter.title).tag(filter) }
-            }
-            .labelsHidden().pickerStyle(.segmented).fixedSize()
-
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.tertiary)
-                TextField("Search results", text: $searchText)
-                    .textFieldStyle(.plain)
-                    .accessibilityLabel("Search case, prompt, or response")
-                    .accessibilityIdentifier("Search results")
-                if isFiltering {
-                    Button("Clear filters", systemImage: "xmark.circle.fill") { clearFilters() }
-                        .labelStyle(.iconOnly).buttonStyle(.plain)
-                        .foregroundStyle(.tertiary)
-                        .accessibilityIdentifier("Clear result filters")
-                }
-            }
-            .font(.callout)
-            .padding(.horizontal, 9).padding(.vertical, 6)
-            .frame(width: 210)
-            .workspaceInset(radius: 7)
+    private var resultPicker: some View {
+        Picker("Result filter", selection: $filter) {
+            ForEach(ResultFilter.available(for: corrections)) { filter in Text(filter.title).tag(filter) }
         }
+        .labelsHidden()
+    }
+
+    private var resultSearch: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.tertiary)
+            TextField("Search results", text: $searchText)
+                .textFieldStyle(.plain)
+                .accessibilityLabel("Search case, prompt, or response")
+                .accessibilityIdentifier("Search results")
+            if isFiltering {
+                Button("Clear filters", systemImage: "xmark.circle.fill") { clearFilters() }
+                    .labelStyle(.iconOnly).buttonStyle(.plain)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityIdentifier("Clear result filters")
+            }
+        }
+        .font(.callout)
+        .padding(.horizontal, 9).padding(.vertical, 6)
+        .frame(minWidth: 128, idealWidth: 210, maxWidth: 210)
+        .workspaceInset(radius: 7)
     }
 
     /// Restores the all-results filter and clears the search query.
