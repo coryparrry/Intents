@@ -48,6 +48,31 @@ If you need full transcript evidence, enable **Save full public transcript** und
 
 **On generation error** can keep a failed request and partial response in the session history. Alternatively, it can restore the history to its earlier state. You cannot export content that the app discards. Save only the evidence that you need.
 
+## Try tools on Overview
+
+In the development app, open **Overview → Check a prompt**. Enter “Find my holiday album”. Choose **Prompt tools**, leave **Simulated** selected, enable **Photos** and choose **Done → Run with tools**. Apple Intelligence runs once on this Mac. The model chooses whether to call a tool. Read each call, query, outcome and result above the model reply. A run permits up to four calls.
+
+To test the decision, set **Expected tool** to **Photos only** and the optional query to `holiday`. A match requires a call with that query and no other tool names. You can also enter the exact reply you expect, ignoring surrounding whitespace. Choose **Simulate failure** to see how the model handles an error. A failed call then counts as the expected outcome for that simulated tool. Read the reply or specify an exact answer to assess how it handled the failure.
+
+**Save simulated check** writes a JSON file containing your prompt, instructions, expectations and simulated settings, including edited fixtures. Review these fields before sharing. Each fixture returns the same text for any query. Use **Prompt tools → Load simulated check** to repeat the test. Model replies can vary. The file never grants access to real sources. Choose **Turn all off → Done** to return to three text checks and Swift or suite export.
+
+### Real data
+
+Choose **Real** and enable only the sources needed. Confirm each run and grant macOS access if requested. Intents reads metadata and displays it with the model response in your temporary check. Clear the check to discard it. Real calls and replies are excluded from simulated files. Avoid copying private information into the prompt or fixtures yourself.
+
+| Source | What the model receives |
+|---|---|
+| Photos | Up to ten matching album titles from the first 5,000 albums, without images. PhotoKit requests library access. |
+| Calendar | Busy titles and free gaps in the next 24 hours across accessible calendars. Events marked free are ignored. |
+| Contacts | Names and first phone numbers matching a name. |
+| Reminders | Open reminders by title or `overdue`, with due dates. |
+| Files | Matching filenames and modification dates under the selected folder, newest first, up to 5,000 entries. Hidden files, packages and links are skipped. |
+| Location | Approximate latitude and longitude rounded to two decimals. |
+| Web | Google News headlines matching a topic. Internet access is required. |
+| Custom | A named function with a description and a single string argument. A trusted local HTTP service receives a JSON POST such as `{"query":"123"}` and returns UTF-8 text. |
+
+Results are capped at ten entries and 2 KiB per lookup. Calendar and Reminders require full macOS access for reads. The built-in readers do not modify records. Use System Settings → Privacy & Security to review permissions. Web and Custom each run alone in real mode. Review the exact query and destination before approving each request. A custom service at `http://127.0.0.1:PORT/path` can perform actions, so only connect a trusted read-only handler. Stopping cannot retract a sent request.
+
 ## Give the model tools
 
 Open **Setup → Tools** to set Spotlight search or add custom tools. **Add Sample** creates a `lookupOrder` tool with a saved JSON response. **Add Tool** creates a blank tool. Set its name, description, argument schema, and implementation.

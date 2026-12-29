@@ -2,6 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Search photo album titles for a real Photos prompt. Intents does not edit photos.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Read upcoming events to find busy and free times for a real Calendar prompt.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Search incomplete reminders for a real Reminders prompt.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Find matching names and phone numbers for a real Contacts prompt.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Return approximate coordinates for a real Location prompt.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Return approximate coordinates for a real Location prompt.</string>
+
 	<key>FoundationEvalsSourceCommit</key>
 	<string>$(FOUNDATION_EVALS_SOURCE_COMMIT)</string>
 	<key>SUEnableAutomaticChecks</key>

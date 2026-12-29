@@ -8,6 +8,11 @@ struct PromptCheckView: View {
     let store: EvaluationStore
     let busy: Bool
     let playground: PlaygroundSession
+    @State private var choosingTools = false
+    @State private var confirmingLive = false
+    @State private var exporting = false
+    @State private var document: JSONDocument?
+    @State private var fileError: String?
     @State private var saving: PromptCheckInput.Save?
     @State private var source: PromptCheckExport?
     @State private var replacing = false
@@ -27,12 +32,15 @@ struct PromptCheckView: View {
     }
 
     var body: some View {
-        let problem = check.input.problem
+        let usingTools = !check.tools.enabled.isEmpty
+        let problem = usingTools ? check.tools.issue(check.input) : check.input.problem
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("Check a prompt").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                if check.input == PromptCheckInput() {
+                Button("Prompt tools", systemImage: "wrench.and.screwdriver") { choosingTools = true }
+                    .disabled(check.running)
+                if !check.hasWork {
                     Button("Use an example", systemImage: "text.badge.plus") { check.fillExample(); focus = .prompt }
                 } else {
                     Button("Clear check", systemImage: "xmark.circle") { confirmingClear = true }
@@ -41,26 +49,42 @@ struct PromptCheckView: View {
             }
             VStack(alignment: .leading, spacing: 12) {
                 field("Prompt", "Paste the message you send to the model", $check.input.example.input, .prompt)
+                if usingTools {
+                    Text(toolSummary).font(.callout.weight(.medium))
+                }
                 field("Instructions", "Optional system instructions", $check.input.instructions, .instructions)
-                field("Expected answer", "What should the whole reply say?", $check.input.example.expected, .answer)
+                field("Expected answer", usingTools ? "Optional exact reply" : "What should the whole reply say?", $check.input.example.expected, .answer)
             }
             .disabled(check.running)
             HStack(spacing: 10) {
-                Button("Swift test", systemImage: "chevron.left.forwardslash.chevron.right") {
-                    source = PromptCheckExport(input: check.input)
-                }.disabled(problem != nil || check.running)
-                Button("Save as suite…") {
-                    saving = .init(project: store.selectedProjectID, input: check.input)
-                }.disabled(problem != nil || busy || check.running)
+                if usingTools {
+                    if !check.tools.live {
+                        Button("Save simulated check…") {
+                            do {
+                                document = JSONDocument(data: try check.tools.document(check.input))
+                                exporting = true
+                            } catch { fileError = error.localizedDescription }
+                        }.disabled(problem != nil || check.running)
+                    }
+                } else {
+                    Button("Swift test", systemImage: "chevron.left.forwardslash.chevron.right") {
+                        source = PromptCheckExport(input: check.input)
+                    }.disabled(problem != nil || check.running)
+                    Button("Save as suite…") {
+                        saving = .init(project: store.selectedProjectID, input: check.input)
+                    }.disabled(problem != nil || busy || check.running)
+                }
                 Spacer(minLength: 4)
                 if check.running {
                     ProgressView().controlSize(.small)
                     Button("Stop") { check.stop() }.keyboardShortcut(.cancelAction)
                 } else {
-                    Button("Run 3 checks", systemImage: "play.fill") {
+                    Button(usingTools ? "Run with tools" : "Run 3 checks", systemImage: "play.fill") {
                         availability = BenchRunner.unavailableReason
                         guard availability == nil else { return }
-                        check.run()
+                        if !usingTools { check.run() }
+                        else if check.tools.live { confirmingLive = true }
+                        else { check.runTools() }
                     }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .keyboardShortcut(.return, modifiers: .command)
@@ -74,36 +98,70 @@ struct PromptCheckView: View {
                     Button("Check again") { self.availability = BenchRunner.unavailableReason }
                 }.font(.callout).foregroundStyle(.secondary)
             }
-            if let problem, check.input != PromptCheckInput() {
-                HStack {
-                    Text(problem).foregroundStyle(.secondary)
-                    if check.input.exploratoryDraft != nil {
-                        Button("Try without scoring in Playground") {
-                            if playground.hasConversation { replacing = true }
-                            else { explore(replacing: false) }
+            if usingTools {
+                if let problem { Text(problem).foregroundStyle(.secondary) }
+                else {
+                    Text(check.tools.live ? "One local session · Real results stay in this temporary check."
+                         : "One local session · Saving includes prompt fields and simulated settings only.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                if let approval = check.approval {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Send this query?").font(.headline)
+                        Text(verbatim: approval.destination)
+                        Text(verbatim: String(reflecting: approval.query)).font(.body.monospaced())
+                        HStack {
+                            Button("Decline") { check.decide(approval.id, allow: false) }
+                            Button("Send once") { check.decide(approval.id, allow: true) }
                         }
-                        .disabled(!playground.canLeaveForTutorialAction || check.running)
-                        .confirmationDialog("Replace your single prompt?", isPresented: $replacing, titleVisibility: .visible) {
-                            Button("Replace conversation", role: .destructive) { explore(replacing: true) }
-                            Button("Cancel", role: .cancel) {}
-                        } message: {
-                            Text("Start an on-device draft with this prompt and instructions. This replaces the current conversation, settings, attachments and replies in Playground.")
-                        }
-                    }
-                }.font(.callout)
+                    }.padding(10).workspaceInset()
+                }
+                if let result = check.toolResult { PromptToolOutput(result: result) }
             } else {
-                Text("Temporary · 3 fresh sessions on this Mac · Ignores surrounding whitespace")
-                    .font(.callout).foregroundStyle(.secondary)
+                if let problem, check.input != PromptCheckInput() {
+                    HStack {
+                        Text(problem).foregroundStyle(.secondary)
+                        if check.input.exploratoryDraft != nil {
+                            Button("Try without scoring in Playground") {
+                                if playground.hasConversation { replacing = true }
+                                else { explore(replacing: false) }
+                            }
+                            .disabled(!playground.canLeaveForTutorialAction || check.running)
+                            .confirmationDialog("Replace your single prompt?", isPresented: $replacing, titleVisibility: .visible) {
+                                Button("Replace conversation", role: .destructive) { explore(replacing: true) }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text("Start an on-device draft with this prompt and instructions. This replaces the current conversation, settings, attachments and replies in Playground.")
+                            }
+                        }
+                    }.font(.callout)
+                } else {
+                    Text("Temporary · 3 fresh sessions on this Mac · Ignores surrounding whitespace")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                if let result = check.current {
+                    Divider()
+                    outcomes(result)
+                } else if check.result != nil {
+                    Label("Edits haven’t run yet. Swift test and Save use your current text.", systemImage: "pencil")
+                        .foregroundStyle(.secondary).font(.callout)
+                }
             }
-            if let result = check.current {
-                Divider()
-                outcomes(result)
-            } else if check.result != nil {
-                Label("Edits haven’t run yet. Swift test and Save use your current text.", systemImage: "pencil")
-                    .foregroundStyle(.secondary).font(.callout)
-            }
+            if let fileError { Text(fileError).foregroundStyle(.red) }
         }
         .padding(18).workspaceSurface()
+        .sheet(isPresented: $choosingTools) { PromptToolsView(check: check) }
+        .confirmationDialog("Allow real data for this run?", isPresented: $confirmingLive, titleVisibility: .visible) {
+            Button("Allow once") { if !busy { check.runTools(consent: true) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("\(toolSummary). The model can make up to four calls. Results and the reply will appear on screen. Web and Custom require separate approval before sending.")
+        }
+        .fileExporter(isPresented: $exporting, document: document, contentType: .json, defaultFilename: "Simulated check") { result in
+            if case .failure(let error) = result { fileError = error.localizedDescription }
+            else { fileError = nil }
+            document = nil
+        }
         .onChange(of: phase) { if phase == .active { availability = BenchRunner.unavailableReason } }
         .onDisappear { check.stop() }
         .confirmationDialog("Clear the prompt and replies?", isPresented: $confirmingClear, titleVisibility: .visible) {
@@ -114,6 +172,11 @@ struct PromptCheckView: View {
         }
         .sheet(item: $saving) { item in PromptCheckSaveSheet(item: item, store: store) }
         .sheet(item: $source) { item in PromptCheckSourceSheet(export: item) }
+    }
+
+    private var toolSummary: String {
+        let names = PromptTool.allCases.filter(check.tools.enabled.contains).map(\.rawValue)
+        return (check.tools.live ? "Real · " : "Simulated · ") + names.joined(separator: ", ")
     }
 
     /// Navigate only after a successful transfer. The text check stays intact on Overview.

@@ -17,7 +17,7 @@ struct PromptCheckInput: Equatable, Sendable {
                            examples: [example], repetitions: 3, maxTokens: 256)
     }
 
-    private var withinFieldLimits: Bool {
+    var withinFieldLimits: Bool {
         example.input.utf8.count <= 8192 && instructions.utf8.count <= 8192 && example.expected.utf8.count <= 8192
     }
 
@@ -138,9 +138,65 @@ final class PromptCheck {
         }
     }
 
-    var input = PromptCheckInput()
+    var input = PromptCheckInput() {
+        didSet { if input != oldValue { invalidateTools() } }
+    }
+    var tools = PromptToolSettings() {
+        didSet { invalidateTools() }
+    }
+    private(set) var toolResult: PromptToolResult?
+    struct Approval: Identifiable {
+        let id = UUID()
+        let destination: String
+        let query: String
+        let decision: CheckedContinuation<Bool, Never>
+    }
+    private(set) var approval: Approval?
+
+    /// Resolve only the prompt currently presented, including on stop and project replacement.
+    func decide(_ id: UUID, allow: Bool) {
+        guard let request = approval, request.id == id else { return }
+        approval = nil
+        request.decision.resume(returning: allow)
+    }
+
+    /// Decline parallel or stale requests instead of reusing consent.
+    private func request(_ destination: String, _ query: String, token: UUID) async -> Bool {
+        guard token == generation, approval == nil, !Task.isCancelled else { return false }
+        return await withCheckedContinuation {
+            approval = Approval(destination: destination, query: query, decision: $0)
+        }
+    }
+
+    /// Drop live evidence on any settings or input edit.
+    private func invalidateTools() {
+        if approval != nil || running && result == nil { stop() }
+        toolResult = nil
+    }
+
+    /// Run a single frozen check after explicit live consent, separate from text-only comparisons.
+    func runTools(consent: Bool = false, lookup: @escaping PromptLookup = LivePromptTools.read,
+                  execute: @escaping @Sendable (PromptToolRunner, PromptCheckInput) async -> PromptToolResult = { await $0.run($1) }) {
+        guard !running, tools.issue(input) == nil, !tools.live || consent else { return }
+        let token = UUID()
+        generation = token
+        let frozen = input
+        let runner = PromptToolRunner(settings: tools, approve: { [weak self] destination, query in
+            await self?.request(destination, query, token: token) ?? false
+        }, lookup: lookup)
+        result = nil
+        previous = nil
+        toolResult = nil
+        task = Task {
+            let run = await execute(runner, frozen)
+            guard generation == token, !Task.isCancelled else { return }
+            toolResult = run
+            task = nil
+        }
+    }
+
     var shownOverHistory = false
-    var hasWork: Bool { input != PromptCheckInput() || result != nil || previous != nil }
+    var hasWork: Bool { tools != PromptToolSettings() || toolResult != nil || input != PromptCheckInput() || result != nil || previous != nil }
     private(set) var result: Result?
     private(set) var previous: Result?
     private(set) var task: Task<Void, Never>?
@@ -162,6 +218,7 @@ final class PromptCheck {
     /// Clear the scratchpad only after the developer has confirmed the loss of its replies.
     func clear() {
         stop()
+        tools = PromptToolSettings()
         input = PromptCheckInput()
         result = nil
         previous = nil
@@ -179,7 +236,7 @@ final class PromptCheck {
 
     /// Make one fresh on-device request per attempt. Do not run both sides of an A/B recipe.
     func run(generate: @escaping BenchRunner.Generate = BenchRunner.generate) {
-        guard !running, input.problem == nil else { return }
+        guard !running, tools.enabled.isEmpty, input.problem == nil else { return }
         if let result, result.complete { previous = result }
         let recipe = input.recipe
         let row = input.example
@@ -209,6 +266,7 @@ final class PromptCheck {
     /// Keep partial attempts visible but invalidate any in-flight completion, even after a restart.
     func stop() {
         generation = UUID()
+        if let approval { decide(approval.id, allow: false) }
         task?.cancel()
         task = nil
     }
