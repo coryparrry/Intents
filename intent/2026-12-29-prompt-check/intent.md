@@ -1,0 +1,7 @@
+# From a prompt to a regression test
+
+Codex for the maintainer, 2026-12-29 11:24 UTC. Authoritative local record for 2026-12-29-prompt-check. The maintainer struggles to use the dense workspace in everyday development and requested local implementation, tests, developer research and a production readiness assessment.
+
+An Apple developer who knows one expected answer should be able to check a real prompt, spot an inconsistent response, change instructions, and keep the exact test in Xcode without learning the rest of Intents. Keep the full workspace available. Assess the broader app separately in the [review](review.md), including recovery, recurring use, evidence gaps and distribution. Developer reports support the problem, not adoption or willingness to pay.
+
+Base [PR 215](https://github.com/coryparrry/Intents/pull/215) at d3f1cf535 includes the latest integrated guides and fixes. Local main 933499c35 and origin/main 5cdc34742 differ and remain untouched. Preserve inline guidance and the recorded exercise. Use isolated fixtures. No changes to remote branches, publication, saved user data, paid integrations or telemetry. The maintainer owns release decisions. See [spec](spec.md) and [plan](plan.md) for the combined acceptance revision.
