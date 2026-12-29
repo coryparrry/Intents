@@ -9,3 +9,5 @@ Base [PR 215](https://github.com/coryparrry/Intents/pull/215) at d3f1cf535 inclu
 The production review uncovered an additional risk to authored work. If local storage stops accepting writes, quitting should protect pending suite and human-review drafts just as it protects Siri and batch drafts. This applies to edits already received by the stores. The new Overview check remains temporary.
 
 A developer returning to a saved failure needs to act on the reply they are reading. An eligible failed exact-text result should open as a temporary check from its original inputs. An AI judgment needs a link to a human correction tied to that individual reply. Repeated samples must be distinguishable. The automated assessment and saved inputs remain intact.
+
+When someone on the project has already identified a bad automated pass, the saved report and its approval and release views should bring that disagreement back to the developer's attention. A developer should be able to find the corrected replies directly without reading each one again.
