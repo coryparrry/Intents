@@ -539,8 +539,11 @@ private struct ResultsSection: View {
                     set: { selectedResultID = $0 ?? results.first?.id }
                 )) {
                     TableColumn("Case") { result in
-                        Text(result.caseName)
+                        Text(run.repetitions > 1 && !showsExtraColumns
+                             ? "Reply \(result.repetition) · \(result.caseName)" : result.caseName)
                             .font(.system(size: 12, weight: .medium))
+                            .lineLimit(1)
+                            .help(result.caseName)
                     }
                     .width(min: 160, ideal: 210)
                     TableColumn("Outcome") { result in
