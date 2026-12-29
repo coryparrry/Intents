@@ -2,6 +2,21 @@ import Foundation
 import XCTest
 
 enum UITestStorage {
+    // Keep each launch option paired with a value. A bare switch before another
+    // option can leave a SwiftUI app running without its first window on macOS.
+    private static let connectorOff = ["--disable-mcp-autostart", "YES"]
+    static let testSuggestions = ["--prompt-improvement-test-suggestions", "YES"]
+
+    /// Returns launch options for an explicit shared fixture directory and no connector.
+    static func launchArguments(for directory: URL) -> [String] {
+        connectorOff + ["--evaluation-storage", directory.path]
+    }
+
+    /// Uses a unique named test store in Application Support.
+    static func launchArguments(named name: String) -> [String] {
+        connectorOff + ["--evaluation-storage-name", name]
+    }
+
     // The runner's private temporary directory cannot be opened by the application under test.
     // Access to this shared test-only root is granted by FoundationEvalsUITests.entitlements.
     static let root = URL(filePath: "/private/tmp/foundation-evals-ui-tests", directoryHint: .isDirectory)

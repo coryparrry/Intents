@@ -220,10 +220,11 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         fixture.finishResponse()
     }
 
+    /// Reopens an active comparison and verifies cancellation stays available.
     @MainActor
     func testPromptImprovementKeepsCancellationEnabled() throws {
         app.terminate()
-        app.launchArguments.append("--prompt-improvement-test-suggestions")
+        app.launchArguments += UITestStorage.testSuggestions
         app.launch()
         try openSuiteEditor()
         configureSuite(name: "Instruction cancellation fixture", endpointPath: "/success")
@@ -285,10 +286,11 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         XCTAssertTrue(app.radioButtons["Collect only"].waitForExistence(timeout: 3))
     }
 
+    /// Exercises example selection, comparison and applying the validated instructions in dark mode.
     @MainActor
     func testPromptImprovementGuidesSetupReviewAndApply() throws {
         app.terminate()
-        app.launchArguments += ["--prompt-improvement-test-suggestions", "-AppleInterfaceStyle", "Dark"]
+        app.launchArguments += UITestStorage.testSuggestions + ["-AppleInterfaceStyle", "Dark"]
         app.launch()
         try openSuiteEditor()
         configureSuite(name: "Instruction comparison fixture", endpointPath: "/improve")
@@ -365,9 +367,7 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
     @MainActor
     private static func launchApp(storage: URL) throws -> XCUIApplication {
         let launchedApp = XCUIApplication()
-        launchedApp.launchArguments += [
-            "--disable-mcp-autostart",
-            "--evaluation-storage", storage.path,
+        launchedApp.launchArguments += UITestStorage.launchArguments(for: storage) + [
             "--evaluation-window-width", "1000", "--evaluation-window-height", "700",
             "-SUEnableAutomaticChecks", "NO", "-SUAutomaticallyUpdate", "NO"
         ]

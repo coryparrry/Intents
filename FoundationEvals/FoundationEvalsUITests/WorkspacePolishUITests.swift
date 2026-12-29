@@ -9,7 +9,7 @@ final class WorkspacePolishUITests: XCTestCase {
         let storage = try UITestStorage.makeDirectory(prefix: "batch-empty-navigation")
         defer { try? FileManager.default.removeItem(at: storage) }
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.path]
+        app.launchArguments += UITestStorage.launchArguments(for: storage)
         app.launch()
         defer { app.terminate() }
         try UITestStorage.openSuiteEditor(in: app)
@@ -32,7 +32,7 @@ final class WorkspacePolishUITests: XCTestCase {
         let storage = try UITestStorage.makeDirectory(prefix: "worker-options")
         defer { try? FileManager.default.removeItem(at: storage) }
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.path]
+        app.launchArguments += UITestStorage.launchArguments(for: storage)
         app.launch()
         defer { app.terminate() }
         try UITestStorage.openSuiteEditor(in: app)
@@ -63,7 +63,7 @@ final class WorkspacePolishUITests: XCTestCase {
         let invalidRows = validRows + "\n" + (try XCTUnwrap(rows.first))
         try invalidRows.write(to: file, atomically: true, encoding: .utf8)
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.path]
+        app.launchArguments += UITestStorage.launchArguments(for: storage)
         app.launch()
         defer { app.terminate() }
         try UITestStorage.openSuiteEditor(in: app)
@@ -151,7 +151,7 @@ final class WorkspacePolishUITests: XCTestCase {
         let storage = try UITestStorage.makeDirectory(prefix: "settings-polish")
         defer { try? FileManager.default.removeItem(at: storage) }
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.path]
+        app.launchArguments += UITestStorage.launchArguments(for: storage)
         app.launch()
         defer { app.terminate() }
         app.activate()
@@ -204,6 +204,7 @@ final class WorkspacePolishUITests: XCTestCase {
         XCTAssertTrue(control.isHittable && form.frame.contains(control.frame), app.debugDescription)
     }
 
+    /// Imports many invalid rows and checks that the main actions fit the smallest window.
     @MainActor
     func testImportIssuesKeepCancelAndImportVisible() throws {
         let storage = try UITestStorage.makeDirectory(prefix: "import-polish")
@@ -213,8 +214,9 @@ final class WorkspacePolishUITests: XCTestCase {
         try ("name,prompt,expected\n" + rows).write(to: csv, atomically: true, encoding: .utf8)
 
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.path,
-                                "--evaluation-window-width", "1000", "--evaluation-window-height", "700"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage) + [
+            "--evaluation-window-width", "1000", "--evaluation-window-height", "700"
+        ]
         app.launch()
         defer { app.terminate() }
         app.activate()
@@ -260,7 +262,7 @@ final class WorkspacePolishUITests: XCTestCase {
         let storage = try UITestStorage.makeDirectory(prefix: "archive-restore")
         defer { try? FileManager.default.removeItem(at: storage) }
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.path]
+        app.launchArguments += UITestStorage.launchArguments(for: storage)
         app.launch()
         defer { app.terminate() }
         try UITestStorage.openSuiteEditor(in: app)
@@ -315,7 +317,7 @@ final class WorkspacePolishUITests: XCTestCase {
         let rows = (1...100).map { "Case \($0),Prompt \($0),Expected \($0)" }.joined(separator: "\n")
         try ("name,prompt,expected\n" + rows).write(to: csv, atomically: true, encoding: .utf8)
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.path]
+        app.launchArguments += UITestStorage.launchArguments(for: storage)
         app.launch()
         defer { app.terminate() }
         try UITestStorage.openSuiteEditor(in: app)

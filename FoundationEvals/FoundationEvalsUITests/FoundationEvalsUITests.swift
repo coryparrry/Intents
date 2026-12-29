@@ -5,17 +5,18 @@ final class FoundationEvalsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Checks that a development build omits the distribution update command.
     @MainActor
     func testDebugAppDoesNotOfferSelfUpdates() throws {
         let app = verificationApplication()
         let storageName = UUID().uuidString
         let storage = uiTestStorage(name: storageName)
         defer { try? FileManager.default.removeItem(at: storage) }
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage-name", storageName]
+        app.launchArguments += UITestStorage.launchArguments(named: storageName)
         app.launch()
         defer { app.terminate() }
         app.activate()
-        // XCTest can launch with only the menu bar; open the editor explicitly.
+        // Exercise the menu route from Overview to the editor.
         app.menuBars.menuBarItems["Evaluation"].click()
         app.menuItems["Show Suite Editor"].click()
         app.activate()
@@ -33,13 +34,14 @@ final class FoundationEvalsUITests: XCTestCase {
 
 
 
+    /// Clears a required prompt and compares the editor and menu run commands.
     @MainActor
     func testRunCommandsMatchInvalidSuiteControls() throws {
         let app = verificationApplication()
         let storageName = UUID().uuidString
         let storage = uiTestStorage(name: storageName)
         defer { try? FileManager.default.removeItem(at: storage) }
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage-name", storageName]
+        app.launchArguments += UITestStorage.launchArguments(named: storageName)
         app.launch()
         defer { app.terminate() }
         app.activate()
@@ -78,10 +80,7 @@ final class FoundationEvalsUITests: XCTestCase {
         let storageName = UUID().uuidString
         let storage = uiTestStorage(name: storageName)
         defer { try? FileManager.default.removeItem(at: storage) }
-        app.launchArguments += [
-            "--disable-mcp-autostart",
-            "--evaluation-storage-name", storageName
-        ]
+        app.launchArguments += UITestStorage.launchArguments(named: storageName)
         app.launch()
         defer { app.terminate() }
 
@@ -162,13 +161,14 @@ final class FoundationEvalsUITests: XCTestCase {
         add(screenshot)
     }
 
+    /// Checks that a trip through Setup keeps the edited case selected.
     @MainActor
     func testCaseSelectionSurvivesSetupNavigation() throws {
         let app = verificationApplication()
         let storageName = UUID().uuidString
         let storage = uiTestStorage(name: storageName)
         defer { try? FileManager.default.removeItem(at: storage) }
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage-name", storageName]
+        app.launchArguments += UITestStorage.launchArguments(named: storageName)
         app.launch()
         defer { app.terminate() }
         app.activate()
@@ -198,13 +198,14 @@ final class FoundationEvalsUITests: XCTestCase {
 
     }
 
+    /// Verifies that assistive technology can distinguish cases with identical names.
     @MainActor
     func testSameNamedCasesHaveDistinctAccessibilityLabels() throws {
         let app = verificationApplication()
         let storageName = UUID().uuidString
         let storage = uiTestStorage(name: storageName)
         defer { try? FileManager.default.removeItem(at: storage) }
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage-name", storageName]
+        app.launchArguments += UITestStorage.launchArguments(named: storageName)
         app.launch()
         defer { app.terminate() }
         app.activate()
@@ -227,13 +228,14 @@ final class FoundationEvalsUITests: XCTestCase {
         XCTAssertNotEqual(rows.element(boundBy: 0).label, rows.element(boundBy: 1).label)
     }
 
+    /// Checks that filtering the list keeps the editor and scoring controls on the same case.
     @MainActor
     func testCaseSearchKeepsEditorAndScoringSelectionAligned() throws {
         let app = verificationApplication()
         let storageName = UUID().uuidString
         let storage = uiTestStorage(name: storageName)
         defer { try? FileManager.default.removeItem(at: storage) }
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage-name", storageName]
+        app.launchArguments += UITestStorage.launchArguments(named: storageName)
         app.launch()
         defer { app.terminate() }
         app.activate()
