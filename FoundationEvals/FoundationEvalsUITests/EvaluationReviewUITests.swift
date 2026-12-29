@@ -780,7 +780,13 @@ final class EvaluationReviewUITests: XCTestCase {
         let search = app.textFields["Search results"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertTrue(app.scrollViews["Run report scroll"].frame.contains(search.frame))
+        let firstReply = app.staticTexts["Reply 1 · Meeting date"]
+        let secondReply = app.staticTexts["Reply 2 · Meeting date"]
+        XCTAssertTrue(firstReply.waitForExistence(timeout: 5))
+        XCTAssertTrue(secondReply.waitForExistence(timeout: 5))
         corrected.click()
+        XCTAssertTrue(firstReply.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(secondReply.exists)
         XCTAssertTrue(app.staticTexts["Only the second reply."].waitForExistence(timeout: 5))
         app.buttons["Approve as baseline"].click()
         let message = "Release checks still use the automated scores."
