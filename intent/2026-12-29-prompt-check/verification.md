@@ -277,3 +277,80 @@ The documentation and shell checks, example compilation, JavaScript syntax and i
 ```sh
 python3 script/docstring_coverage.py --minimum 81 && python3 script/changed_function_docs.py --base d3f1cf535 && shellcheck script/*.sh && PYTHONPYCACHEPREFIX=$SCRATCH/pycache python3 -m compileall -q examples && (cd website && node --check dist/app.js && node --check dist/demo-data.mjs && node --check dist/demo-interactions.mjs && node scripts/inline-styles.mjs --check && node --test tests/*.test.mjs) && git diff --check d3f1cf535 && git diff --cached --check && git diff --check
 ```
+
+## Four on-device comparisons
+
+With the same synthetic refund input, default sampling and 256-token cap, these were the four recorded Mac runs of `PromptCheckTests.liveRefundComparison`. Each row used six new on-device sessions. Three responses with the original instructions came first, then three with the edited instructions. An external Swift Testing run is separate and appears [above](#reproduce-the-currency-failure).
+
+| Xcode result | Original instructions | Require the original notation |
+| --- | --- | --- |
+| `enrollBefore` | [0/3](evidence/refund-original.png) | [3/3](evidence/refund-revised.png) |
+| `native9` | [1/3](evidence/refund-original-repeat.png) | [3/3](evidence/refund-revised-repeat.png) |
+| `reviewGreen` | [1/3](evidence/refund-original-third.png) | [3/3](evidence/refund-revised-third.png) |
+| `native10` | [3/3](evidence/refund-original-last.png) | [3/3](evidence/refund-revised-last.png) |
+
+The original instructions sometimes passed all three attempts. A single green count cannot clear a known problem. The fixed order, one model, one device and small sample all limit the inference. The final exported delivery and both refund files matched the originals in this record byte for byte. The native test checks the runner and its counts, allowing the model to vary. The exported test makes an assertion on each response.
+
+## Local verification after repairs
+
+At `6bcde5168a7415fa551be476eb58110112f9a636` the full non-UI Xcode run reported **1,220 passed, 0 failed, 5 skipped**. It also recorded 960 passing parameter rows and no runtime warning nodes. This includes three live prompt tests, a document smoke check and the mounted editor test. The skipped cases cover controlled answers, broad and focused document generation, semantic controls and historical false approvals. The resource-specific Core AI case was excluded. The normal run cannot override the separate [failed scoring controls](#frozen-grading-controls).
+
+The fully selected local Python run passed 406 tests. The CI selection for the whole diff still includes the native suite, four UI groups, SDK consumer, ProductionEvals and the portable suites. The UI bundle built. All six selectors listed below were present. UI execution remains a hosted requirement. The local launch check and in-process view renders are different evidence.
+
+```sh
+timeout 2100 nice -n 10 env TEST_RUNNER_INTENTS_PROMPT_CHECK_LIVE=1 TEST_RUNNER_INTENTS_DOCUMENT_LIVE_SMOKE=1 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -only-testing:FoundationEvalsTests '-skip-testing:FoundationEvalsTests/CoreAIModelLoaderTests/configuredResourcesLoadAndGenerate()' -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/native10.xcresult"
+timeout 1500 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build-for-testing -only-testing:FoundationEvalsUITests -resultBundlePath "$SCRATCH/uiBuild6.xcresult"
+strings "$DD/Build/Products/Debug/FoundationEvalsUITests-Runner.app/Contents/PlugIns/FoundationEvalsUITests.xctest/Contents/MacOS/FoundationEvalsUITests" | grep -E '^test(FirstLaunchPresentsOverview|OverviewCheckExportsAndSavesWithoutRunning|WalkthroughResumesAtTheChangedInput|GuideFollowsPromptIntoSuite|FirstModelCheckExplainsTheSavedResult|FirstModelCheckFailureGuidesEditAndRerun)(AndReturnError|WithCompletionHandler):$' | sort -u
+CI_TEST_SELECTION=$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["python_tests"]))' "$SCRATCH/routes.json") nice -n 15 python3 script/ci_run_tests.py python
+```
+
+`routes.json` contains the output of `script.ci_routes.coverage` for changed files since `d3f1cf535` including new files. Xcode counts and attachments were read with these commands for each result, here using the full run.
+
+```sh
+xcrun xcresulttool get test-results summary --path "$SCRATCH/native10.xcresult"
+xcrun xcresulttool get test-results tests --path "$SCRATCH/native10.xcresult"
+xcrun xcresulttool export attachments --path "$SCRATCH/native10.xcresult" --output-path "$SCRATCH/native10-images"
+```
+
+## Opening a 1.8.0 workspace
+
+**Passed for synthetic local data.** The [writer](evidence/From180.swift.txt) ran under the [1.8.0 source](https://github.com/coryparrry/Intents/releases/tag/v1.8.0). The [reader](evidence/Reopen.swift.txt) ran under `6bcde5168`. Both tests were discovered, one passed in each build, no skips. These are local, source-built, ad hoc Debug test hosts. The installer, signing identity, updater, actual user preferences and other devices remain unverified.
+
+- The writer created a linked repository and two suites in an empty location, using the old stores. It imported a PNG and saved a review, human correction, two judge examples, approval and incomplete drafts. The run, assessment and interrupted marker used synthetic fixtures. No production model call or customer data was needed.
+- The new store loaded the unfinished case and review, recovered the interrupted run and removed its active marker. It reopened the correct original approval, annotation and two held-out examples, showed one disputed pass and retained the correction reason. It edited and undid the draft note, created a new three-attempt suite without run history, prepared for termination, then reopened each suite through a second store. It found one recovered interruption.
+- Against an untouched copy of the original 11 files, nine matched byte for byte, including the test manifest. Only the active marker and workspace catalog changed. The new run record used the original interruption ID. Both the PNG and the linked file matched the original manifest. This is a compatibility check on these data types. The exceptional unsealed recovery described in the report was outside this fixture.
+
+An initial archive missed the package manifest and never built. The first successful read of the linked path stopped at a test assumption. A literal prefix compared `/tmp` with `/private/tmp`. FileManager now verifies the file is inside the fixture repository. The path and byte checks both passed after restoring the original synthetic input. No product code changed for that retry. The build inputs were compared against Git, 498 files from the old version and 569 from the new one. In each case the only added Swift file was the isolated test.
+
+To reproduce on a Mac with a fresh absolute `SCRATCH` path containing only letters, numbers, slashes, hyphens and underscores, use the pinned dependencies from a successful native build at `DD`. The steps below combine archive preparation and the two successful commands. The reader expects the original absolute repository path. Keep the workspace at `case1`. The copies use APFS cloning.
+
+```sh
+set -eu
+test ! -e "$SCRATCH/Reopen"
+mkdir -p "$SCRATCH/Reopen/old" "$SCRATCH/Reopen/new"
+git archive 5cdc347422fa59453bcf1635b3a7669d96813713 Package.swift FoundationEvals Sources Tests Packages/ProductionEvals/Sources/ProductionEvals plugins/apple-foundation-evals/native/AppEngine | tar -x -C "$SCRATCH/Reopen/old"
+git archive 6bcde5168a7415fa551be476eb58110112f9a636 Package.swift FoundationEvals Sources Tests Packages/ProductionEvals/Sources/ProductionEvals plugins/apple-foundation-evals/native/AppEngine | tar -x -C "$SCRATCH/Reopen/new"
+cp -cR "$DD/SourcePackages" "$SCRATCH/Reopen/Pinned"
+python3 - "$SCRATCH" <<'PY'
+from pathlib import Path
+import sys
+root=Path(sys.argv[1])
+assert root.is_absolute() and ' ' not in str(root)
+for name,revision in [('From180','old'),('Reopen','new')]:
+    target=root/'Reopen'/revision/'FoundationEvals/FoundationEvalsTests/CompatibilityTests.swift'
+    source=Path('intent/2026-12-29-prompt-check/evidence')/(name+'.swift.txt')
+    with target.open('x') as out:
+        out.write(source.read_text().replace('$SCRATCH',str(root)))
+PY
+(cd "$SCRATCH/Reopen/old" && timeout 2300 nice -n 17 env TEST_RUNNER_INTENTS_REOPEN_CASE=case1 xcodebuild -quiet -jobs 1 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$SCRATCH/Reopen/Build" -clonedSourcePackagesDirPath "$SCRATCH/Reopen/Pinned" -disableAutomaticPackageResolution -skipPackageUpdates CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -parallel-testing-enabled NO -only-testing:FoundationEvalsTests/CompatibilityTests -resultBundlePath "$SCRATCH/write180b.xcresult")
+cp -cR "$SCRATCH/Reopen/case1" "$SCRATCH/Reopen/seed"
+(cd "$SCRATCH/Reopen/new" && timeout 2300 nice -n 17 env TEST_RUNNER_INTENTS_REOPEN_CASE=case1 xcodebuild -quiet -jobs 1 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$SCRATCH/Reopen/Build" -clonedSourcePackagesDirPath "$SCRATCH/Reopen/Pinned" -disableAutomaticPackageResolution -skipPackageUpdates CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -parallel-testing-enabled NO -only-testing:FoundationEvalsTests/CompatibilityTests -resultBundlePath "$SCRATCH/readReviewB.xcresult")
+```
+
+## Final local decision
+
+At 15:31 UTC on 29 December 2026, stable_review revisited the five requested changes from `ba0112071634b88b478fbda37ffb88af6ba4fdf1` to `6bcde5168a7415fa551be476eb58110112f9a636`. The independent reviewer found all five resolved in source and no remaining material issue in that scope. They checked draft undo and removal, Unicode edits through autosave, handling of the expected sheet, the selected correction and the subject snapshot. They inspected the 108 focused passes, 1,220 full passes with five skips and the compatibility pass. The earlier privacy and authority review stands. They did not run builds, UI automation or a signed installation. The independent experience reviewer also confirmed all 24 evidence links on the four affected journeys.
+
+The separate preview was rebuilt at the reviewed source using the [Debug command](#local-builds-and-the-preview). Its signature, executable, launcher, absence of test bundles and byte comparison passed. The actual launcher, paired UI arguments and dark launch each opened a single window in fresh storage and exited normally. Light and dark captures matched the checked-in images byte for byte. No mouse or keyboard automation was used in the app. The updated walkthrough has 11 screens in four groups. I inspected the comparison in headless Chrome at 1,230 points wide and in dark appearance at 390 and 320 points.
+
+**Hold distribution.** The earlier ad hoc Release build at `0b936f521` passed. The additional Release build using the same command at `6bcde5168` was interrupted with exit 130 to honor the request to wrap up. Repeat it before packaging. The five review fixes are covered by the Debug build. Hosted interaction, the known document scoring failures, signed update, device and human qualification remain open. No push, release or human approval.
