@@ -35,7 +35,9 @@ Select **Export Run as JSON** in the toolbar to save a copy of the run. If a spa
 
 In the [development build](../../README.md#build-from-source), select **Report → Failed** and choose a reply. For a plain on-device exact-text failure, look below the response for the first difference. Choose **Recheck prompt…** to copy the saved instructions, prompt and expected answer to Overview. If you already have a temporary check, replacing it clears its fields and replies. Choose **Cancel** to keep it.
 
-You decide when to run the check. It makes three fresh on-device requests with default sampling and a 256-token response limit. The suite, its original settings and its history stay unchanged. You can try a different instruction and save a Swift test. This shortcut requires a saved text request that Intents can reproduce from those three fields. For tools, documents, conversations, other providers and older runs with incomplete evidence, use the original suite.
+You decide when to run the check. It makes three fresh on-device requests with default sampling and a 256-token response limit. The suite, its original settings and its history stay unchanged. You can try a different instruction and save a Swift test.
+
+The recorded request must agree with the saved case and any separate snapshot of the model input. If these disagree, the shortcut is unavailable. For tools, documents, conversations, other providers and older runs with incomplete evidence, use the original suite.
 
 To change the suite itself, **Edit case** opens a single failed text check if the case still exists and the scoring method matches the report. Otherwise, open the suite’s **Cases** page to find or add the case. Check the expected answer, clarify the prompt and select **Run** to add a new report.
 
@@ -45,7 +47,7 @@ In the development build, select the reply in **Report** and choose **Correct ju
 
 **Save correction** records the reason on this reply and assessment. Reopen the reply to see the latest correction alongside the original judgment. The run totals, release checks and baseline stay unchanged. **Keep as a known-good judge check** is a separate choice for eligible examples. [Check a judge against human decisions](../EVAL_REVIEW_GUIDE.md#check-a-judge-against-human-decisions) before relying on its scores.
 
-Choose **Corrected** above the results to see just the replies with corrections. The filter appears when the selected assessment has a matching note. Each reply appears once, even after several corrections. The last correction determines what the report shows and which passes it flags.
+Choose **Corrected** above the results to see just the replies with corrections. The filter appears when the selected assessment has a matching note. Each reply appears once, even after several corrections. The last correction determines what the report shows and which passes it flags. If you reassess an exact-text run with a rubric, the report shows the scorer and corrections for the selected assessment. Switch back to see the earlier assessment’s notes.
 
 If you kept a judge example, a later note leaves its expected verdict in place. The correction sheet tells you which expectation remains. To change it, find the reply and assessment in **Review → Judge checks**, remove the outdated example and explicitly add the replacement. You can still save the correction on its own.
 

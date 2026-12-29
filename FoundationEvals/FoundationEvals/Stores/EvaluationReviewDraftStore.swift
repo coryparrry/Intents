@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 import Observation
 
@@ -10,12 +11,26 @@ final class EvaluationReviewDraftStore {
         var verdict: EvaluationReviewVerdict
         var note: String
         var tags: String
+
+        /// Preserve the original spelling, including canonically equivalent Unicode input.
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.reviewID == rhs.reviewID && lhs.verdict == rhs.verdict
+                && lhs.note.utf8.elementsEqual(rhs.note.utf8) && lhs.tags.utf8.elementsEqual(rhs.tags.utf8)
+        }
     }
+
+    private enum Change {
+        case write(Draft)
+        case remove(retaining: Draft?)
+    }
+
     private let directory: URL
-    private var values: [String: Draft] = [:]
+    private var saved: [String: Draft] = [:]
+    private var pending: [String: Change] = [:]
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
-    @ObservationIgnored private var dirtyKeys = Set<String>()
-    private(set) var error: String?
+    private var writeErrors: [String: String] = [:]
+    private var readError: String?
+    var error: String? { writeErrors.values.first ?? readError }
 
     /// Creates a main-actor review draft cache backed by the supplied directory, loading values lazily.
     init(directory: URL) { self.directory = directory }
@@ -26,66 +41,97 @@ final class EvaluationReviewDraftStore {
         return SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Returns a cached draft or lazily restores its JSON file, publishing a restore error and nil on decode/read failure.
+    /// Keep the previous value available until a requested removal succeeds, even during storage outages.
     func draft(for key: String) -> Draft? {
-        if let value = values[key] { return value }
+        switch pending[key] {
+        case .write(let draft): return draft
+        case .remove(let previous): return previous
+        case nil: break
+        }
+        if let value = saved[key] { return value }
         let url = url(for: key)
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         do {
             let value = try CanonicalJSON.decode(Draft.self, from: Data(contentsOf: url))
-            values[key] = value
+            saved[key] = value
             return value
         } catch {
-            self.error = "Could not restore the unfinished review: \(error.localizedDescription)"
+            readError = "Could not restore the unfinished review: \(error.localizedDescription)"
             return nil
         }
     }
 
-    /// Updates the session cache and replaces this key's pending write with a 400 ms debounce task.
+    /// Returning to a reply must not turn a pending removal back into an edit.
+    func draftForEditing(_ key: String) -> Draft? {
+        if case .remove = pending[key] { return nil }
+        return draft(for: key)
+    }
+
+    /// Debounce only a new edit. Undo to the durable value cancels both a pending write and a pending clear.
     func update(_ draft: Draft, for key: String) {
-        values[key] = draft
-        dirtyKeys.insert(key)
         tasks[key]?.cancel()
+        tasks[key] = nil
+        guard draft != saved[key] else {
+            pending[key] = nil
+            writeErrors[key] = nil
+            return
+        }
+        pending[key] = .write(draft)
         tasks[key] = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
             self?.flush(key)
         }
     }
 
-    /// Cancels the key's timer and atomically writes its cached draft, retaining the in-memory value and error on failure.
+    /// Cancel the timer and retain any failed operation for a later flush.
     func flush(_ key: String) {
-        tasks[key]?.cancel(); tasks[key] = nil
-        guard dirtyKeys.contains(key), let value = values[key] else { return }
-        do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try CanonicalJSON.data(for: value).write(to: url(for: key), options: .atomic)
-            dirtyKeys.remove(key)
-            error = nil
-        } catch { self.error = "Unfinished review is retained in this session but could not be saved: \(error.localizedDescription)" }
+        try? persist(key)
     }
 
-    /// Cancels the pending write, removes the saved draft, then clears its cache and error.
-    /// A file-removal failure throws before the cached draft is discarded.
+    /// A clear supersedes an earlier edit, even when the first removal attempt fails.
     func clear(_ key: String) throws {
-        tasks[key]?.cancel(); tasks[key] = nil
-        let url = url(for: key)
-        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
-        values[key] = nil
-        dirtyKeys.remove(key)
-        error = nil
+        pending[key] = .remove(retaining: draft(for: key))
+        try persist(key)
     }
 
-    /// Retry unsaved keys even after their timers fired. Cached reads and old read errors cannot veto quitting.
+    /// Complete only the latest requested change. Unlink a single file without recursively removing a directory.
+    private func persist(_ key: String) throws {
+        tasks[key]?.cancel()
+        tasks[key] = nil
+        guard let change = pending[key] else { return }
+        let url = url(for: key)
+        do {
+            switch change {
+            case .write(let value):
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                try CanonicalJSON.data(for: value).write(to: url, options: .atomic)
+                saved[key] = value
+            case .remove:
+                if unlink(url.path) != 0 {
+                    let code = errno
+                    if code != ENOENT { throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO) }
+                }
+                saved[key] = nil
+            }
+            pending[key] = nil
+            writeErrors[key] = nil
+            readError = nil
+        } catch {
+            switch change {
+            case .write:
+                writeErrors[key] = "Unfinished review is retained in this session but could not be saved: \(error.localizedDescription)"
+            case .remove:
+                writeErrors[key] = "Could not remove the unfinished review: \(error.localizedDescription)"
+            }
+            throw error
+        }
+    }
+
+    /// Retry pending changes even after timers fired. A past read error alone cannot veto quitting.
     @discardableResult
     func flushPendingDrafts() -> Bool {
-        guard !dirtyKeys.isEmpty else { return true }
-        var firstError: String?
-        for key in dirtyKeys.sorted() {
-            flush(key)
-            firstError = firstError ?? error
-        }
-        error = firstError
-        return dirtyKeys.isEmpty
+        for key in pending.keys.sorted() { flush(key) }
+        return pending.isEmpty
     }
 
     /// Returns the JSON file path for a draft key in this store's directory.

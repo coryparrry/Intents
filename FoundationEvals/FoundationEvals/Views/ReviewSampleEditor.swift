@@ -133,7 +133,7 @@ struct ReviewSampleEditor: View {
         .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             loadAnnotation()
-            if let draft = store.reviewDrafts.draft(for: draftKey) {
+            if let draft = store.reviewDrafts.draftForEditing(draftKey) {
                 reviewID = draft.reviewID; verdict = draft.verdict; note = draft.note; tags = draft.tags
             }
             hasLoaded = true
