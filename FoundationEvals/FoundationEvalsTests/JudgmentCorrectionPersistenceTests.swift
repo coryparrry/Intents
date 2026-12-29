@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 import Testing
@@ -201,7 +202,20 @@ struct JudgmentCorrectionPersistenceTests {
         restored.selection = .run(saved.id)
         let detail = RunDetailView(run: saved, store: restored, check: PromptCheck(), baselineRuns: [], openCase: { _ in })
         try await EntryPresentationTests.capture(detail, named: "Disputed pass", settle: .milliseconds(600),
-            bounds: NSRect(x: 0, y: 0, width: 665, height: 680))
+            bounds: NSRect(x: 0, y: 0, width: 665, height: 680)) { host in
+            /// The saved report has one editable field. Its trailing clear action must stay inside the pane.
+            func searchField(_ view: NSView) -> NSTextField? {
+                if let field = view as? NSTextField, field.isEditable { return field }
+                for child in view.subviews {
+                    if let field = searchField(child) { return field }
+                }
+                return nil
+            }
+            let search = try #require(searchField(host))
+            let frame = search.convert(search.bounds, to: host)
+            #expect(frame.width > 80 && frame.minX >= 0)
+            #expect(frame.maxX <= host.bounds.maxX - 20)
+        }
         var alternate = choices[1].judgment
         alternate.id = UUID()
         assessment.id = UUID()

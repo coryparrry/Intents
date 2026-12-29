@@ -70,7 +70,8 @@ struct EntryPresentationTests {
 
     /// Capture the actual native content in a private, off-screen window at the requested size.
     static func capture(_ screen: some View, named name: String, dark: Bool = false, settle: Duration = .milliseconds(100),
-                        bounds: NSRect = NSRect(x: 0, y: 0, width: 680, height: 660)) async throws {
+                        bounds: NSRect = NSRect(x: 0, y: 0, width: 680, height: 660),
+                        inspect: ((NSView) throws -> Void)? = nil) async throws {
         let host = NSHostingView(rootView: screen
             .frame(width: bounds.width, height: bounds.height, alignment: .topLeading)
             .background(WorkspaceStyle.detailBackground)
@@ -92,6 +93,7 @@ struct EntryPresentationTests {
         let png = try #require(bitmap.representation(using: .png, properties: [:]))
         #expect(png.count > 4_000)
         Attachment.record(png, named: "\(name)-\(dark ? "dark" : "light").png")
+        try inspect?(host)
     }
 
     /// Deliver the default button click to the sheet in an isolated window. Failures must stay in the sheet.
