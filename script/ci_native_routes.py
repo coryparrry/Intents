@@ -15,7 +15,7 @@ SETTINGS_TESTS = {
     "TelemetryPayloadFilterTests", "TelemetryDiagnosticsTests",
 }
 PLAYGROUND_TESTS = {"BenchSessionTests", "DebuggerSessionTests", "PlaygroundTests", "PlaygroundJSONTests",
-                    "TutorialTests", "EntryPresentationTests", "PromptCheckTests", "PromptToolsTests", "SavedPromptCheckTests"}
+                    "TutorialTests", "EntryPresentationTests", "PromptCheckTests", "PromptToolsTests", "PromptToolWorkflowTests", "SavedPromptCheckTests"}
 DEPENDENCIES = {
     **{path: PLAYGROUND_TESTS for path in (
         "Views/PlaygroundView.swift", "Views/PlaygroundBudget.swift", "Views/BenchView.swift",
@@ -24,6 +24,7 @@ DEPENDENCIES = {
         "Views/MacCheckSheet.swift", "Stores/MacCheckSession.swift",
         "Views/InputDebuggerView.swift", "Views/DebuggerEditor.swift", "Views/DebuggerResults.swift", "Stores/DebuggerSession.swift",
         "Stores/PlaygroundSession.swift",
+        "Stores/PromptToolWorkflow.swift", "Views/PromptToolAction.swift",
         "Stores/PromptTools.swift", "Services/PromptToolRunner.swift", "Services/LivePromptTools.swift",
         "Services/PromptToolNetwork.swift", "Views/PromptToolsView.swift",
         "Stores/PromptCheck.swift", "Views/PromptCheckView.swift",
@@ -43,7 +44,7 @@ DEPENDENCIES = {
     "Views/RunAnalysisSection.swift": {"RunBaselineSelectionTests"},
     **{path: {"JudgmentCorrectionPersistenceTests", "JudgeExampleEnrollmentTests",
               "EvaluationReviewWorkflowTests", "EvaluationReassessmentIntegrityTests",
-              "EvaluationDevelopmentWorkflowTests", "EntryPresentationTests"} for path in (
+              "EvaluationDevelopmentWorkflowTests", "EntryPresentationTests", "PromptToolWorkflowTests"} for path in (
         "Views/JudgmentCorrectionView.swift", "Models/JudgmentTarget.swift",
     )},
     "Views/DeveloperRunPresentation.swift": {

@@ -189,6 +189,7 @@ struct FoundationEvalsApp: App {
         .defaultSize(width: 1_180, height: 780)
         .commands {
             TutorialCommands()
+            PromptToolCommands()
             CommandGroup(replacing: .newItem) { }
             // AppKit's Services scanner blocks accessibility menu inspection on a lower-QoS thread.
             CommandGroup(replacing: .systemServices) { }

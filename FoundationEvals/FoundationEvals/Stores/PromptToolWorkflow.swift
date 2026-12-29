@@ -1,0 +1,299 @@
+import Foundation
+import Observation
+
+/// Freeze just the text and generation settings. A tool run has no link back to the originating report.
+struct ToolPrompt: Sendable, Equatable {
+    var title: String
+    var input: PromptCheckInput
+    var earlier: [String]
+    var temperature: Double?
+    var limit: Int
+
+    /// Preserve literal input including whitespace. Only an exact reference is an expected answer.
+    init(_ title: String, _ prompt: String, instructions: String = "", expected: String = "",
+         earlier: [String] = [], temperature: Double? = nil, limit: Int = 512) {
+        self.title = title
+        input = PromptCheckInput(instructions: instructions, example: .init(input: prompt, expected: expected))
+        self.earlier = earlier
+        self.temperature = temperature
+        self.limit = limit
+    }
+
+    /// Use the variant's own template, just as the command-line comparison does.
+    init(_ variant: BenchRecipe.Variant, _ text: String, _ recipe: BenchRecipe) {
+        self.init("Request", variant.render(text), instructions: variant.instructions,
+                  temperature: recipe.temperature, limit: recipe.maxTokens)
+    }
+
+    /// A conversation uses the same session and one shared call budget across all turns.
+    func issue(_ settings: PromptToolSettings) -> String? {
+        if let problem = settings.issue(input) { return problem }
+        for text in earlier {
+            if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Fill in every earlier prompt." }
+            if text.utf8.count > 8192 { return "Keep earlier prompts within 8 KiB each." }
+        }
+        return nil
+    }
+}
+
+enum PromptToolSource: Sendable {
+    case prompts([ToolPrompt])
+    case compare(BenchRecipe)
+    case debug(DebuggerDraft)
+    case mac(MacCheck)
+
+    /// Keep a blank prompt editable when invoked from the window menu or a new suite.
+    static func single(_ text: String, instructions: String = "", expected: String = "",
+                       earlier: [String] = []) -> Self {
+        .prompts([ToolPrompt("Prompt", text, instructions: instructions, expected: expected, earlier: earlier)])
+    }
+
+    /// Preview the pending editor buffer, which can be newer than the last autosave.
+    @MainActor static func editor(_ store: EvaluationStore, caseID: UUID? = nil, candidate: String? = nil) -> Self {
+        var suite = store.draftSuite
+        if let caseID { suite.cases.removeAll { $0.id != caseID } }
+        for index in suite.cases.indices {
+            suite.cases[index].prompt = store.promptText(for: suite.cases[index].id)
+        }
+        return .suite(suite, candidate: candidate)
+    }
+
+    /// Use authored text only. Never restore archived transcripts, attachments or provider connections.
+    static func suite(_ suite: EvaluationSuite, candidate: String? = nil) -> Self {
+        let model = suite.modelConfiguration
+        let rows = suite.cases.flatMap { row -> [ToolPrompt] in
+            let original = ToolPrompt(row.name, row.prompt, instructions: suite.instructions,
+                expected: suite.scoringMode == .exactMatch ? row.expected : "",
+                earlier: row.conversation.setupTurns.map(\.prompt),
+                temperature: model.temperatureEnabled ? model.temperature : nil, limit: model.maximumResponseTokens)
+            guard let candidate else { return [original] }
+            var proposed = original
+            proposed.title = "\(row.name) · Proposed"
+            proposed.input.instructions = candidate
+            return [original, proposed]
+        }
+        return rows.isEmpty ? .single("", instructions: candidate ?? suite.instructions) : .prompts(rows)
+    }
+
+    /// Test the exact conversation being edited, without inheriting a cloud provider or an image.
+    static func playground(_ draft: PlaygroundDraft) -> Self {
+        .prompts([ToolPrompt("Playground", draft.prompt, instructions: draft.instructions,
+            earlier: draft.turns.map(\.prompt), temperature: draft.temperatureEnabled ? draft.temperature : nil, limit: draft.limit)])
+    }
+
+    /// Offer both authored and prepared text without assuming identical normalization.
+    static func recorded(_ prompt: String, effective: String?, instructions: String = "") -> Self {
+        guard let effective, !effective.utf8.elementsEqual(prompt.utf8) else { return .single(prompt, instructions: instructions) }
+        return .prompts([ToolPrompt("Original", prompt, instructions: instructions),
+                         ToolPrompt("Effective input", effective, instructions: instructions)])
+    }
+
+    var prompts: [ToolPrompt] {
+        switch self {
+        case .prompts(let rows): rows
+        case .compare(let recipe): Self.preview(recipe)
+        case .debug(let draft):
+            Self.preview(draft.recipe, sides: [.a]) + (draft.changes == .pair ? [ToolPrompt(draft.recipe.a, draft.other, draft.recipe)] : [])
+        case .mac(let check): Self.preview(check.recipe, sides: check.hasChange ? [.a, .b] : [.a])
+        }
+    }
+
+    /// Show the exact rendered examples before a batch or a single exploratory run.
+    private static func preview(_ recipe: BenchRecipe, sides: [BenchRecipe.Side] = [.a, .b]) -> [ToolPrompt] {
+        recipe.examples.enumerated().flatMap { index, row in
+            sides.map { side in
+                var request = ToolPrompt(recipe.variant(side), row.input, recipe)
+                request.title = "\(side.rawValue) · Example \(index + 1)"
+                if recipe.check == .exact { request.input.example.expected = row.expected }
+                return request
+            }
+        }
+    }
+
+    var maximumRequests: Int {
+        switch self {
+        case .prompts(let rows): rows.reduce(0) { $0 + $1.earlier.count + 1 }
+        case .compare(let recipe): recipe.requestCount
+        case .debug(let draft): DebuggerPreview(draft).maximumRequests ?? 0
+        case .mac(let check): check.requests
+        }
+    }
+
+    var action: String {
+        switch self {
+        case .prompts: "Run all"
+        case .compare: "Compare prompts"
+        case .debug: "Find a failure"
+        case .mac: "Check pair locally"
+        }
+    }
+
+    /// Check the complete workload before granting access to any source.
+    func issue(_ settings: PromptToolSettings) -> String? {
+        do {
+            switch self {
+            case .compare(let recipe): try recipe.validate()
+            case .debug(let draft): _ = try draft.plan()
+            default: break
+            }
+        } catch { return error.localizedDescription }
+        guard maximumRequests > 0 else { return "Add a prompt." }
+        if maximumRequests > 500 { return "Select an individual prompt or reduce the run to 500 requests." }
+        return prompts.lazy.compactMap { $0.issue(settings) }.first
+    }
+}
+
+extension PromptToolSettings {
+    /// Convert only explicit, successful simulations to the app's existing fixture format, atomically.
+    func addingFixtures(to existing: EvaluationFeatureConfiguration) throws -> EvaluationFeatureConfiguration {
+        guard !live, !enabled.isEmpty, fixtures.failures.isDisjoint(with: enabled),
+              fixtures.active(simulated: true).issue == nil else {
+            throw PromptToolError("Only successful simulated responses can be added to a saved configuration.")
+        }
+        var next = existing
+        for kind in PromptTool.allCases where enabled.contains(kind) {
+            let name = kind == .custom ? fixtures.customName : kind.info.name
+            let help = kind == .custom ? fixtures.customHelp : kind.info.help
+            guard !next.tools.contains(where: { $0.name == name }) else {
+                throw PromptToolError("A tool named \(name) already exists. Edit its fixture in Settings or Setup.")
+            }
+            next.tools.append(.init(name: name, description: help,
+                parameters: [.init(name: "query", description: "A keyword, topic or empty string when no keyword is needed.")],
+                fixtureResponse: fixtures.reply(kind)))
+        }
+        if let issue = next.validationIssue { throw PromptToolError(issue) }
+        return next
+    }
+}
+
+/// Keep tool results out of normal export paths and the saved evaluation history.
+@MainActor @Observable final class PromptToolWorkflow: Identifiable {
+    typealias Execute = @Sendable (PromptToolRunner, ToolPrompt) async -> PromptToolResult
+    struct Row: Identifiable {
+        let id = UUID()
+        var prompt: ToolPrompt
+        let result: PromptToolResult
+    }
+
+    let source: PromptToolSource
+    let options: [ToolPrompt]
+    let check = PromptCheck()
+    private(set) var rows: [Row] = []
+    private(set) var summary: String?
+    private(set) var selected: Int?
+    private var token = UUID()
+
+    /// Start batch workflows on the original algorithm and ordinary prompts on the editable text.
+    init(_ source: PromptToolSource) {
+        self.source = source
+        options = source.prompts
+        if case .prompts = source, options.count == 1 { selected = 0 }
+        if let first = options.first { check.input = first.input }
+    }
+
+    var hasBatch: Bool {
+        if case .prompts = source { return options.count > 1 }
+        return true
+    }
+    var request: ToolPrompt? {
+        guard let selected, options.indices.contains(selected) else { return nil }
+        var value = options[selected]
+        value.input = check.input
+        return value
+    }
+    var count: Int { request.map { $0.earlier.count + 1 } ?? source.maximumRequests }
+    var issue: String? {
+        if let request { return request.issue(check.tools) }
+        return source.issue(check.tools)
+    }
+
+    /// Switch between the original batch and a single rendered example without mutating the source.
+    func select(_ index: Int?) {
+        guard !check.running, index.map(options.indices.contains) ?? true else { return }
+        selected = index
+        check.input = options.isEmpty ? PromptCheckInput() : options[index ?? 0].input
+        invalidate()
+    }
+
+    /// A stale callback cannot append to a different workflow or an edited prompt.
+    func invalidate() {
+        stop()
+        rows = []
+        summary = nil
+    }
+
+    /// Dismiss any outstanding approval before discarding this view's temporary data.
+    func stop() {
+        token = UUID()
+        check.stop()
+    }
+
+    /// Use the same consent and cancellation boundary for a single prompt, comparison and investigation.
+    func run(consent: Bool = false, execute: @escaping Execute = { await $0.run($1.input, earlier: $1.earlier,
+        temperature: $1.temperature, limit: $1.limit) }) {
+        guard !check.running, issue == nil, !check.tools.live || consent else { return }
+        invalidate()
+        let id = token
+        let workload = request.map { PromptToolSource.prompts([$0]) } ?? source
+        check.runTools(consent: consent, execute: { [weak self] runner, input in
+            let fallback = PromptToolResult([], reply: nil, error: "Stopped", input: input, fixtures: runner.settings.fixtures)
+            guard let self else { return fallback }
+            return await self.perform(workload, runner: runner, id: id, execute: execute) ?? fallback
+        })
+    }
+
+    /// Use the real ordering, repetition, mutation and stop rules without creating exportable reports.
+    private func perform(_ workload: PromptToolSource, runner: PromptToolRunner, id: UUID,
+                         execute: @escaping Execute) async -> PromptToolResult? {
+        let generate: BenchRunner.Generate = { [weak self] variant, text, recipe in
+            guard let self else { throw CancellationError() }
+            let result = try await self.performOne(ToolPrompt(variant, text, recipe), runner, id, execute)
+            guard let reply = result.reply else { throw PromptToolError(result.error ?? "No reply") }
+            return reply
+        }
+        do {
+            let message: String?
+            switch workload {
+            case .prompts(let prompts):
+                for prompt in prompts { _ = try await performOne(prompt, runner, id, execute) }
+                message = nil
+            case .compare(let recipe):
+                let report = try await BenchRunner.run(recipe, generate: generate) { [weak self] trial in
+                    await self?.label(trial, id: id)
+                }
+                message = [BenchRecipe.Side.a, .b].map { side in
+                    let totals = report.summary(side)
+                    let checks = totals.review > 0 ? "\(totals.review) for review" : "\(totals.passed) passed · \(totals.failed) failed"
+                    return "\(side.rawValue) · \(checks) · \(totals.errors) errors"
+                }.joined(separator: "\n")
+            case .debug(let draft):
+                let report = try await InputDebugger.run(draft.plan(), generate: generate) { _ in }
+                message = report.outcome.title
+            case .mac(let pair):
+                let result = try await pair.run(generate: generate)
+                message = result.verdicts.map(\.title).joined(separator: " · ")
+            }
+            if id == token { summary = message }
+        } catch {
+            if id == token { summary = error.localizedDescription }
+        }
+        return id == token ? rows.last?.result : nil
+    }
+
+    /// A comparison trial is delivered immediately after its generation, including failed requests.
+    private func label(_ trial: BenchTrial, id: UUID) {
+        guard token == id, !rows.isEmpty else { return }
+        rows[rows.count - 1].prompt.title = "\(trial.side.rawValue) · Example \(trial.example) · Attempt \(trial.repetition) · \(trial.outcome.rawValue)"
+    }
+
+    /// Create a fresh session and call budget for each request, preserving turns within a conversation.
+    private func performOne(_ prompt: ToolPrompt, _ template: PromptToolRunner, _ id: UUID,
+                            _ execute: Execute) async throws -> PromptToolResult {
+        guard token == id, !Task.isCancelled else { throw CancellationError() }
+        let runner = PromptToolRunner(settings: template.settings, approve: template.approve, lookup: template.lookup)
+        let result = await execute(runner, prompt)
+        guard token == id, !Task.isCancelled else { throw CancellationError() }
+        rows.append(Row(prompt: prompt, result: result))
+        return result
+    }
+}

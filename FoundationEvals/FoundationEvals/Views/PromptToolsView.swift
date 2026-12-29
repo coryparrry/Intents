@@ -3,6 +3,8 @@ import UniformTypeIdentifiers
 
 struct PromptToolsView: View {
     let check: PromptCheck
+    let allowLoad: Bool
+    let finish: ((Bool) -> Void)?
     @State private var settings: PromptToolSettings
     @State private var folder = false
     @State private var importing = false
@@ -11,7 +13,9 @@ struct PromptToolsView: View {
     @Environment(\.dismiss) private var dismiss
 
     /// Stage settings until Done, so cancelling a change preserves the current trace.
-    init(check: PromptCheck) {
+    init(check: PromptCheck, allowLoad: Bool = true, finish: ((Bool) -> Void)? = nil) {
+        self.allowLoad = allowLoad
+        self.finish = finish
         self.check = check
         _settings = State(initialValue: check.tools)
     }
@@ -21,7 +25,7 @@ struct PromptToolsView: View {
             HStack {
                 Text("Prompt tools").font(.title2.bold())
                 Spacer()
-                Button("Load simulated check…") { importing = true }
+                if allowLoad { Button("Load simulated check…") { importing = true } }
             }
             Picker("Data", selection: $settings.live) {
                 Text("Simulated").tag(false)
@@ -54,10 +58,10 @@ struct PromptToolsView: View {
             HStack {
                 Button("Turn all off") { settings = PromptToolSettings() }
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Done") {
+                Button("Cancel") { close(false) }.keyboardShortcut(.cancelAction)
+                Button(finish == nil ? "Done" : "Continue") {
                     if settings != check.tools { check.tools = settings }
-                    dismiss()
+                    close(true)
                 }.keyboardShortcut(.defaultAction)
             }
         }
@@ -79,9 +83,14 @@ struct PromptToolsView: View {
                 check.clear()
                 check.input = loaded.0
                 check.tools = loaded.1
-                dismiss()
+                close(true)
             }
         }
+    }
+
+    /// Use the same picker both as an Overview sheet and as the first step of a contextual run.
+    private func close(_ apply: Bool) {
+        if let finish { finish(apply) } else { dismiss() }
     }
 
     /// Show the relevant permission or fixture beside each selected capability.

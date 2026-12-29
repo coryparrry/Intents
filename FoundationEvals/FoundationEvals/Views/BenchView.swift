@@ -43,6 +43,7 @@ struct BenchView: View {
                 }
             }
 
+            PromptToolAction(.compare(session.visibleRecipe)).disabled(session.busy || store.isRunning)
             if let issue = session.issue {
                 HStack {
                     Label(issue, systemImage: "exclamationmark.triangle").textSelection(.enabled)

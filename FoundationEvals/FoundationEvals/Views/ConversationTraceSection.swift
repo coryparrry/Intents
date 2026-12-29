@@ -67,6 +67,7 @@ private struct ConversationTurnTraceRow: View {
     var body: some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 8) {
+                PromptToolAction(.recorded(turn.prompt, effective: turn.effectivePrompt))
                 ConversationTraceText(label: "Prompt", value: turn.prompt)
                 if let effectivePrompt = turn.effectivePrompt,
                    effectivePrompt != turn.prompt {

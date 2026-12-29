@@ -106,15 +106,7 @@ struct PromptCheckView: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 if let approval = check.approval {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Send this query?").font(.headline)
-                        Text(verbatim: approval.destination)
-                        Text(verbatim: String(reflecting: approval.query)).font(.body.monospaced())
-                        HStack {
-                            Button("Decline") { check.decide(approval.id, allow: false) }
-                            Button("Send once") { check.decide(approval.id, allow: true) }
-                        }
-                    }.padding(10).workspaceInset()
+                    PromptSendApproval(check: check, approval: approval)
                 }
                 if let result = check.toolResult { PromptToolOutput(result: result) }
             } else {

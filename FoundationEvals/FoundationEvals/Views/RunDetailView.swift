@@ -597,6 +597,7 @@ private struct ResultsSection: View {
                         repetitions: run.repetitions,
                         subjectModelName: run.execution?.modelDisplayName ?? run.environment.model,
                         modelConfiguration: run.execution?.configuration,
+                        instructions: run.instructions,
                         judgment: judgment(for: selectedResult),
                         recheck: recheck(for: selectedResult)
                     )
@@ -715,6 +716,7 @@ struct EvaluationResultDetail: View {
     let repetitions: Int
     let subjectModelName: String
     let modelConfiguration: EvaluationModelConfiguration?
+    var instructions: String = ""
     var judgment: ReplyJudgmentView? = nil
     var recheck: RecheckPromptButton? = nil
     @State private var hasCopiedResponse = false
@@ -742,6 +744,7 @@ struct EvaluationResultDetail: View {
                 RefusalExplanationView(trace: refusal)
             }
 
+            PromptToolAction(.recorded(result.prompt, effective: result.effectivePrompt, instructions: instructions))
             LabeledText(label: "Prompt", text: result.prompt)
 
             if let effectivePrompt = result.effectivePrompt, effectivePrompt != result.prompt {

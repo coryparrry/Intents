@@ -52,6 +52,7 @@ private struct InstructionExperimentEditor: View {
             Text("Compare an instruction change").font(.title2.weight(.semibold))
             Text("The cases, model and scoring are saved with this experiment. Creating it does not start a run.")
                 .foregroundStyle(.secondary)
+            PromptToolAction(.editor(store, candidate: candidate))
             TextField("Experiment name", text: $name)
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -128,8 +129,10 @@ private struct ExperimentRow: View {
                     Text("Original").font(.subheadline.weight(.semibold))
                     Text(experiment.current.instructions.isEmpty ? "No shared instructions" : experiment.current.instructions)
                     Divider()
+                    PromptToolAction(.single("", instructions: experiment.current.instructions))
                     Text("Proposed").font(.subheadline.weight(.semibold))
                     Text(experiment.candidate.instructions)
+                    PromptToolAction(.single("", instructions: experiment.candidate.instructions))
                 }
                 .font(.callout).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)

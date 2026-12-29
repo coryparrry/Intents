@@ -3,6 +3,7 @@ import SwiftUI
 /// Shows the dataset provenance and partition details without crowding the dataset list.
 struct ProductionDatasetDetailsSheet: View {
     let dataset: ProductionDataset
+    var model: ProductionWorkspaceStore?
     @Environment(\.dismiss) private var dismiss
     /// Presents partition counts in a predictable order for both sighted and VoiceOver users.
     private var partitionSummary: String {
@@ -12,6 +13,7 @@ struct ProductionDatasetDetailsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(dataset.name).font(.title2.weight(.semibold))
+            if let model { DatasetPromptTools(model: model, dataset: dataset) }
             Form {
                 LabeledContent("Version", value: dataset.version)
                     .accessibilityElement(children: .combine).accessibilityLabel("Version").accessibilityValue(dataset.version)
@@ -26,7 +28,7 @@ struct ProductionDatasetDetailsSheet: View {
             }.formStyle(.grouped)
             HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
         }
-        .padding(24).frame(width: 560, height: 320)
+        .padding(24).frame(width: 560, height: 370)
     }
 }
 
@@ -50,6 +52,9 @@ struct ProductionImportSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Preview · first \(preview.count) examples").font(.subheadline.weight(.medium))
                 if let previewError { Text(previewError).font(.callout).foregroundStyle(.red) }
+                if !preview.isEmpty {
+                    PromptToolAction(.prompts(preview.map { ToolPrompt($0.id, $0.prompt) }))
+                }
                 ForEach(preview) { example in
                     Text("\(example.id) · \(example.partition.rawValue) · \(example.prompt.prefix(120))").font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
@@ -152,6 +157,9 @@ struct ProductionJobSheet: View {
                     Picker("Dataset", selection: $dataset) { ForEach(model.datasets) { Text("\($0.name) · \($0.version) · \($0.count)").tag($0.revision) } }
                         .accessibilityLabel("Dataset")
                         .accessibilityIdentifier("Batch dataset")
+                    if let choice = model.datasets.first(where: { $0.revision == dataset }) {
+                        DatasetPromptTools(model: model, dataset: choice, instructions: store.draftSuite.instructions)
+                    }
                     Stepper("\(repetitions) \(repetitions == 1 ? "trial" : "trials") per example and target", value: $repetitions, in: 1...20)
                     TextField("Minimum pass rate (%)", value: $passRate, format: .number)
                         .accessibilityLabel("Minimum pass rate (%)")
@@ -260,6 +268,65 @@ struct ProductionJobSheet: View {
         } catch {
             isCreating = false
             self.error = error.localizedDescription
+        }
+    }
+}
+
+/// Read just one explicitly chosen example, off the main actor, without touching the job or its results.
+struct DatasetPromptTools: View {
+    let model: ProductionWorkspaceStore
+    let dataset: ProductionDataset
+    var instructions = ""
+    @State private var position = 1
+    @State private var loading: Task<Void, Never>?
+    @State private var error: String?
+    @State private var flow: PromptToolWorkflow?
+
+    var body: some View {
+        if dataset.count > 0 {
+            HStack {
+                Button("Prompt tools", systemImage: "wrench.and.screwdriver") { fetch() }
+                    .disabled(loading != nil || position < 1 || position > dataset.count)
+                Text("Example")
+                TextField("Number", value: $position, format: .number)
+                    .frame(width: 64).disabled(loading != nil)
+                Text("of \(dataset.count)").foregroundStyle(.secondary)
+                if loading != nil { ProgressView().controlSize(.small) }
+                if let error { Text(error).foregroundStyle(.red) }
+            }
+            .onChange(of: dataset.revision) { reset() }
+            .onDisappear { reset() }
+            .sheet(item: $flow) { PromptToolSheet(flow: $0) }
+        }
+    }
+
+    /// Prevent a late disk read from opening the previous dataset's prompt.
+    private func reset() {
+        loading?.cancel()
+        loading = nil
+        flow?.stop()
+        flow = nil
+        position = 1
+        error = nil
+    }
+
+    /// Use the same verified dataset reader as the production results inspector.
+    private func fetch() {
+        guard let storage = model.storage else { error = "Storage unavailable."; return }
+        let revision = dataset.revision
+        let index = position - 1
+        error = nil
+        loading = Task {
+            defer { if !Task.isCancelled { loading = nil } }
+            do {
+                let row = try await Task.detached(priority: .utility) {
+                    try ProductionDatasetReader(storage: storage, revision: revision).example(at: index)
+                }.value
+                guard !Task.isCancelled else { return }
+                flow = PromptToolWorkflow(.single(row.prompt, instructions: instructions))
+            } catch {
+                if !Task.isCancelled { self.error = "Could not read this example." }
+            }
         }
     }
 }

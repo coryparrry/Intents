@@ -15,10 +15,11 @@ struct ProductionResultDetailView: View {
                     EvaluationResultDetail(result: result, scoringMode: run.scoringMode,
                         repetitions: run.repetitions,
                         subjectModelName: run.execution?.modelDisplayName ?? run.environment.model,
-                        modelConfiguration: run.execution?.configuration)
+                        modelConfiguration: run.execution?.configuration, instructions: run.instructions)
                 } else {
                     Text(record.metadata["task"] ?? record.exampleID).font(.title2.weight(.semibold))
                     if let example = model.selectedExample {
+                        PromptToolAction(.single(example.prompt))
                         LabeledText(label: "Prompt", text: example.prompt)
                         if let expected = example.expected { LabeledText(label: "Reference answer", text: expected) }
                         if let feedback = example.feedback { LabeledText(label: "Production feedback", text: feedback) }

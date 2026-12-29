@@ -34,6 +34,7 @@ struct RefundWalkthrough: View {
             if tutorial.mode == .debugger {
                 DebuggerResults(report: lesson.report, running: false, selected: $tutorial.selectedInput, guided: true)
             } else {
+                PromptToolAction(.compare(lesson.pair))
                 comparison
             }
             if tutorial.step == .verify {

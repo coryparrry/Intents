@@ -48,6 +48,20 @@ If you need full transcript evidence, enable **Save full public transcript** und
 
 **On generation error** can keep a failed request and partial response in the session history. Alternatively, it can restore the history to its earlier state. You cannot export content that the app discards. Save only the evidence that you need.
 
+## Prompt tools across the app
+
+Choose **Prompt tools** beside a prompt, pick **Simulated** or **Real**, select sources and choose **Continue**. Review the inputs and request count before choosing **Run with tools**. **Edit → Prompt tools…** (⌥⌘T) starts a blank check in the main window where you can paste any prompt.
+
+- **Playground and cases** replay earlier prompts in order and generate fresh replies in one session, with four tool calls shared across the conversation. Select an earlier turn to stop there.
+- **Compare prompts, Input debugger and Mac check** can run the comparison, investigation or pair locally. Use the Test menu to try just one rendered example. Each independent request gets a fresh session.
+- **Suites, experiments and improvement** let you test cases together or individually, including proposed instructions. For more than 500 requests, choose a smaller batch or a single input.
+- **Imports, document drafts, discovered prompts, quick edits, examples, reviews, run details and traces** let you try a copy. Where original and prepared text differ, you can choose between them.
+- **Production, Siri and remote checks** let you try the displayed input on this Mac. A local result says nothing about how another app, provider or device will respond.
+
+These temporary checks use Apple Intelligence and the selected tools. They leave the original prompt, reports, grading, provider settings, attachments and saved history alone. Closing the sheet discards results. Real runs require confirmation each time and separate approval for each outgoing query.
+
+**Add fixtures…** in Playground or a suite copies selected simulated tools and their fixed replies into the normal configuration after confirmation. Review the replies first. Configured providers can receive them during ordinary runs. Existing tools are retained. A duplicate name, failed simulation setting or excess tool count blocks the whole addition. Real access and call history never transfer. Single checks with default sampling, 512 response tokens and no earlier turns also support simulated check files.
+
 ## Try tools on Overview
 
 In the development app, open **Overview → Check a prompt**. Enter “Find my holiday album”. Choose **Prompt tools**, leave **Simulated** selected, enable **Photos** and choose **Done → Run with tools**. Apple Intelligence runs once on this Mac. The model chooses whether to call a tool. Read each call, query, outcome and result above the model reply. A run permits up to four calls.

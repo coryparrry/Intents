@@ -116,6 +116,7 @@ final class DebuggerSession {
     private(set) var task: Task<Void, Never>?
     private var generation = UUID()
     private var snapshot: DebuggerDraft?
+    var toolDraft: DebuggerDraft { editing ? draft : snapshot ?? draft }
     var busy: Bool { task != nil || comparison?.busy == true }
     var searching: Bool { task != nil && !importing }
     var changed: Bool { snapshot.map { draft != $0 } ?? false }

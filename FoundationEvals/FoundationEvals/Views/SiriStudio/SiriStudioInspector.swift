@@ -121,6 +121,7 @@ struct SiriStudioInspector: View {
         let covered = Set((showsAdvanced ? required + forbidden + whole.calls : required).map(\.actionIdentifier))
         let other = invocations.filter { !belongsToApp($0) || !covered.contains($0.intent) }
         return VStack(alignment: .leading, spacing: 7) {
+            PromptToolAction(.single(observed.utterance))
             Text(observed.utterance).font(.callout).textSelection(.enabled)
             if !required.isEmpty || !forbidden.isEmpty || !whole.calls.isEmpty {
                 Text("Expected and observed calls").font(.subheadline.weight(.semibold))

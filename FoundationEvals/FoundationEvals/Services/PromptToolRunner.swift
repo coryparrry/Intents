@@ -39,7 +39,7 @@ struct PromptToolRunner: Sendable {
     let recorder = EvaluationCustomToolRecorder(maximumCalls: 4)
 
     /// Register only the selected functions in a fresh on-device session.
-    func run(_ input: PromptCheckInput) async -> PromptToolResult {
+    func run(_ input: PromptCheckInput, earlier: [String] = [], temperature: Double? = nil, limit: Int = 512) async -> PromptToolResult {
         var reply: String?
         var errorText: String?
         do {
@@ -51,7 +51,13 @@ struct PromptToolRunner: Sendable {
             Do not invent matches or claim success after a tool error. Be concise.
             \(input.instructions)
             """)
-            reply = try await session.respond(to: input.example.input, options: .init(maximumResponseTokens: 512)).content
+            let options = GenerationOptions(temperature: temperature, maximumResponseTokens: limit)
+            for prompt in earlier {
+                try Task.checkCancellation()
+                _ = try await session.respond(to: prompt, options: options)
+            }
+            try Task.checkCancellation()
+            reply = try await session.respond(to: input.example.input, options: options).content
         } catch {
             errorText = error.localizedDescription
         }

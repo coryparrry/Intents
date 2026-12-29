@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var playground = PlaygroundSession()
     @Environment(\.openSettings) private var openSettings
     @State private var tutorial: WorkspaceTutorial
+    @State private var promptTools: PromptToolWorkflow?
     @State private var traceRunID: UUID?
 
     /// Creates the workspace view with shared app control and production state, constructing control when none is supplied.
@@ -35,12 +36,18 @@ struct ContentView: View {
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .background { SuiteAutosaveObserver(store: store) }
         .focusedSceneValue(tutorial)
+        .environment(\.promptToolProject, store.selectedProjectID)
+        .environment(\.promptToolSuite, store.selectedSuiteID)
+        .focusedSceneValue(\.openPromptTools, $promptTools)
+        .sheet(item: $promptTools) { PromptToolSheet(flow: $0) }
         .environment(\.guideControl, tutorial.active?.step.target)
         .onChange(of: discovery.scanning || !playground.canLeaveForTutorialAction) { _, busy in
             if !busy { tutorial.blocked = false }
         }
         .onChange(of: tutorial.pending) { openTutorialChoice() }
         .onChange(of: store.selectedProjectID) {
+            promptTools?.stop()
+            promptTools = nil
             tutorial.changedProject()
             playground.clear()
             discovery.clear()

@@ -18,6 +18,8 @@ Shrink a failure to a reproducible edit. Test a repair on your Mac. Keep the reg
 
 **Bring one prompt from your app.** In the [development build](#build-from-source), paste it into **Overview**, enter the exact answer you expect and choose **Run 3 checks**. Change the instructions and rerun to see whether more replies match. Choose **Swift test** to [keep the check in Xcode](docs/wiki/Getting-started.md#check-a-prompt-and-keep-the-test). The 1.8.0 installer predates this workflow.
 
+**Use tools wherever you write or review prompts.** Choose **Prompt tools** beside a prompt, or press **⌥⌘T** in the main window for a fresh check. [Compare prompts, test conversations and reuse fixtures](docs/wiki/Models-scoring-and-tools.md#prompt-tools-across-the-app).
+
 **Try a tool call.** On Overview, type “Find my holiday album”, choose **Prompt tools → Simulated → Photos**, then **Done → Run with tools**. Inspect the query, sample albums and model reply. [Switch to real sources or save a simulated test](docs/wiki/Models-scoring-and-tools.md#try-tools-on-overview).
 
 A refund extractor returned `$12.40` on its own. Add an old email subject and it dropped the dollar sign. Intents tried smaller edits until the same wrong answer appeared with **one extra letter**.

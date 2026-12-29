@@ -27,6 +27,7 @@ class NativeRoutingTests(unittest.TestCase):
         """Changes to shared recipes, views and stores exercise the native bridge too."""
         for source in ("PromptBench/Recipes/bench-routing.json", "Views/BenchEditor.swift", "Stores/PlaygroundSession.swift",
                        "Views/MacCheckSheet.swift", "Stores/MacCheckSession.swift",
+                       "Stores/PromptToolWorkflow.swift", "Views/PromptToolAction.swift",
                        "Stores/PromptTools.swift", "Services/PromptToolRunner.swift", "Services/LivePromptTools.swift",
                        "Services/PromptToolNetwork.swift", "Views/PromptToolsView.swift",
                        "Stores/PromptCheck.swift", "Views/PromptCheckView.swift",
@@ -36,6 +37,7 @@ class NativeRoutingTests(unittest.TestCase):
             tests = select_native_tests([APP + source], True, ROOT)
             self.assertIn(TARGET + "/PromptCheckTests", tests)
             self.assertIn(TARGET + "/PromptToolsTests", tests)
+            self.assertIn(TARGET + "/PromptToolWorkflowTests", tests)
             self.assertIn(TARGET + "/SavedPromptCheckTests", tests)
             self.assertIn(TARGET + "/BenchSessionTests", tests)
             self.assertIn(TARGET + "/DebuggerSessionTests", tests)

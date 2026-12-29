@@ -39,6 +39,8 @@ struct DiscoveredPromptSheet: View {
             HStack {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
+                PromptToolAction(.playground(Self.draft(isPrompt: isPrompt, text: resolved, keeping: keepOther, from: playground.draft)))
+                    .disabled(incomplete || loading || playground.isRunning)
                 Button("Open in Playground") {
                     if playground.draft != PlaygroundDraft() || !playground.responses.isEmpty {
                         confirming = true

@@ -278,6 +278,7 @@ struct DocumentSuiteView: View {
             VStack(alignment: .leading, spacing: 14) {
                 TextField("Case name", text: binding.name).textFieldStyle(.roundedBorder)
                 Text("Question").font(.headline)
+                PromptToolAction(.single(binding.prompt.wrappedValue))
                 TextEditor(text: binding.prompt).frame(minHeight: 70).border(.separator).accessibilityLabel("Draft question")
                 Text("Reference answer").font(.headline)
                 TextEditor(text: binding.expected).frame(minHeight: 70).border(.separator).accessibilityLabel("Draft reference answer")

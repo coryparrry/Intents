@@ -63,6 +63,7 @@ struct PromptImprovementReportView: View {
                                     Text("Practice: \(PromptImprovementPresentation.scoreSummary(candidate.developmentRun))")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
+                                PromptToolAction(.suite(report.developmentSuite, candidate: candidate.instructions))
                                 Text(candidate.instructions).textSelection(.enabled).font(.callout)
                             }
                             if index < report.candidates.count - 1 { Divider() }
@@ -91,6 +92,7 @@ struct PromptImprovementReportView: View {
     private func instructions(_ title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+            PromptToolAction(.suite(report.developmentSuite, candidate: text == report.source.instructions ? nil : text))
             Text(text.isEmpty ? "No shared instructions" : text).font(.callout).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

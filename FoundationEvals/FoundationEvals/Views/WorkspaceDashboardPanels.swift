@@ -213,6 +213,9 @@ struct HomeOnboarding: View {
                         Text("Expected answer").foregroundStyle(.secondary)
                         Text(Self.example.expected).bold().accessibilityIdentifier("Example Expected answer")
                     }
+                    PromptToolAction(.single(Self.example.prompt,
+                        instructions: (corrected ? EvaluationStarterPack.correctedDestination : .firstCheck).makeSuite().instructions,
+                        expected: Self.example.expected))
                     Button("Create example suite", systemImage: "plus") {
                         createStarter(corrected ? .correctedDestination : .firstCheck)
                     }

@@ -164,6 +164,7 @@ struct WorkflowSpanDetail: View {
             toolContent
         } else if node.metadata["turnID"] != nil {
             if let turn = result.featureTrace?.conversation?.turns.first(where: { $0.id.uuidString == node.metadata["turnID"] }) {
+                PromptToolAction(.recorded(turn.prompt, effective: turn.effectivePrompt, instructions: run.instructions))
                 TraceEvidenceBlock(title: "Input", text: node.kind == .preparation ? turn.prompt : turn.effectivePrompt ?? turn.prompt)
                 TraceEvidenceBlock(title: "Output", text: node.kind == .preparation ? turn.effectivePrompt ?? "No prepared input recorded" : turn.response ?? "No output recorded")
                 if let error = turn.errorMessage { TraceEvidenceBlock(title: "Error", text: error, color: .red) }
@@ -194,6 +195,7 @@ struct WorkflowSpanDetail: View {
         } else if node.kind == .preparation {
             preparationContent
         } else {
+            PromptToolAction(.recorded(result.prompt, effective: result.effectivePrompt, instructions: run.instructions))
             TraceEvidenceBlock(title: "Input", text: result.effectivePrompt ?? result.prompt)
             TraceEvidenceBlock(title: "Output", text: result.response.isEmpty ? "No output recorded" : result.response)
             if let reasoning = result.reasoningText, !reasoning.isEmpty {
@@ -273,6 +275,7 @@ struct WorkflowSpanDetail: View {
                 .font(.callout).foregroundStyle(.secondary)
         default:
             TraceEvidenceBlock(title: "Instructions", text: run.instructions.isEmpty ? "None" : run.instructions)
+            PromptToolAction(.recorded(result.prompt, effective: result.effectivePrompt, instructions: run.instructions))
             TraceEvidenceBlock(title: "Prompt", text: result.prompt)
             TraceEvidenceBlock(title: "Prepared input", text: result.effectivePrompt ?? "No separate prepared input recorded")
         }

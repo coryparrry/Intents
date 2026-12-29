@@ -169,6 +169,8 @@ struct PlaygroundView: View {
             modelBar(cloudStatus).disabled(busy)
             if showSettings { settings.disabled(busy) }
             editor.disabled(busy)
+            PromptToolAction(.playground(session.draft), features: $session.draft.features)
+                .disabled(busy || store.isRunning)
             directions(at: .actions)
             controls(cloudStatus)
         }
@@ -245,6 +247,9 @@ struct PlaygroundView: View {
                     HStack {
                         TextField("Earlier prompt", text: $turn.prompt, axis: .vertical)
                             .lineLimit(1...4).textFieldStyle(.roundedBorder)
+                        PromptToolAction(.single(turn.prompt, instructions: session.draft.instructions,
+                            earlier: session.draft.turns.prefix { $0.id != turn.id }.map(\.prompt)))
+                            .labelStyle(.iconOnly)
                         Button("Remove turn", systemImage: "minus.circle") {
                             session.draft.turns.removeAll { $0.id == turn.id }
                         }.labelStyle(.iconOnly).buttonStyle(.borderless)
@@ -372,7 +377,10 @@ struct PlaygroundView: View {
                             GridRow { Text("Description"); TextField("Description", text: $tool.description) }
                             GridRow { Text("Reply"); TextField("Tool response", text: $tool.fixtureResponse) }
                         }.textFieldStyle(.roundedBorder)
-                        Button("Remove tool") { session.draft.features.tools = [] }
+                        Button("Remove tool") {
+                            let id = tool.id
+                            session.draft.features.tools.removeAll { $0.id == id }
+                        }
                     }
                 }
             }

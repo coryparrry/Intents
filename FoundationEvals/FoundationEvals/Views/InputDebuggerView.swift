@@ -60,6 +60,7 @@ struct InputDebuggerView: View {
                         .disabled(runningSuite || unavailable != nil || validation?.maximumRequests == nil)
                 }
             }
+            PromptToolAction(.debug(session.toolDraft)).disabled(session.busy || runningSuite)
             if let issue = session.issue {
                 HStack {
                     Label(issue, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).textSelection(.enabled)

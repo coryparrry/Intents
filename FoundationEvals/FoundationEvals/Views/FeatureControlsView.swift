@@ -34,6 +34,9 @@ struct FeatureControlsView: View {
             showsHeader: showsSectionHeader
         ) {
             VStack(alignment: .leading, spacing: 16) {
+                if selectedPage == .tools {
+                    PromptToolAction(.editor(store), features: $store.draftSuite.features)
+                }
                 FeaturePageContent(
                     selectedPage: selectedPage,
                     configuration: $store.draftSuite.features,
