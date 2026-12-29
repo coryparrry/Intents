@@ -73,6 +73,22 @@ struct RepositoryLinkIntegrityTests {
         #expect(try Data(contentsOf: aliasedDefinition) == original)
     }
 
+    /// Quitting a clean editor must not recreate a repository definition deleted outside the app.
+    @Test func cleanShutdownLeavesExternalDefinitionAlone() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(at: root.appending(path: "repository"))
+        let store = EvaluationStore(supportDirectory: root.appending(path: "support"))
+        try store.linkSelectedProject(toRepository: repository.path)
+        let definition = try #require(EvaluationWorkspacePersistence.repositoryDefinitionURL(
+            project: store.selectedProject, suite: store.selectedSuiteRecord))
+        try FileManager.default.removeItem(at: definition)
+        let runtime = FoundationEvalsMCPRuntime(store: store, control: EvaluationAppControl(store: store, isolatedStorage: root))
+        #expect(runtime.persistAuthoredDraftsForTermination())
+        await runtime.prepareForTermination()
+        #expect(!FileManager.default.fileExists(atPath: definition.path))
+    }
+
     private func temporaryDirectory() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appending(path: "RepositoryLinkIntegrity-\(UUID())")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

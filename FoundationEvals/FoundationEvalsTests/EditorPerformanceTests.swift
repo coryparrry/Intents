@@ -79,6 +79,55 @@ struct EditorPerformanceTests {
         #expect(EvaluationStore(supportDirectory: directory).draftSuite == store.draftSuite)
     }
 
+    /// The quit decision precedes teardown. If both writes fail, edit again, repair storage and recover the latest input.
+    @Test(arguments: [true, false])
+    func quitProtectsBufferedSuiteEdits(incomplete: Bool) async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        let runtime = FoundationEvalsMCPRuntime(store: store, control: EvaluationAppControl(store: store, isolatedStorage: directory))
+        let old = store.suite
+        let location = suiteDirectory(store, in: directory)
+        let retained = directory.appending(path: "Retained")
+        try FileManager.default.moveItem(at: location, to: retained)
+        try Data("Unavailable storage".utf8).write(to: location)
+        store.editPrompt("Edit before quitting", for: old.cases[0].id)
+        #expect(!runtime.persistAuthoredDraftsForTermination())
+        #expect(store.draftSaveFailed && store.notice != nil)
+        #expect(store.promptText(for: old.cases[0].id) == "Edit before quitting")
+        let latest = incomplete ? "" : "Latest after repair"
+        store.draftSuite.name = "Still editable"
+        store.editPrompt(latest, for: old.cases[0].id)
+        try FileManager.default.removeItem(at: location)
+        try FileManager.default.moveItem(at: retained, to: location)
+        try #require(runtime.persistAuthoredDraftsForTermination())
+        #expect(!store.draftSaveFailed && !store.isDraftSavePending)
+        let saved = EvaluationStore(supportDirectory: directory)
+        #expect(saved.draftSuite.name == "Still editable")
+        #expect(saved.draftSuite.cases[0].prompt == latest)
+        if incomplete { #expect(saved.suite == old) }
+        await runtime.prepareForTermination()
+        #expect(EvaluationStore(supportDirectory: directory).draftSuite == saved.draftSuite)
+    }
+
+    /// A successfully recovered incomplete draft needs no fresh write simply to exit.
+    @Test func cleanRecoveredDraftCanQuitWithUnavailableStorage() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let original = EvaluationStore(supportDirectory: directory)
+        original.draftSuite.cases[0].prompt = ""
+        try #require(!original.saveSuite() && !original.draftSaveFailed)
+        let store = EvaluationStore(supportDirectory: directory)
+        let runtime = FoundationEvalsMCPRuntime(store: store, control: EvaluationAppControl(store: store, isolatedStorage: directory))
+        try #require(store.draftSuite != store.suite)
+        let location = suiteDirectory(store, in: directory)
+        try FileManager.default.moveItem(at: location, to: directory.appending(path: "Retained"))
+        try Data("Unavailable".utf8).write(to: location)
+        #expect(runtime.persistAuthoredDraftsForTermination())
+        await runtime.prepareForTermination()
+        #expect(!store.draftSaveFailed)
+    }
+
     @Test func resetCannotBeOverwrittenByPendingAutosave() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
