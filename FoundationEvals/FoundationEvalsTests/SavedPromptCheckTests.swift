@@ -84,6 +84,50 @@ struct SavedPromptCheckTests {
         }
     }
 
+    /// The frozen subject is a separate record of what went to the model. Revalidate it when confirming.
+    @Test(arguments: ["digest", "instructions", "prompt", "expected", "attachment", "duplicate", "missing", "removed"])
+    func verifySubjectBeforeHandoff(change: String) throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EvaluationStore(supportDirectory: root)
+        var run = try savedRun(in: store)
+        let id = run.results[0].id
+        let cases = try #require(run.plannedCases)
+        let legacy = try #require(SavedPromptCheck(run: run, sampleID: id))
+        var evidence = EvaluationSubjectEvidenceSnapshot(instructions: run.instructions, cases: cases, attachments: [],
+            digest: try EvaluationSubjectEvidenceSnapshot.digest(instructions: run.instructions, cases: cases, attachments: []))
+        run.subjectEvidence = evidence
+        let proposal = try #require(SavedPromptCheck(run: run, sampleID: id))
+        let check = PromptCheck()
+        check.fillExample()
+        let original = check.input
+        switch change {
+        case "instructions": evidence.instructions = "Different instructions"
+        case "prompt": evidence.cases[0].prompt = "Cafe\u{301}"
+        case "expected": evidence.cases[0].expected = "Lyon"
+        case "attachment":
+            evidence.attachments = [.init(id: UUID(), name: "Fixture", kind: .text, byteCount: 1, sha256: "fixture",
+                                          storedFilename: nil, text: "x")]
+        case "duplicate": evidence.cases += cases
+        case "missing": evidence.cases = []
+        default: break
+        }
+        evidence.digest = try EvaluationSubjectEvidenceSnapshot.digest(
+            instructions: evidence.instructions, cases: evidence.cases, attachments: evidence.attachments)
+        if change == "digest" { evidence.digest = "invalid" }
+        run.subjectEvidence = change == "removed" ? nil : evidence
+        store.runs = [run]
+        if change == "removed" {
+            #expect(SavedPromptCheck(run: run, sampleID: id) == legacy)
+        } else {
+            #expect(SavedPromptCheck(run: run, sampleID: id) == nil)
+        }
+        #expect(throws: EvaluationStoreError.self) {
+            try proposal.open(in: store, selected: id, check: check, replacing: true)
+        }
+        #expect(check.input == original && !check.running && store.selection == .run(run.id))
+    }
+
     /// Never offer a stripped-down copy that would hide a different request or scoring contract.
     @Test func unsupportedEvidence() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

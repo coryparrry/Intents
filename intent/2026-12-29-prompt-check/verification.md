@@ -222,3 +222,21 @@ At 14:51 UTC on 29 December 2026, stable_review independently examined the exact
 - **Plan and evidence.** Criteria 6–9 and hosted workflow coverage needed follow-through. No additional missing approval at this stage. The independent check confirmed the plan pins, 76-journey inventory, native and hosted routing, the earlier native counts and a real window. Local evidence cannot settle hosted interaction, the physical devices, remote grading or signed update.
 
 I confirmed the source paths at this head. In particular, FoundationEvalsRunLifecycleUITests lines 127–132 invoke UITestStorage.waitFor inside the sheet created by WorkspaceOverviewView lines 105–113. UITestStorage lines 111–135 throw when any sheet exists. Both tests using runFirstModelCheck reach this contradiction before creating a suite. The existing assertions must run on a hosted Mac to demonstrate interaction. The other four findings require native reproductions and fixes below.
+
+## Reproducing the stable review findings
+
+At 14:53 UTC the independent plan reviewer plan_gate accepted the intent, spec and revised plan at 0f7b56c7aabe1f8acb19bc957761d41ef635f8aa against ba0112071634b88b478fbda37ffb88af6ba4fdf1 for this targeted work. This acceptance is limited to the combined plan. It includes superseding failed deletions, byte-only edits during debounce and quit, assessment identity and label, stale snapshot removal while confirming, and the expected modal sheet.
+
+For direct native assertions, the pre-fix eligibility guard was moved intact from RunDetailView to JudgmentTarget.savedReply. The report mode still returned the original run mode. On the four affected test suites Xcode reported 64 passing functions, one opt-in live check skipped and **seven failing functions**. All 24 new parameter combinations failed. The two standalone failures were the byte-only quit gate and an attempted removal that recursively removed a directory in the synthetic fixture. These failures concern temporary test files only.
+
+- After a saved note, both a same-session edit and an edit after reopening tried to write an already durable value on Undo. An unavailable review directory silently dropped the clear request in all four retry scenarios.
+- Both timed saves and the quit gate restored UTF-8 bytes for composed é after pasting a decomposed e and accent. This affected instructions, expected answers, buffered prompts and incomplete suite drafts. A storage failure still allowed termination.
+- An exact-origin run with either a deterministic or a rubric reassessment showed a disputed pass and offered no matching correction detail.
+- A stale digest, different instructions, a byte-distinct prompt, changed expectation, unrecorded attachment, duplicate or absent case and removed snapshot each left a stale recheck available at confirmation.
+
+```sh
+timeout 1400 nice -n 13 xcodebuild -quiet -jobs 1 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -only-testing:FoundationEvalsTests/EditorPerformanceTests -only-testing:FoundationEvalsTests/EvaluationReviewWorkflowTests -only-testing:FoundationEvalsTests/SavedPromptCheckTests -only-testing:FoundationEvalsTests/JudgmentCorrectionPersistenceTests -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/reviewRed.xcresult"
+timeout 1400 nice -n 13 xcodebuild -quiet -jobs 1 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test '-only-testing:FoundationEvalsTests/EditorPerformanceTests/observedByteOnlyEditDebouncesBeforeLeaving()' -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/observerRed.xcresult"
+```
+
+The additional isolated NSHostingView test failed with the existing SuiteAutosaveObserver still mounted. After a four-second deadline the persisted instructions retained the original bytes. The timed test reads back a fresh store before disappearance or quit can mask a missing autosave. An inline source check of the two first-model test flows also failed at the call to the generic sheet-rejecting wait, confirming the expected sheet mismatch.

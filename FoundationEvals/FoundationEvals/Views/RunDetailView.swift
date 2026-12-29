@@ -472,12 +472,9 @@ private struct ResultsSection: View {
         return results.first(where: { $0.id == selectedResultID }) ?? results.first
     }
 
-    /// Only saved results from the selected suite own human corrections. Batch details share the read-only view.
+    /// Build the selected reply's correction view only for an eligible saved response.
     private func judgment(for result: EvaluationSampleResult) -> ReplyJudgmentView? {
-        guard run.scoringMode == .modelJudge, run.suiteID == store.selectedSuiteID,
-              store.runs.contains(where: { $0.id == run.id }),
-              let target = JudgmentTarget.choices(in: run, projectID: store.selectedProjectID)
-                .first(where: { $0.id == result.id }) else { return nil }
+        guard let target = JudgmentTarget.savedReply(in: run, id: result.id, store: store) else { return nil }
         return ReplyJudgmentView(store: store, target: target)
     }
 
@@ -596,7 +593,7 @@ private struct ResultsSection: View {
                     Divider()
                     EvaluationResultDetail(
                         result: selectedResult,
-                        scoringMode: run.scoringMode,
+                        scoringMode: run.reportScoringMode,
                         repetitions: run.repetitions,
                         subjectModelName: run.execution?.modelDisplayName ?? run.environment.model,
                         modelConfiguration: run.execution?.configuration,
