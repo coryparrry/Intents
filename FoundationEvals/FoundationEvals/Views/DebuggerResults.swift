@@ -18,9 +18,7 @@ struct DebuggerResults: View {
     private var completed: Bool { report.phase == .finished }
 
     var body: some View {
-        PromptToolAction(.single(report.plan.original.render(cell.input),
-            instructions: report.plan.original.instructions,
-            expected: report.plan.recipe.check == .exact ? cell.expected : ""))
+        PromptToolAction(.debugCell(report, cell))
             .disabled(running)
         if guided {
             inspector

@@ -53,8 +53,8 @@ If you need full transcript evidence, enable **Save full public transcript** und
 Choose **Prompt tools** beside a prompt, pick **Simulated** or **Real**, select sources and choose **Continue**. Review the inputs and request count before choosing **Run with tools**. **Edit → Prompt tools…** (⌥⌘T) starts a blank check in the main window where you can paste any prompt.
 
 - **Playground and cases** replay earlier prompts in order and generate fresh replies in one session, with four tool calls shared across the conversation. Select an earlier turn to stop there.
-- **Compare prompts, Input debugger and Mac check** can run the comparison, investigation or pair locally. Use the Test menu to try just one rendered example. Each independent request gets a fresh session.
-- **Suites, experiments and improvement** let you test cases together or individually, including proposed instructions. For more than 500 requests, choose a smaller batch or a single input.
+- **Compare prompts, Input debugger and Mac check** can run the comparison, investigation or pair locally. Use the Test menu to try just one rendered example. In debugger results, test the selected input with the original instructions and any displayed repair. Each independent request gets a fresh session.
+- **Suites, experiments and improvement** let you test cases together or individually, including proposed instructions. In **Profile**, compare the original instructions with a version that includes the after-tool instructions from the start. This previews the combined text and skips the runtime transition. For more than 500 requests, choose a smaller batch or a single input.
 - **Imports, document drafts, discovered prompts, quick edits, examples, reviews, run details and traces** let you try a copy. Where original and prepared text differ, you can choose between them.
 - **Production, Siri and remote checks** let you try the displayed input on this Mac. A local result says nothing about how another app, provider or device will respond.
 

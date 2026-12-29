@@ -45,7 +45,8 @@ struct ReviewSampleEditor: View {
                 Text("\(sample.run.startedAt.formatted()) · Repetition \(sample.sample.repetition)")
                     .font(.caption).foregroundStyle(.secondary)
                 PromptToolAction(.recorded(sample.sample.prompt, effective: sample.sample.effectivePrompt,
-                                           instructions: sample.run.instructions))
+                                           instructions: sample.run.instructions, scoring: sample.run.scoringMode,
+                                           expected: sample.sample.expected))
                 ReviewEvidenceBlock(title: "User input", text: sample.sample.prompt)
                 if let effective = sample.sample.effectivePrompt, effective != sample.sample.prompt {
                     DisclosureGroup("Effective model input") { Text(effective).font(.callout).textSelection(.enabled) }
@@ -62,7 +63,7 @@ struct ReviewSampleEditor: View {
                    let text = String(data: value, encoding: .utf8), text != sample.sample.response {
                     DisclosureGroup("Captured app value") { ReviewOutputView(text: text) }
                 }
-                if let conversation = sample.sample.featureTrace?.conversation { ConversationTraceSection(trace: conversation) }
+                if let conversation = sample.sample.featureTrace?.conversation { ConversationTraceSection(trace: conversation, instructions: sample.run.instructions) }
                 DisclosureGroup("Captured setup and execution") {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Model: \(sample.run.environment.model)")

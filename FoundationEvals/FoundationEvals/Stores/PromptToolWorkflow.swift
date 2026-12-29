@@ -82,10 +82,27 @@ enum PromptToolSource: Sendable {
     }
 
     /// Offer both authored and prepared text without assuming identical normalization.
-    static func recorded(_ prompt: String, effective: String?, instructions: String = "") -> Self {
-        guard let effective, !effective.utf8.elementsEqual(prompt.utf8) else { return .single(prompt, instructions: instructions) }
-        return .prompts([ToolPrompt("Original", prompt, instructions: instructions),
-                         ToolPrompt("Effective input", effective, instructions: instructions)])
+    static func recorded(_ prompt: String, effective: String?, instructions: String = "",
+                         scoring: ScoringMode? = nil, expected: String = "") -> Self {
+        let answer = scoring == .exactMatch ? expected : ""
+        guard let effective, !effective.utf8.elementsEqual(prompt.utf8) else {
+            return .single(prompt, instructions: instructions, expected: answer)
+        }
+        return .prompts([ToolPrompt("Original", prompt, instructions: instructions, expected: answer),
+                         ToolPrompt("Effective input", effective, instructions: instructions, expected: answer)])
+    }
+
+    /// Replay the selected observed input with the displayed repair and the original generation settings.
+    static func debugCell(_ report: DebugReport, _ cell: DebugCell) -> Self {
+        let plan = report.plan
+        var variants = [plan.original]
+        if let patch = report.patch { variants.append(plan.patched(patch)) }
+        return .prompts(variants.enumerated().map { index, variant in
+            var row = ToolPrompt(variant, cell.input, plan.recipe)
+            row.title = index == 0 ? "Original" : "Candidate instructions"
+            if plan.recipe.check == .exact { row.input.example.expected = cell.expected }
+            return row
+        })
     }
 
     var prompts: [ToolPrompt] {

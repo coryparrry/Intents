@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FeatureTraceSection: View {
     let trace: EvaluationFeatureTrace
+    var instructions: String = ""
 
     var body: some View {
         DisclosureGroup {
@@ -14,7 +15,7 @@ struct FeatureTraceSection: View {
                 }
 
                 if let conversation = trace.conversation {
-                    ConversationTraceSection(trace: conversation)
+                    ConversationTraceSection(trace: conversation, instructions: instructions)
                 }
 
                 if !trace.profileEvents.isEmpty {

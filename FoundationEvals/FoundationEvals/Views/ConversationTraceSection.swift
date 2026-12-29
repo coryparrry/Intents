@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ConversationTraceSection: View {
     let trace: EvaluationConversationTrace
+    var instructions: String = ""
 
     var body: some View {
         DisclosureGroup("Conversation trace") {
@@ -36,7 +37,7 @@ struct ConversationTraceSection: View {
 
                 ForEach(trace.turns.indices, id: \.self) { index in
                     ConversationTurnTraceRow(
-                        turn: trace.turns[index],
+                        turn: trace.turns[index], instructions: instructions,
                         setupNumber: trace.turns[..<index].count(where: { $0.kind == .setup }) + 1
                     )
                 }
@@ -62,12 +63,13 @@ struct ConversationTraceSection: View {
 
 private struct ConversationTurnTraceRow: View {
     let turn: EvaluationConversationTurnTrace
+    let instructions: String
     let setupNumber: Int
 
     var body: some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 8) {
-                PromptToolAction(.recorded(turn.prompt, effective: turn.effectivePrompt))
+                PromptToolAction(.recorded(turn.prompt, effective: turn.effectivePrompt, instructions: instructions))
                 ConversationTraceText(label: "Prompt", value: turn.prompt)
                 if let effectivePrompt = turn.effectivePrompt,
                    effectivePrompt != turn.prompt {

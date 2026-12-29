@@ -744,7 +744,8 @@ struct EvaluationResultDetail: View {
                 RefusalExplanationView(trace: refusal)
             }
 
-            PromptToolAction(.recorded(result.prompt, effective: result.effectivePrompt, instructions: instructions))
+            PromptToolAction(.recorded(result.prompt, effective: result.effectivePrompt, instructions: instructions,
+                                       scoring: scoringMode, expected: result.expected))
             LabeledText(label: "Prompt", text: result.prompt)
 
             if let effectivePrompt = result.effectivePrompt, effectivePrompt != result.prompt {
@@ -817,7 +818,7 @@ struct EvaluationResultDetail: View {
                 if let assertions = result.fieldAssertionResults, !assertions.isEmpty {
                     FieldAssertionEvidenceSection(results: assertions)
                 }
-                if let trace = result.featureTrace { FeatureTraceSection(trace: trace) }
+                if let trace = result.featureTrace { FeatureTraceSection(trace: trace, instructions: instructions) }
                 if let transcript = result.featureTrace?.transcript {
                     TranscriptFeedbackSection(
                         trace: transcript,
