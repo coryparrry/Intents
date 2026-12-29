@@ -32,7 +32,9 @@ Read `eval_get_state` and `eval_workspace_state` first. The compact default cata
 
 See the [MCP control guide](https://github.com/coryparrry/Intents/blob/main/docs/MCP_CONTROL_GUIDE.md) for batch uploads, review proposals, safe retries, and developer runner controls. Review agent suggestions in [Review](Review-and-judge-checks.md); a proposal alone is not a human judgment.
 
-For Debug verification with a separate store, launch the app with `--evaluation-storage <absolute-path> --mcp-use-existing-credential`. This explicit mode reads an already-existing local connector credential and starts the localhost transport without requiring an installed Codex entry. It cannot create or remove credentials, install or update Codex settings, or copy credential-bearing configuration. Missing or invalid credentials leave the connector stopped. Hosted tests and ordinary isolated launches cannot read the user's credential. `--disable-mcp-autostart` still prevents automatic startup.
+For Debug verification with a separate store, launch the app with `--evaluation-storage <absolute-path> --mcp-use-existing-credential`. This explicit mode reads an already-existing local connector credential and starts the localhost transport without requiring an installed Codex entry. It cannot create or remove credentials, install or update Codex settings, or copy credential-bearing configuration. Missing or invalid credentials leave the connector stopped. Hosted tests and ordinary isolated launches cannot read the user's credential.
+
+For a separate Debug workspace with the connector off, pass `--evaluation-storage <absolute-path> --disable-mcp-autostart YES`. Keep the explicit `YES` when another launch option follows. A bare switch before another option can leave the app running without opening its first window on macOS.
 
 ## Solve connection problems
 

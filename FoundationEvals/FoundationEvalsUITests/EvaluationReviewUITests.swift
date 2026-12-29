@@ -960,7 +960,7 @@ final class EvaluationReviewUITests: XCTestCase {
             app.launchArguments += ["--evaluation-window-width", String(windowWidth)]
         }
         app.launch()
-        // Hosted XCTest can launch only the menu bar until the editor command runs.
+        // Navigate explicitly to the editor for review tests. First launch has its own test.
         app.activate()
         app.menuBars.menuBarItems["Evaluation"].click()
         app.menuItems["Show Suite Editor"].click()
@@ -1043,10 +1043,12 @@ final class EvaluationReviewUITests: XCTestCase {
                       "The review control must be visible inside the outer editor scroll view: \(element); initial: \(initialFrame), final: \(element.frame), page: \(page.frame)")
     }
 
+    /// Prepares an isolated review workspace with automatic update checks off.
     @MainActor private func application(storage: URL) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--disable-mcp-autostart", "--evaluation-storage", storage.path,
-                               "-SUEnableAutomaticChecks", "NO", "-SUAutomaticallyUpdate", "NO"]
+        app.launchArguments = UITestStorage.launchArguments(for: storage) + [
+            "-SUEnableAutomaticChecks", "NO", "-SUAutomaticallyUpdate", "NO"
+        ]
         return app
     }
 
@@ -1157,7 +1159,7 @@ extension EvaluationReviewUITests {
         let storage = try UITestStorage.makeDirectory(prefix: "review-controls")
         defer { try? FileManager.default.removeItem(at: storage) }
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.path]
+        app.launchArguments += UITestStorage.launchArguments(for: storage)
         app.launchEnvironment["INTENTS_REVIEW_FIXTURE"] = scenario
         app.launch()
         defer { app.terminate() }

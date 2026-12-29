@@ -76,9 +76,10 @@ final class DocumentSuiteUITests: XCTestCase {
         self.storage = storage
         let app = XCUIApplication()
         self.app = app
-        app.launchArguments = ["--disable-mcp-autostart", "--evaluation-storage", storage.path,
+        app.launchArguments = UITestStorage.launchArguments(for: storage) + [
             "--evaluation-window-width", "1180", "--evaluation-window-height", "850",
-            "-AppleInterfaceStyle", style, "-SUEnableAutomaticChecks", "NO", "-SUAutomaticallyUpdate", "NO"]
+            "-AppleInterfaceStyle", style, "-SUEnableAutomaticChecks", "NO", "-SUAutomaticallyUpdate", "NO"
+        ]
         app.launch()
         try UITestStorage.openSuiteEditor(in: app)
         let newSuite = app.buttons["New Suite"].firstMatch

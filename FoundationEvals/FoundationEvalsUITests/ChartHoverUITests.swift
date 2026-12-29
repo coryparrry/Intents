@@ -81,8 +81,7 @@ final class ChartHoverUITests: XCTestCase {
         let storage = try makeWorkspace(suiteCount: suiteCount)
         defer { try? FileManager.default.removeItem(at: storage) }
         let app = XCUIApplication()
-        app.launchArguments = [
-            "--disable-mcp-autostart", "--evaluation-storage", storage.path,
+        app.launchArguments = UITestStorage.launchArguments(for: storage) + [
             "--evaluation-window-width", "1360", "--evaluation-window-height", "900",
             "-AppleInterfaceStyle", appearance, "-SUEnableAutomaticChecks", "NO", "-SUAutomaticallyUpdate", "NO"
         ]

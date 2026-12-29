@@ -9,8 +9,10 @@ final class MacIntentTestingUITests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: storage) }
         let fixture = try makeCatalogFixture(in: storage)
         let app = XCUIApplication()
-        app.launchArguments += ["-appIntentTesting.mode", "direct", "--disable-mcp-autostart", "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1000", "--evaluation-window-height", "700"]
+        app.launchArguments += ["-appIntentTesting.mode", "direct"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1000", "--evaluation-window-height", "700"
+        ]
         app.launch()
         defer { app.terminate() }
         app.activate()
@@ -127,9 +129,9 @@ final class MacIntentTestingUITests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: storage) }
         let fixture = try makeCatalogFixture(in: storage)
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart",
-                                "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         try openWorkspace(in: app, fixture: fixture)
@@ -290,8 +292,9 @@ final class MacIntentTestingUITests: XCTestCase {
         let invalid = Data("invalid fixture document".utf8)
         try invalid.write(to: saved)
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         try openWorkspace(in: app, fixture: fixture)
@@ -337,8 +340,9 @@ final class MacIntentTestingUITests: XCTestCase {
         try corruptDraft.write(to: drafts.appending(path: "\(bundle).json"))
 
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", workspace.path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: workspace) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         try openWorkspace(in: app, fixture: fixture)
@@ -375,8 +379,9 @@ final class MacIntentTestingUITests: XCTestCase {
         try FileManager.default.moveItem(at: fixture, to: older)
         try FileManager.default.removeItem(at: older.appending(path: "Contents/Resources/Metadata.appintents"))
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         try openWorkspace(in: app, fixture: older)
@@ -416,8 +421,9 @@ final class MacIntentTestingUITests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: storage) }
         let fixture = try makeCatalogFixture(in: storage)
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         try openWorkspace(in: app, fixture: fixture)
@@ -467,8 +473,9 @@ final class MacIntentTestingUITests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: storage) }
         let fixture = try makeCatalogFixture(in: storage)
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         app.activate()
