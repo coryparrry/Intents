@@ -649,10 +649,10 @@ final class EvaluationReviewUITests: XCTestCase {
         launchWorkspace(app, windowWidth: 1_180)
         defer { app.terminate() }
         sidebarDestination("Sidebar overview", in: app).click()
-        tryPlaygroundAction("Compare prompts", in: app)
+        openOverviewTool("Compare prompts", in: app)
         XCTAssertTrue(app.buttons["Run 6 requests"].waitForExistence(timeout: 5))
         sidebarDestination("Sidebar overview", in: app).click()
-        tryPlaygroundAction("Debug input", in: app)
+        openOverviewTool("Debug input", in: app)
         XCTAssertTrue(app.staticTexts["Reduced input"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Pause tutorial"].exists)
         let edit = app.descendants(matching: .any)["Debugger reduced edit"].firstMatch
@@ -668,7 +668,7 @@ final class EvaluationReviewUITests: XCTestCase {
         tryPlaygroundAction("Show results", in: app)
         XCTAssertTrue(app.staticTexts["Input 2 of 8"].waitForExistence(timeout: 5))
         sidebarDestination("Sidebar overview", in: app).click()
-        tryPlaygroundAction("Test Siri", in: app)
+        openOverviewTool("Test Siri", in: app)
         // Fresh storage has no app catalog. Siri Studio must start at the app chooser.
         XCTAssertTrue(app.staticTexts["siri-guide-progress"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["mac-intent-choose-app"].exists)
@@ -706,6 +706,53 @@ final class EvaluationReviewUITests: XCTestCase {
         button.click()
     }
 
+    /// The Tools menu remains available before and after the first saved run.
+    @MainActor private func openOverviewTool(_ action: String, in app: XCUIApplication) {
+        let menu = app.descendants(matching: .any)["Overview tools"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5) && menu.isHittable)
+        menu.click()
+        let item = app.menuItems[action]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.click()
+    }
+
+    /// Use a synthetic fixture without a local model. Neither the check nor the catalog runs the selected suite.
+    @MainActor func testOverviewCheckExportsAndSavesWithoutRunning() throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "prompt-check")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        app.launchArguments += ["--evaluation-window-height", "700"]
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        let overview = sidebarDestination("Sidebar overview", in: app)
+        overview.click()
+        let run = app.buttons["Run 3 checks"]
+        XCTAssertTrue(run.waitForExistence(timeout: 5) && !run.isEnabled)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(run.frame))
+        tryPlaygroundAction("Use an example", in: app)
+        tryPlaygroundAction("Swift test", in: app)
+        XCTAssertTrue(app.buttons["Copy Swift test"].waitForExistence(timeout: 5))
+        app.buttons["Done"].click()
+        for action in ["Overview", "Tutorials"] {
+            if action == "Tutorials" { tryPlaygroundAction(action, in: app) }
+            app.menuBars.menuBarItems["Evaluation"].click()
+            XCTAssertFalse(app.menuItems["Run Evaluation"].isEnabled)
+            app.typeKey(.escape, modifierFlags: [])
+        }
+        tryPlaygroundAction("Return to work", in: app)
+        tryPlaygroundAction("Save as suite…", in: app)
+        let name = app.sheets.textFields["Suite name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.click()
+        name.typeText("Destination")
+        app.sheets.buttons["Create suite"].click()
+        let expected = app.textViews["Scoring expected text"]
+        XCTAssertTrue(expected.waitForExistence(timeout: 5))
+        XCTAssertEqual(expected.value as? String, "Paris")
+        XCTAssertFalse(app.buttons["Export Run as JSON"].exists)
+    }
+
     /// First-use shortcuts should open the source picker page without invoking a model or a build.
     @MainActor
     func testProjectDiscoveryFromOverview() throws {
@@ -715,9 +762,7 @@ final class EvaluationReviewUITests: XCTestCase {
         launchWorkspace(app, windowWidth: 1_000)
         defer { app.terminate() }
         sidebarDestination("Sidebar overview", in: app).click()
-        let shortcut = app.buttons["Inspect a project"]
-        XCTAssertTrue(shortcut.waitForExistence(timeout: 5) && shortcut.isHittable)
-        shortcut.click()
+        openOverviewTool("Inspect a project", in: app)
         XCTAssertTrue(app.buttons["Choose project or folder"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Run evaluation"].exists)
     }
@@ -767,6 +812,7 @@ final class EvaluationReviewUITests: XCTestCase {
         launchWorkspace(app, windowWidth: 1_000)
         defer { app.terminate() }
         sidebarDestination("Sidebar overview", in: app).click()
+        openOverviewTool("Delivery example", in: app)
         let example = app.buttons["Create example suite"]
         XCTAssertTrue(example.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(example.isHittable)

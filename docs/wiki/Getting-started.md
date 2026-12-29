@@ -23,6 +23,19 @@ brew install --cask coryparrry/tap/intents
 The cask requires Apple Silicon and macOS 27 or later. To upgrade with Homebrew,
 run `brew update && brew upgrade --cask --greedy coryparrry/tap/intents`.
 
+## Check a prompt and keep the test
+
+In the [development build](../../README.md#build-from-source), open **Overview**. If you already have run history, choose **Check a prompt**. Use a short text task with a known answer. For a conversation, image, tool or structured output, start in **Playground** instead.
+
+1. Paste the exact message into **Prompt** and any system instructions into **Instructions**, or choose **Use an example** in a blank check. Enter the **Expected answer**. For the delivery example, that’s `Paris`.
+2. Select **Run 3 checks** or press Command-Return. Intents creates three fresh on-device Foundation Models sessions in sequence, using the default temperature and a 256-token response limit. The answer is never appended to the prompt.
+3. Read each reply. Surrounding whitespace is ignored. `Paris.` misses because of the period. Request errors are counted separately. Three matches are a useful smoke test. They cannot tell you how often the prompt will fail in production.
+4. Edit just the instructions and run again. Previous counts appear for the same prompt and expected answer. Choose **Compare prompts** from the results to run both versions together or **Debug input** to see which edits change the answer. Check the number of requests before starting either tool.
+
+**Swift test** previews the current fields, including private fixture text. Choose **Copy Swift test** and paste into a Swift file in an Xcode test target with Foundation Models and Swift Testing. No extra package is needed. Run it on a supported device with Apple Intelligence ready. It checks the plain text request in fresh sessions. Your app’s own wrappers, tools and session history need separate tests.
+
+**Save as suite…** creates a named test in the current project. Run it there to start a saved history. Both actions work before running a check. Leaving Overview stops unfinished requests. Switching projects or quitting clears the temporary check and replies.
+
 ## Run your first test with inline guidance
 
 In the [development build](../../README.md#build-from-source), choose **Overview → Start tutorial**. The 1.8.0 installer predates these guides. In Playground, the instructions sit beside the controls you’ll use. The pointer highlights the current field or action. A guide never starts a request or creates a suite for you.
@@ -79,7 +92,7 @@ Follow the blue arrow to the outlined control. It waits for you to click and lea
 
 ## Explore in Playground
 
-For a recorded failure you can inspect without a model, open **Overview → Debug input** in a development build. [Follow the one-letter example](Input-debugger.md) to see the replies, test the same edit on your Mac and export a Swift regression test.
+For a recorded failure you can inspect without a model, open **Overview → Tools → Debug input** in a development build. [Follow the one-letter example](Input-debugger.md) to see the replies, test the same edit on your Mac and export a Swift regression test.
 
 In a development build, choose **Playground → Single prompt**. To compare instructions instead of models, open [Compare prompts](Prompt-comparison.md). Type a prompt or select **Try a prompt**. **Run prompt** streams the reply by default. **Add turn** moves the current prompt into the conversation history. Every run regenerates earlier turns, so their answers may change. Switch on **Compare** for side-by-side replies. Models run one at a time. The second reply shows **Waiting** while the first runs. **On device** and **Content tagging** run on your Mac. Private Cloud Compute requires an authorised build, a quota check and confirmation before sending data to Apple. If the cloud model is unavailable, select a local model to run. You can still save the test or view Swift.
 
@@ -109,7 +122,7 @@ The scan uses Swift spelling and cannot resolve custom wrappers, conditional com
 
 In the **1.8.0 installer**, open **Overview**, preview the example prompt and expected answer, then choose **Create example suite**. Continue at step 2. The interactive correction in step 1 requires a [development build](../../README.md#build-from-source).
 
-1. In the development build, open **Overview** before your first run and try the delivery example. Select **Try the correction** to compare two illustrative answers scored on your Mac. This adds the correction rule to your example. **Reset example** removes it. No model runs during this preview. Select **Create example suite** to open an editable copy. **More examples** creates a receipt or conversation suite.
+1. In the development build, choose **Overview → Tools → Delivery example**. Select **Try the correction** to compare two illustrative answers scored on your Mac. This adds the correction rule to your example. **Reset example** removes it. No model runs during this preview. Select **Create example suite** to open an editable copy. **More examples** creates a receipt or conversation suite.
 2. Read the prompt and expected answer in **Cases**. The example checks that the response is exactly `Paris` after removing surrounding whitespace.
 3. With **This Mac** selected as the run destination, select **Run**. If you can’t run yet, the suite shows what needs attention.
 4. When the run finishes, read its **Report** to see the expected answer, response, and verdict. **Exact text** checks the whole response, so `Paris.` fails if the expected answer is `Paris`.

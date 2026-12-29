@@ -8,7 +8,7 @@ These features are in the development checkout. The 1.8.0 installer predates the
 
 If you have a passing example but no failing case, choose **Use in project → Debug inputs for A** or **B**. The [input debugger](Input-debugger.md) checks combinations of changes to one version. A two-row reproduction with one shared expected answer opens as two endpoints.
 
-In **Overview → Compare prompts**, start with **Triage support tickets**. A asks for a classification. B specifies the allowed queues and asks for just the label. The first input is “I was charged twice for April.” Your app needs the exact string `Billing`. A sentence explaining that the issue concerns billing will fail that contract.
+In **Overview → Tools → Compare prompts**, start with **Triage support tickets**. A asks for a classification. B specifies the allowed queues and asks for just the label. The first input is “I was charged twice for April.” Your app needs the exact string `Billing`. A sentence explaining that the issue concerns billing will fail that contract.
 
 1. Select **Preview**. Check what replaces `{{input}}` for each example. This literal marker must occur once in each prompt. Instructions stay constant. Values inserted into a prompt are never expanded a second time.
 2. Choose **Run 6 requests** to run both versions against all three examples. Each request gets a fresh on-device session. Intents alternates which version goes first. There is no cloud fallback. If the model is unavailable, you can still edit, preview, save and export.

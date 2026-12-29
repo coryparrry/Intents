@@ -153,7 +153,7 @@ struct FoundationEvalsApp: App {
 
     /// Compose the normal workspace and start its connector only for eligible launches.
     private var workspace: some View {
-        ContentView(store: store, control: appControl, tutorialDefaults: Self.launchDefaults)
+        ContentView(store: store, control: appControl, tutorial: WorkspaceTutorial(defaults: Self.launchDefaults))
             .environment(runnerStore)
             .task { await Self.sizeVerificationWindow() }
             .task(id: mcpSettings.installationState) {
@@ -237,8 +237,8 @@ struct FoundationEvalsApp: App {
                     do { try runnerStore.startSelectedRun(for: store) }
                     catch { store.notice = error.localizedDescription }
                 }
-                .keyboardShortcut(.return, modifiers: [.command])
-                .disabled(store.selection == .playground || store.selection == .discovery || !runnerStore.canStartRun(for: store))
+                .keyboardShortcut(store.selection.allowsSuiteRunCommand ? KeyboardShortcut(.return, modifiers: .command) : nil)
+                .disabled(!store.selection.allowsSuiteRunCommand || !runnerStore.canStartRun(for: store))
 
                 Button("Cancel Run") {
                     runnerStore.cancelCurrentRun(for: store)
@@ -292,5 +292,16 @@ private struct CheckForUpdatesView: View {
             .onReceive(updater.publisher(for: \.canCheckForUpdates)) {
                 canCheckForUpdates = $0
             }
+    }
+}
+
+
+extension SidebarSelection {
+    /// Overview and its tutorial catalog share a selection. Neither targets the saved suite.
+    var allowsSuiteRunCommand: Bool {
+        switch self {
+        case .overview, .playground, .discovery: false
+        default: true
+        }
     }
 }

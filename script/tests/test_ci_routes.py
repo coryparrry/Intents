@@ -279,7 +279,8 @@ class CoverageTests(unittest.TestCase):
 
     def test_tutorial_stays_in_the_native_workspace(self):
         """Guide controls and local step storage belong to the app, outside portable libraries."""
-        for source in ("Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift"):
+        for source in ("Stores/PromptCheck.swift", "Views/PromptCheckView.swift",
+                       "Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift"):
             self.assert_selection([routes.APP + source], native=True, ui=True)
 
             matrix = routes.coverage([routes.APP + source])["ui_matrix"]

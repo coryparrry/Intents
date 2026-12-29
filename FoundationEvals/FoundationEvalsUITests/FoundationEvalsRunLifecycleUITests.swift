@@ -121,6 +121,10 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         if !app.windows.firstMatch.waitForExistence(timeout: 3) {
             app.typeKey("1", modifierFlags: .command)
         }
+        let tools = app.descendants(matching: .any)["Overview tools"].firstMatch
+        try UITestStorage.waitFor(tools, in: app, timeout: 5)
+        tools.click()
+        app.menuItems["Delivery example"].click()
         let start = app.buttons["Create example suite"]
         try UITestStorage.waitFor(start, in: app, timeout: 5)
         start.click()

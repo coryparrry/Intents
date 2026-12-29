@@ -16,6 +16,8 @@ Shrink a failure to a reproducible edit. Test a repair on your Mac. Keep the reg
 
 </div>
 
+**Bring one prompt from your app.** In the [development build](#build-from-source), paste it into **Overview**, enter the exact answer you expect and choose **Run 3 checks**. Change the instructions and rerun to see whether more replies match. Choose **Swift test** to [keep the check in Xcode](docs/wiki/Getting-started.md#check-a-prompt-and-keep-the-test). The 1.8.0 installer predates this workflow.
+
 A refund extractor returned `$12.40` on its own. Add an old email subject and it dropped the dollar sign. Intents tried smaller edits until the same wrong answer appeared with **one extra letter**.
 
 | Input | Original reply | Repaired reply |
@@ -27,7 +29,7 @@ Both replies repeated on one Mac running macOS 27.4. The synthetic example illus
 
 ## Replay the one-letter bug
 
-**New to the development app?** Choose **Overview → Start tutorial** to [turn a prompt into a saved test](docs/wiki/Getting-started.md#run-your-first-test-with-inline-guidance). Open **Tutorials** in the sidebar to search by task or button name. Each guide stays above your work as you follow the steps. For a model-free exercise, try the [recorded refund example](docs/wiki/Getting-started.md#start-with-the-guided-example).
+**New to the development app?** Choose **Overview → Start tutorial** to [turn a prompt into a saved test](docs/wiki/Getting-started.md#run-your-first-test-with-inline-guidance). Open **Tutorials** in the sidebar to search by task or button name. The first guide follows the controls you use. For a model-free exercise, try the [recorded refund example](docs/wiki/Getting-started.md#start-with-the-guided-example).
 
 Open the [recorded investigation](website/dist/examples/refund-replay.html) from a checkout in a modern browser. No installation, account, network connection or model required.
 
@@ -51,7 +53,7 @@ To run a fresh search on your own Mac, use the CLI.
 swift run intents-bench debug @refunds --shrink --html > my-run.html
 ```
 
-In the [development app](#build-from-source), choose **Overview → Debug input → Use my own prompt**. Enter a working example or paste two inputs with the same expected answer. [Learn how the debugger isolates edits and checks a repair](docs/wiki/Input-debugger.md).
+In the [development app](#build-from-source), choose **Overview → Tools → Debug input → Use my own prompt**. Enter a working example or paste two inputs with the same expected answer. [Learn how the debugger isolates edits and checks a repair](docs/wiki/Input-debugger.md).
 
 ## Catch it in Swift Testing
 
@@ -93,8 +95,8 @@ In one local run, A returned explanatory sentences and passed **0 of 3** exact c
 
 | Start with | Take away |
 |---|---|
-| **Overview → Debug input** | [A failure you can shrink and check on another Mac](docs/wiki/Input-debugger.md). |
-| **Overview → Compare prompts** | [Two prompt versions, one editable recipe](docs/wiki/Prompt-comparison.md), and a Markdown summary that omits your text. |
+| **Overview → Tools → Debug input** | [A failure you can shrink and check on another Mac](docs/wiki/Input-debugger.md). |
+| **Overview → Tools → Compare prompts** | [Two prompt versions, one editable recipe](docs/wiki/Prompt-comparison.md), and a Markdown summary that omits your text. |
 | **Project discovery → Preview** | [A Swift literal with sample values](docs/wiki/Getting-started.md#inspect-an-xcode-project), ready to try locally. |
 | **Playground → Start from JSON** | [A copyable Swift type](docs/wiki/Getting-started.md#turn-json-into-swift) and editable fields for guided generation. |
 
@@ -149,7 +151,7 @@ Xcode 27+ is needed to build from source or run Mac App Intent tests. It is not 
 
 ## Run your first evaluation
 
-In the development build, open **Overview** and try a delivery correction. The offline example shows why
+In the development build, open **Overview → Tools → Delivery example**. The offline example shows why
 choosing Lyon fails after the customer changes the destination to Paris.
 Select **Try the correction** to preview the revised instruction, then **Create
 example suite** to open an editable copy. Select **Run** on **This Mac** to see
