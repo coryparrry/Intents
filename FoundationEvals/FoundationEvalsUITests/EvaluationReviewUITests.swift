@@ -708,6 +708,63 @@ final class EvaluationReviewUITests: XCTestCase {
         button.click()
     }
 
+    /// A correction must identify one repetition and keep the calibration set unchanged by default.
+    @MainActor func testCorrectionTargetsOneOfTwoRepeatedReplies() throws {
+        continueAfterFailure = false
+        let storage = try reviewStorage()
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let source = try seedUnavailableJudgeExample(in: storage)
+        let url = storage.appending(path: "Runs/\(source.runID).json")
+        var run = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var results = try XCTUnwrap(run["results"] as? [[String: Any]])
+        var second = try XCTUnwrap(results.first)
+        let sampleID = UUID().uuidString
+        second["id"] = sampleID
+        second["repetition"] = 2
+        second["response"] = "Second meeting reply"
+        results.append(second)
+        run["results"] = results
+        run["repetitions"] = 2
+        run["plannedSampleCount"] = 2
+        var assessments = try XCTUnwrap(run["assessments"] as? [[String: Any]])
+        var scores = try XCTUnwrap(assessments[0]["samples"] as? [[String: Any]])
+        var score = try XCTUnwrap(scores.first)
+        score["id"] = UUID().uuidString
+        score["sampleID"] = sampleID
+        scores.append(score)
+        assessments[0]["samples"] = scores
+        run["assessments"] = assessments
+        try JSONSerialization.data(withJSONObject: run).write(to: url, options: .atomic)
+
+        let app = application(storage: storage)
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        assertReviewFixture(in: app)
+        let latest = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Latest run:")).firstMatch
+        XCTAssertTrue(latest.waitForExistence(timeout: 5))
+        latest.click()
+        let jump = app.buttons["Jump to release checks"]
+        XCTAssertTrue(jump.waitForExistence(timeout: 5))
+        jump.click()
+        let menu = app.descendants(matching: .any)["Correct a judgment"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.click()
+        let item = app.menuItems["2. Meeting date · Reply 2"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.click()
+        XCTAssertTrue(app.sheets.staticTexts["Second meeting reply"].waitForExistence(timeout: 5))
+        let reason = app.sheets.textViews["Correction reason"]
+        reason.click()
+        reason.typeText("Only the second reply.")
+        app.sheets.buttons["Save correction"].click()
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 5))
+        let state = try currentReviewState(in: storage)
+        let corrections = try XCTUnwrap(state["humanCorrections"] as? [[String: Any]])
+        XCTAssertEqual(corrections.count, 1)
+        XCTAssertEqual(corrections.first?["sampleID"] as? String, sampleID)
+        XCTAssertEqual((state["reviewedJudgeExamples"] as? [[String: Any]])?.count, 1)
+    }
+
     /// The Tools menu remains available before and after the first saved run.
     @MainActor private func openOverviewTool(_ action: String, in app: XCUIApplication) {
         let menu = app.descendants(matching: .any)["Overview tools"].firstMatch

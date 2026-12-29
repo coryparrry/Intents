@@ -4,6 +4,63 @@ import Testing
 
 @MainActor
 struct JudgmentCorrectionPersistenceTests {
+    /// Contradictory human scores must stay out of both local corrections and calibration examples.
+    @Test func correctionScoresFollowRecordedThreshold() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        var fixture = makeFixture(store: store, promptVersion: EvaluationRunner.judgePromptVersion)
+        fixture.assessment.passingScore = 4
+        fixture.run.assessments = [fixture.assessment]
+        store.runs = [fixture.run]
+        let invalid: [(EvaluationResultStatus, Int?)] = [
+            (.passed, 3), (.failed, 4), (.failed, 0), (.passed, 5), (.unscored, 2), (.error, nil)
+        ]
+        for (status, score) in invalid {
+            #expect(throws: EvaluationStoreError.self) {
+                try store.markJudgmentIncorrect(
+                    runID: fixture.run.id, assessmentID: fixture.assessment.id,
+                    sampleID: fixture.run.results[0].id, correctedStatus: status, correctedScore: score,
+                    reason: "Contradictory correction", collectAsJudgeCheck: status == .passed
+                )
+            }
+        }
+        #expect(store.suiteLocalState.humanCorrections.isEmpty)
+        #expect(store.suiteLocalState.reviewedJudgeExamples.isEmpty)
+    }
+
+    /// Ambiguous identifiers or a changed selection must never redirect a correction to a different reply.
+    @Test(arguments: ["repeat", "verdict", "identity", "selection", "detached", "assessment"])
+    func correctionRequiresAnUnambiguousSelectedReply(change: String) throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        var fixture = makeFixture(store: store, promptVersion: EvaluationRunner.judgePromptVersion)
+        var judgments = [fixture.assessment]
+        switch change {
+        case "repeat": fixture.run.results.append(fixture.run.results[0])
+        case "verdict": judgments[0].samples.append(fixture.assessment.samples[0])
+        case "identity": judgments[0].runID = UUID()
+        case "selection":
+            var newer = fixture.assessment
+            newer.id = UUID()
+            judgments.append(newer)
+            fixture.run.selectedAssessmentID = newer.id
+        case "detached": fixture.run.results.removeAll()
+        default: judgments.append(fixture.assessment)
+        }
+        fixture.run.assessments = judgments
+        store.runs = [fixture.run]
+        #expect(throws: EvaluationStoreError.self) {
+            try store.markJudgmentIncorrect(
+                runID: fixture.run.id, assessmentID: fixture.assessment.id,
+                sampleID: fixture.assessment.samples[0].sampleID, correctedStatus: .failed, correctedScore: 2,
+                reason: "Do not apply to a stale selection", collectAsJudgeCheck: false
+            )
+        }
+        #expect(store.suiteLocalState.humanCorrections.isEmpty)
+    }
+
     @Test func failedCorrectionPersistenceRollsBackCorrectionAndReviewedExample() throws {
         let directory = temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
