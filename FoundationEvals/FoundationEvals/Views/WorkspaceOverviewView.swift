@@ -3,9 +3,9 @@ import SwiftUI
 struct WorkspaceOverviewView: View {
     @Bindable var store: EvaluationStore
     var tutorial: WorkspaceTutorial?
-    var singlePrompt: (() -> Void)?
-    var comparePrompts: (() -> Void)?
-    var debugInput: (() -> Void)?
+    var playground = PlaygroundSession()
+    @State private var checking = false
+    @State private var showingExample = false
     @Environment(DeveloperRunnerStore.self) private var runners
     @State private var savedSummaries: [SuiteOverviewSummary] = []
     @State private var loader = WorkspaceOverviewLoader()
@@ -54,29 +54,25 @@ struct WorkspaceOverviewView: View {
         let hasAnyRun = summaries.contains { $0.lastCheckedAt != nil }
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                header
-                if let tutorial, tutorial.showInvitation {
-                    TutorialInvitation(tutorial: tutorial)
-                }
+                header(hasHistory: hasAnyRun)
                 if let notice = store.migrationNotice {
                     WorkspaceNotice(.info, message: notice)
                 }
-                Group {
-                    if isLoaded, !hasAnyRun {
-                        HomeOnboarding(
-                            disabled: isBusy,
-                            showingTutorial: tutorial?.showInvitation == true,
-                            createExample: { createStarter($0 ? .correctedDestination : .firstCheck) },
-                            discover: { store.selection = .discovery },
-                            explore: singlePrompt ?? { store.selection = .playground },
-                            openSiri: { intentMode = "siri"; store.selection = .appIntentTesting },
-                            createStarter: createStarter
-                        )
-                    } else {
-                        HomeHero(summaries: summaries, total: records.count, isLoaded: isLoaded, compact: availableWidth < 720)
-                    }
+                if isLoaded, !hasAnyRun || checking {
+                    PromptCheckView(check: playground.check, store: store, busy: isBusy, compare: { recipe in
+                        playground.compareInvestigation(recipe)
+                        store.selection = .playground
+                    }, debug: { recipe in
+                        playground.investigate(recipe, side: .a)
+                        store.selection = .playground
+                    })
                 }
-                .transition(.blurReplace)
+                if let tutorial, tutorial.showInvitation {
+                    TutorialInvitation(tutorial: tutorial)
+                }
+                if !isLoaded || hasAnyRun {
+                    HomeHero(summaries: summaries, total: records.count, isLoaded: isLoaded, compact: availableWidth < 720)
+                }
                 gallery(summaries: summaries)
                 if hasAnyRun {
                     VStack(alignment: .leading, spacing: 10) {
@@ -112,6 +108,15 @@ struct WorkspaceOverviewView: View {
             attentionOnly = false
         }
         .onChange(of: scenePhase) { _, phase in if phase == .active { refresh += 1 } }
+        .sheet(isPresented: $showingExample) {
+            VStack(alignment: .leading, spacing: 16) {
+                HomeOnboarding(disabled: isBusy, createStarter: createStarter)
+                HStack {
+                    Spacer()
+                    Button("Done") { showingExample = false }.keyboardShortcut(.cancelAction)
+                }
+            }.padding(24).frame(width: 700)
+        }
         .sheet(isPresented: $isCreatingSuite) { NewSuiteView(store: store) }
     }
 
@@ -120,25 +125,23 @@ struct WorkspaceOverviewView: View {
         return "Overview · " + URL(filePath: repository.rootPath).lastPathComponent
     }
 
-    private var header: some View {
-        WorkspacePageHeader(
-            store.selectedProject.name,
-            eyebrow: eyebrow
-        ) {
-            if let debugInput {
-                let button = Button("Debug input", systemImage: "ant", action: debugInput)
-                    .controlSize(.large).fixedSize()
-                    .help("Explore a recorded failure or find the smallest edit that breaks your prompt")
-                if tutorial?.showInvitation == true { button } else { button.buttonStyle(.borderedProminent) }
+    /// Keep the direct check open on first use and let returning developers reveal it above their history.
+    private func header(hasHistory: Bool) -> some View {
+        WorkspacePageHeader(store.selectedProject.name, eyebrow: eyebrow) {
+            if hasHistory {
+                Button(checking ? "Hide check" : "Check a prompt", systemImage: checking ? "chevron.up" : "play") {
+                    checking.toggle()
+                }.disabled(playground.check.running)
             }
-            if let comparePrompts, availableWidth >= 715 {
-                Button("Compare prompts", systemImage: "rectangle.split.2x1", action: comparePrompts)
-                    .controlSize(.large).fixedSize()
-                    .help("Try two prompt versions against the same examples on this Mac")
-            } else if let comparePrompts {
-                Button("Compare prompts", systemImage: "rectangle.split.2x1", action: comparePrompts)
-                    .labelStyle(.iconOnly).controlSize(.large).help("Compare prompts")
-            }
+            Menu("Tools", systemImage: "ellipsis.circle") {
+                Button("Compare prompts", systemImage: "rectangle.split.2x1") { openPlayground(.versions) }
+                Button("Debug input", systemImage: "ant") { openPlayground(.debugger) }
+                Divider()
+                Button("Inspect a project", systemImage: "folder") { store.selection = .discovery }
+                Button("Test Siri", systemImage: "waveform") { intentMode = "siri"; store.selection = .appIntentTesting }
+                Divider()
+                Button("Delivery example", systemImage: "shippingbox") { showingExample = true }
+            }.fixedSize().accessibilityIdentifier("Overview tools")
             Button { isCreatingSuite = true } label: {
                 Label("New Suite", systemImage: "plus").labelStyle(.titleAndIcon)
             }
@@ -149,12 +152,19 @@ struct WorkspaceOverviewView: View {
         }
     }
 
+    /// Restore each Playground tool without replacing its inputs with an Overview experiment.
+    private func openPlayground(_ mode: PlaygroundSession.Mode) {
+        playground.mode = mode
+        store.selection = .playground
+    }
+
     /// Opens a new editable example without changing the current suite or starting a model request.
     private func createStarter(_ pack: EvaluationStarterPack) {
         do {
             try store.createSuite(name: pack.title, starter: pack)
+            showingExample = false
             store.selection = .suite
-        } catch { store.notice = error.localizedDescription }
+        } catch { showingExample = false; store.notice = error.localizedDescription }
     }
 
     /// A filtered empty gallery is conclusive only after the inventory is complete.

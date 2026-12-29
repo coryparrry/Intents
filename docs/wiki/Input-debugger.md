@@ -8,7 +8,7 @@ These features are in the development checkout. The published 1.8.0 installer pr
 
 ## Explore a recorded run
 
-For your own prompt, open **Tutorials** and search for **input edits**. To practise offline, use the refund example. In the development app, choose **Overview → Recorded example** to [walk through the saved replies](Getting-started.md#start-with-the-guided-example). Turn on **Add “R”** in the inspector, select **Compare prompts**, then choose **Postage**. **Overview → Debug input** always opens the regular debugger directly. During the tutorial, **Open full report** switches to the recorded investigation.
+For your own prompt, open **Tutorials** and search for **input edits**. To practise offline, use the refund example. In the development app, choose **Overview → Recorded example** to [walk through the saved replies](Getting-started.md#start-with-the-guided-example). Turn on **Add “R”** in the inspector, select **Compare prompts**, then choose **Postage**. **Overview → Tools → Debug input** always opens the regular debugger directly. During the tutorial, **Open full report** switches to the recorded investigation.
 
 Open `website/dist/examples/refund-replay.html` from the checkout. Follow the four steps or choose **Skip to report**. The **Tutorial** button reopens the guide from the full report. Personal HTML exports open the report directly. Verified exact checks with a reduced input, a separate check, instructions and a plain `{{input}}` template can also offer the guide.
 

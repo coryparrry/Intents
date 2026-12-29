@@ -1,0 +1,168 @@
+import Foundation
+import Testing
+@testable import FoundationEvals
+
+@MainActor
+struct PromptCheckTests {
+    /// Vary all three attempt outcomes independently. A mismatch is different from a missing reply.
+    @Test(arguments: 0..<27)
+    func combinations(code: Int) async throws {
+        let check = PromptCheck()
+        check.fillExample()
+        let fixture = check.input
+        let states = [code % 3, code / 3 % 3, code / 9]
+        let cursor = AsyncStream.makeStream(of: Int.self)
+        for state in states { cursor.continuation.yield(state) }
+        cursor.continuation.finish()
+        check.run { variant, prompt, recipe in
+            #expect(variant == fixture.recipe.a && prompt == fixture.example.input)
+            #expect(recipe.repetitions == 3 && recipe.temperature == nil && recipe.maxTokens == 256)
+            var iterator = cursor.stream.makeAsyncIterator()
+            switch await iterator.next() {
+            case 0: return "  \(fixture.example.expected)\n"
+            case 1: return "Paris."
+            case 2: throw BenchError("Test failure")
+            default: Issue.record("Extra request"); return ""
+            }
+        }
+        let job = try #require(check.task)
+        await job.value
+        let result = try #require(check.current)
+        #expect(!check.running && result.complete && result.attempts.count == 3)
+        #expect(result.matches == states.count { $0 == 0 })
+        #expect(result.errors == states.count { $0 == 2 })
+        #expect(result.varied == (states.contains(0) && states.contains(1)))
+        if result.errors > 0 { #expect(result.summary.contains("error")) }
+        if result.errors == 3 { #expect(result.summary == "3 errors") }
+    }
+
+    /// Only instruction edits retain comparable observations, including visually identical Unicode.
+    @Test(arguments: [true, false])
+    func compareAndEdit(editExpected: Bool) async throws {
+        let check = PromptCheck()
+        check.input = .init(instructions: "First", example: .init(input: "é", expected: "é"))
+        check.run { _, _, _ in "Miss" }
+        await check.task?.value
+        check.input.instructions = "Second"
+        #expect(check.current == nil)
+        #expect(check.comparison.a.instructions == "First")
+        #expect(check.comparison.b.instructions == "Second")
+        check.run { _, _, _ in "é" }
+        await check.task?.value
+        #expect(check.current?.matches == 3 && check.prior?.matches == 0)
+        #expect(check.comparison.a.instructions == "First")
+        if editExpected { check.input.example.expected = "e\u{301}" }
+        else { check.input.example.input = "e\u{301}" }
+        #expect(check.current == nil && check.prior == nil)
+        check.run { _, _, _ in "é" }
+        await check.task?.value
+        #expect(check.prior == nil)
+        #expect(check.comparison.a == check.comparison.b)
+    }
+
+    /// The explanation follows the shared scorer for composed text, surrounding space and punctuation.
+    @Test(arguments: ["Paris", "Paris.", " Par\nis ", "Pari", "Par\u{200B}is", "e\u{301}", "é", "👩‍💻🇫🇷", "", " \t"])
+    func differences(reply: String) {
+        for expected in ["Paris", "é", "👩‍💻🇫🇷", "Par is"] {
+            let input = PromptCheckInput(example: .init(input: "Q", expected: expected))
+            let matches = input.recipe.check.score(reply, expected: expected) == .passed
+            #expect((input.difference(in: reply) == nil) == matches)
+            if expected == "Paris", reply == "Paris." {
+                #expect(input.difference(in: reply) == "Extra text at character 6 starts with “.”.")
+            }
+            if expected == "Paris", reply.contains("\u{200B}") {
+                #expect(input.difference(in: reply)?.contains("U+200B") == true)
+            }
+        }
+    }
+
+    /// The first in-flight request deliberately ignores cancellation until after the second run.
+    @Test func stopAndRestart() async throws {
+        let check = PromptCheck()
+        check.fillExample()
+        let gate = AsyncStream.makeStream(of: CheckedContinuation<String, Never>.self)
+        check.run { _, _, _ in
+            await withCheckedContinuation { gate.continuation.yield($0) }
+        }
+        let old = try #require(check.task)
+        var wait = gate.stream.makeAsyncIterator()
+        let first = try #require(await wait.next())
+        first.resume(returning: "Paris")
+        let pending = try #require(await wait.next())
+        check.run { _, _, _ in Issue.record("Overlapping run"); return "" }
+        check.stop()
+        #expect(!check.running && check.current?.complete == false && check.current?.matches == 1)
+        check.run { _, _, _ in "Lyon" }
+        await check.task?.value
+        pending.resume(returning: "Paris")
+        gate.continuation.finish()
+        await old.value
+        #expect(check.current?.complete == true && check.current?.matches == 0 && check.prior == nil)
+        check.clear()
+        #expect(check.input == PromptCheckInput() && check.result == nil && check.previous == nil)
+    }
+
+    /// Refuse blank and oversized fields before scheduling requests or creating executable source.
+    @Test(arguments: ["", " \n\t", String(repeating: "é", count: 4097)])
+    func invalidFields(value: String) throws {
+        for row in [BenchRecipe.Example(input: value, expected: "A"), .init(input: "Q", expected: value)] {
+            let check = PromptCheck()
+            check.input.example = row
+            #expect(check.input.problem != nil)
+            check.run { _, _, _ in Issue.record("Invalid request"); return "" }
+            #expect(check.task == nil && check.result == nil)
+            #expect(throws: BenchError.self) { try check.input.recipe.swiftTest(.a) }
+        }
+    }
+
+    /// A text fixture containing source punctuation remains data through export and a real store reopen.
+    @Test func saveAndReopen() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EvaluationStore(supportDirectory: root)
+        let input = PromptCheckInput(instructions: "Just the city.\nNo punctuation.",
+                                     example: .init(input: "Send \"{{input}}\" to \\(Paris)", expected: "Paris"))
+        let source = try input.recipe.swiftTest(.a)
+        #expect(source.contains(BenchRecipe.literal(input.example.input)))
+        #expect(source.contains(BenchRecipe.literal(input.instructions)))
+        #expect(source.contains("1...3") && source.contains("maximumResponseTokens: 256"))
+        #expect(source.contains("import Testing") && !source.contains("IntentsTesting"))
+        let save = PromptCheckInput.Save(project: store.selectedProjectID, input: input)
+        try save.create(name: " Delivery ", in: store)
+        let reopened = EvaluationStore(supportDirectory: root)
+        #expect(reopened.suite.name == "Delivery" && reopened.runs.isEmpty)
+        #expect(reopened.suite.instructions == input.instructions)
+        #expect(reopened.suite.cases.first?.prompt == input.example.input)
+        #expect(reopened.suite.cases.first?.expected == input.example.expected)
+        #expect(reopened.suite.scoringMode == .exactMatch && reopened.suite.repetitions == 3)
+        #expect(!reopened.suite.modelConfiguration.temperatureEnabled)
+        #expect(reopened.suite.modelConfiguration.maximumResponseTokens == 256)
+        #expect(reopened.suite.modelConfiguration.provider == .onDevice)
+        _ = try store.createProject(name: "Other")
+        let original = store.suite
+        #expect(throws: EvaluationStoreError.self) { try save.create(name: "Wrong destination", in: store) }
+        #expect(store.suite == original)
+    }
+
+    /// Both destinations protect existing edits. Switching projects clears only window scratch work.
+    @Test func transferAndClear() {
+        let session = PlaygroundSession()
+        let check = session.check
+        check.fillExample()
+        check.input.instructions = "Edited"
+        let input = check.input
+        check.fillExample()
+        #expect(check.input == input)
+        session.bench.recipe.name = "My comparison"
+        session.compareInvestigation(check.comparison)
+        #expect(session.bench.recipe.name == "My comparison" && session.bench.pending == input.recipe)
+        session.bench.pending = nil
+        session.debugger.draft.recipe.a.instructions = "Keep me"
+        session.investigate(input.recipe, side: .a)
+        #expect(session.debugger.draft.recipe.a.instructions == "Keep me")
+        #expect(session.debugger.pending == .draft(DebuggerDraft(input.recipe)))
+        session.clear()
+        #expect(session.check !== check && session.check.input == PromptCheckInput())
+        #expect(!SidebarSelection.overview.allowsSuiteRunCommand && SidebarSelection.suite.allowsSuiteRunCommand)
+    }
+}

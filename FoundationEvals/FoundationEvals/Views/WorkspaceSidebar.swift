@@ -96,6 +96,9 @@ struct WorkspaceSidebar: View {
                 Label("App Intents", systemImage: "app.badge.checkmark")
                     .accessibilityIdentifier("Sidebar app intents")
                     .tag(WorkspaceDestination.appIntentTesting)
+            }
+
+            Section("Evaluation") {
                 Label("Review outputs", systemImage: "checklist")
                     .accessibilityIdentifier("Sidebar evaluations")
                     .tag(WorkspaceDestination.evaluations)

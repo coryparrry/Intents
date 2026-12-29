@@ -40,7 +40,18 @@ struct EntryPresentationTests {
         }
         let bounds = NSRect(x: 0, y: 0, width: dark ? 980 : 680, height: 660)
         let runners = DeveloperRunnerStore(evaluationStore: store, desktopID: UUID(), runnerSnapshots: { [] })
+        session.check.fillExample()
+        let attempts = AsyncStream.makeStream(of: String.self)
+        for value in ["Paris", "Paris.", "Paris"] { attempts.continuation.yield(value) }
+        attempts.continuation.finish()
+        session.check.run { _, _, _ in
+            var replies = attempts.stream.makeAsyncIterator()
+            return await replies.next() ?? ""
+        }
+        await session.check.task?.value
         let screens: [(String, AnyView)] = [
+            ("Check results", AnyView(WorkspaceOverviewView(store: store, tutorial: WorkspaceTutorial(),
+                                                            playground: session).environment(runners))),
             ("Overview", AnyView(WorkspaceOverviewView(store: store).environment(runners))),
             ("Prompt", AnyView(PlaygroundView(store: store, session: PlaygroundSession()))),
             ("Playground", AnyView(PlaygroundView(store: store, session: session))),
@@ -110,6 +121,56 @@ struct EntryPresentationTests {
         } else {
             #expect(store.suite == original)
             #expect(host.fittingSize.height > initialHeight)
+        }
+    }
+
+    /// Keep native split panes inside a real window while navigating from first use to the saved case.
+    @Test(arguments: [1_000, 1_180])
+    func workspaceBounds(width: Int) async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EvaluationStore(supportDirectory: root)
+        let tutorial = WorkspaceTutorial()
+        let control = EvaluationAppControl(store: store, isolatedStorage: root)
+        let host = NSHostingView(rootView: ContentView(store: store, control: control, tutorial: tutorial)
+            .environment(control.runners))
+        let bounds = NSRect(x: -20_000, y: -20_000, width: width, height: width == 1_000 ? 700 : 780)
+        let window = NSWindow(contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: width == 1_000 ? .aqua : .darkAqua)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.orderOut(nil); window.contentView = nil }
+        try #require(NSScreen.screens.allSatisfy { !$0.frame.intersects(window.frame) })
+        window.orderBack(nil)
+
+        /// Inspect AppKit's actual split view instead of relying on the outer SwiftUI frame.
+        func split(in view: NSView) -> NSSplitView? {
+            if let pane = view as? NSSplitView { return pane }
+            for child in view.subviews {
+                if let pane = split(in: child) { return pane }
+            }
+            return nil
+        }
+
+        for page in ["First check", "Saved case"] {
+            if page == "Saved case" {
+                tutorial.show(.firstTest, at: 2)
+                var draft = PlaygroundDraft()
+                draft.prompt = TutorialGuide.starter.prompt
+                try PlaygroundSaveRequest(project: store.selectedProjectID, input: draft)
+                    .save(in: store, model: .general, expected: TutorialGuide.starter.expected)
+                tutorial.savedTest(in: store.selectedSuiteID)
+            }
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(650))
+            window.displayIfNeeded()
+            let pane = try #require(split(in: host))
+            #expect(pane.bounds.height <= window.frame.height + 1)
+            #expect(window.frame.height < 900)
+            let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let png = try #require(bitmap.representation(using: .png, properties: [:]))
+            Attachment.record(png, named: "\(page)-\(width).png")
         }
     }
 }

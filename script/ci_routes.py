@@ -107,6 +107,7 @@ UI_APP_GROUPS = {
         "Views/MacCheckSheet.swift", "Stores/MacCheckSession.swift",
         "Views/InputDebuggerView.swift", "Views/DebuggerEditor.swift", "Views/DebuggerResults.swift", "Stores/DebuggerSession.swift",
         "Stores/PlaygroundSession.swift",
+        "Stores/PromptCheck.swift", "Views/PromptCheckView.swift",
         "Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift",
     )},
     "Views/DiscoveredPromptSheet.swift": {"review"},

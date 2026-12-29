@@ -16,9 +16,9 @@ struct ContentView: View {
     @State private var traceRunID: UUID?
 
     /// Creates the workspace view with shared app control and production state, constructing control when none is supplied.
-    init(store: EvaluationStore, control: EvaluationAppControl? = nil, tutorialDefaults: UserDefaults? = nil) {
+    init(store: EvaluationStore, control: EvaluationAppControl? = nil, tutorial: WorkspaceTutorial = WorkspaceTutorial()) {
         self.store = store
-        _tutorial = State(initialValue: WorkspaceTutorial(defaults: tutorialDefaults))
+        _tutorial = State(initialValue: tutorial)
         let control = control ?? EvaluationAppControl(store: store)
         _appControl = State(initialValue: control)
         _productionWorkspace = State(initialValue: control.production)
@@ -169,16 +169,8 @@ struct ContentView: View {
             if tutorial.showingTools {
                 WorkspaceTutorialView(tutorial: tutorial, canNavigate: playground.canLeaveForTutorialAction)
             } else {
-                WorkspaceOverviewView(store: store, tutorial: tutorial, singlePrompt: {
-                    playground.mode = .single
-                    store.selection = .playground
-                }, comparePrompts: {
-                    playground.mode = .versions
-                    store.selection = .playground
-                }, debugInput: {
-                    playground.mode = .debugger
-                    store.selection = .playground
-                })
+                WorkspaceOverviewView(store: store, tutorial: tutorial, playground: playground)
+                    .id(store.selectedProjectID)
             }
         case .discovery:
             ProjectDiscoveryView(model: discovery, store: store, playground: playground).id(store.selectedProjectID)

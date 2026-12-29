@@ -15,7 +15,7 @@ SETTINGS_TESTS = {
     "TelemetryPayloadFilterTests", "TelemetryDiagnosticsTests",
 }
 PLAYGROUND_TESTS = {"BenchSessionTests", "DebuggerSessionTests", "PlaygroundTests", "PlaygroundJSONTests",
-                    "TutorialTests", "EntryPresentationTests"}
+                    "TutorialTests", "EntryPresentationTests", "PromptCheckTests"}
 DEPENDENCIES = {
     **{path: PLAYGROUND_TESTS for path in (
         "Views/PlaygroundView.swift", "Views/PlaygroundBudget.swift", "Views/BenchView.swift",
@@ -24,6 +24,7 @@ DEPENDENCIES = {
         "Views/MacCheckSheet.swift", "Stores/MacCheckSession.swift",
         "Views/InputDebuggerView.swift", "Views/DebuggerEditor.swift", "Views/DebuggerResults.swift", "Stores/DebuggerSession.swift",
         "Stores/PlaygroundSession.swift",
+        "Stores/PromptCheck.swift", "Views/PromptCheckView.swift",
         "Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift",
     )},
     **{path: PLAYGROUND_TESTS | {"ProjectDiscoveryTests", "SwiftPromptTests"} for path in (
