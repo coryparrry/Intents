@@ -4,6 +4,26 @@ import Testing
 
 @MainActor
 struct PromptToolWorkflowTests {
+    /// Compare against the same unbadged view in this render, without depending on OS-specific pixel baselines.
+    @Test(arguments: [false, true])
+    func generationErrorHasNoVerdictBadge(_ error: Bool) throws {
+        var result = PromptToolResult([], reply: error ? nil : "Rome", error: error ? "Unavailable" : nil,
+            input: PromptCheckInput(), fixtures: PromptFixtures(enabled: [.photos], required: .photos))
+        try #require(result.passed == false)
+        let actual = try toolOutputPixels(result)
+        result.passed = nil
+        let unbadged = try toolOutputPixels(result)
+        let badgeHidden = actual == unbadged
+        #expect(badgeHidden == error)
+    }
+
+    /// Render the production output including the tool count, symbol and reply or generation error.
+    private func toolOutputPixels(_ result: PromptToolResult) throws -> Data {
+        let renderer = ImageRenderer(content: PromptToolOutput(result: result).frame(width: 420))
+        let image = try #require(renderer.cgImage)
+        return try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+    }
+
     /// A good reply cannot hide a missing call. Exercise both orders and mixed outcomes on each side.
     @Test(arguments: BenchRecipe.Check.allCases)
     func requiredCallsInComparison(_ check: BenchRecipe.Check) async throws {
