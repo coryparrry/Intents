@@ -1,0 +1,8 @@
+# Requirements for 2026-12-31-release-stability
+
+Codex, same revision as [intent](intent.md) and [plan](plan.md). Request paraphrase and scope are in the intent. Apply AGENTS.md, REVIEW.md, docs/contributing.md, docs/releasing.md and docs/DOCUMENT_SUITE_QUALITY.md at 7613c99c9.
+
+1. A comparison with a required tool must count a missing or wrong call as a failed trial even when the reply is correct. Keep generation errors distinct. Preserve review-only replies for inspection when the tool check passes. Show the combined result consistently on rows and totals. For debugger and fixed Mac pairs keep the original answer algorithm and explicitly identify separate required-tool failures in the summary, with row-level tool checks. Never treat a tool miss as a provider error or change the actual reply.
+2. Enforce the 500 model request ceiling for selected conversations including setup turns as well as entire batches before consent or execution. A smaller valid selection remains usable. Preserve live opt-in, stop behavior and temporary storage.
+3. Identify successful AI rubric assessments as advisory in the Mac report, baseline confirmation and release guidance, including reassessments. Use the displayed scoring mode. Keep disputes, incomplete results, failures and human annotations visible and deterministic text verdicts unchanged. Do not rescore, override release policy or claim model qualification.
+4. Record available local evidence, outstanding checks and hold conditions independently. No live model quality claim follows from fixture tests or a local build. No open design decisions.
