@@ -2,6 +2,10 @@
 from pathlib import Path
 views=Path('FoundationEvals/FoundationEvals/Views')
 checks={
+'PlaygroundView': '.playground(session.draft, through:',
+'ConversationConfigurationEditor': '.setupTurn(',
+'PromptToolsView': 'check.applyPicker(',
+'RunDetailView': 'model: modelConfiguration',
 'ConversationTraceSection': 'earlier:',
 'SiriStudio/SiriStudioInspector':'earlier:',
 'SuiteRunControls':'labelStyle(.iconOnly)\n                .disabled(runners.isBusy(for: store))',

@@ -32,7 +32,7 @@ struct JudgeExampleEnrollmentTests {
     }
 
     /// A note may survive incomplete evidence, but enrollment must fail atomically.
-    @Test(arguments: ["mode", "missing", "stale", "corrupt", "threshold", "cases"])
+    @Test(arguments: ["mode", "missing", "stale", "corrupt", "threshold", "cases", "rubric", "prompt", "expected"])
     func invalidCalibrationSource(_ defect: String) throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -42,6 +42,9 @@ struct JudgeExampleEnrollmentTests {
         case "mode": run.assessments?[0].scoringContract?.scoringMode = .exactMatch
         case "missing": run.subjectEvidence = nil
         case "stale": run.assessments?[0].subjectEvidenceDigest = "old"
+        case "rubric": run.assessments?[0].rubric += "Different"
+        case "prompt": run.results[0].prompt += "Edited"
+        case "expected": run.results[0].expected += "Edited"
         case "cases": run.assessments?[0].scoringContract?.casesDigest = "changed"
         case "threshold": run.assessments?[0].scoringContract?.judgePassingScore = 1
         default: run.subjectEvidence?.instructions += "Changed"

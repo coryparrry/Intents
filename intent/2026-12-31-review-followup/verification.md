@@ -51,3 +51,7 @@ The following records contain the delegated independent non-author decisions, ex
 - [Release stabilization](../2026-12-31-release-stability/verification.md)
 - [Siri recovery](../2026-12-31-siri-recovery/verification.md)
 - [Review controls](../2026-12-31-review-controls/verification.md)
+
+## Additional gate and review findings
+
+At 13:39 UTC independent reviewer /root/followup_review held eedb45d17..c4d448edd for the rubric, prompt and expected answer mismatch, loss of recorded generation settings, missing final-turn exact answers and #232 and #233 in the top-level comment. No additional privacy findings. The linked paired answer ticket #234 is covered by pairedPreviewAnswer. /root/linked_plan independently accepted all three revised planning files at 53284c123ac8ff87b63e97d05138bd20fc7dc77a against c4d448edd0c9c5439030a1ac5b2ff5f43991b211 at 2026-12-31 13:39:15 UTC under delegated authority. Retain settings on unchanged Continue and Cancel. Explicit replacement must clear identical inputs too.
