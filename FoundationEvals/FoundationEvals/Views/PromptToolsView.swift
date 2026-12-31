@@ -143,7 +143,7 @@ struct PromptToolOutput: View {
             HStack {
                 Text("Tool calls · \(result.traces.count)").font(.headline)
                 Spacer()
-                if let passed = result.passed {
+                if result.error == nil, result.reply != nil, let passed = result.passed {
                     Label(passed ? "Match" : "Miss", systemImage: passed ? "checkmark.circle" : "xmark.circle")
                 }
             }
