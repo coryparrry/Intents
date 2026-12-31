@@ -20,33 +20,24 @@ struct TutorialInvitation: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "book.pages").font(.title2).foregroundStyle(.tint).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(tutorial.bookmark?.guide.title ?? "Run your first test")
-                    .font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                if let saved = tutorial.bookmark {
-                    Text("Step \(saved.index + 1) of \(saved.guide.steps.count) · \(saved.step.action)")
-                } else {
-                    Text("Try a prompt, save the answer you expect and check a real reply.")
-                }
-                HStack(spacing: 16) {
-                    Button("All tutorials") { tutorial.open(.tools) }
-                    if tutorial.lesson != nil {
-                        Button(tutorial.canResume ? "Resume example" : "Recorded example") { tutorial.open(.walkthrough) }
-                            .help("Inspect a refund failure without running a model")
-                    }
-                }.buttonStyle(.bordered).controlSize(.small)
-            }
-            Spacer(minLength: 0)
+            Image(systemName: "book").foregroundStyle(.secondary).accessibilityHidden(true)
             Button(tutorial.bookmark == nil ? "Start tutorial" : "Resume tutorial") {
                 tutorial.open(tutorial.bookmark == nil ? .start(.firstTest) : .resume)
             }
-            .buttonStyle(.borderedProminent).controlSize(.large).fixedSize()
+            if let saved = tutorial.bookmark {
+                Text("Step \(saved.index + 1) · \(saved.step.action)")
+                    .foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if tutorial.lesson != nil {
+                Button(tutorial.canResume ? "Resume example" : "Recorded example") { tutorial.open(.walkthrough) }
+                    .help("Inspect a refund failure without running a model")
+            }
             Button("Hide tutorial invitation", systemImage: "xmark") { tutorial.hideInvitation() }
-                .labelStyle(.iconOnly).buttonStyle(.borderless)
-                .help("Hide this invitation. Reopen Tutorials from the sidebar or Help.")
+                .labelStyle(.iconOnly).help("Hide this invitation. Reopen Tutorials from the sidebar or Help.")
         }
-        .padding(16).workspaceSurface()
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 4)
     }
 }
 

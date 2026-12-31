@@ -17,7 +17,7 @@ extension EvaluationRunner {
         var cost: EvaluationCost? = nil
     }
 
-    static let judgePromptVersion = "rubric-v13-document-question-context"
+    static let judgePromptVersion = "rubric-v14-document-candidate-quotes"
 
     static let judgeInstructions = """
         Evaluate the candidate response against each numbered rubric requirement.

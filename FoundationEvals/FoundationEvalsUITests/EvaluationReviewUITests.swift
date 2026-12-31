@@ -617,7 +617,9 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
         XCTAssertEqual(draft.value as? String, original)
         overview.click()
-        XCTAssertFalse(app.buttons["Start tutorial"].exists)
+        XCTAssertTrue(app.buttons["Start tutorial"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Recorded example"].exists)
+        XCTAssertFalse(app.buttons["Resume example"].exists)
         XCTAssertFalse(app.buttons["Resume tutorial"].exists)
     }
 
@@ -921,7 +923,7 @@ final class EvaluationReviewUITests: XCTestCase {
         ]
         let casesDigest = SHA256.hash(data: try JSONSerialization.data(withJSONObject: [scoringCase], options: .sortedKeys))
             .map { String(format: "%02x", $0) }.joined()
-        let promptVersion = "rubric-v13-document-question-context"
+        let promptVersion = "rubric-v14-document-candidate-quotes"
         let assessmentID = UUID().uuidString
         let judge: [String: Any] = ["mode": "sameModel", "connectionName": "Synthetic UI judge",
                                   "requestedModelID": "fixture", "reportedModelID": "fixture", "providerOrder": []]

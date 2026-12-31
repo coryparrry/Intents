@@ -108,8 +108,30 @@ struct EvaluationDocumentJudgeIsolationTests {
         export.criterionIndex = 1
         export.criterion = "States that read-only users may export reports."
         #expect(EvaluationRunner.documentEvidenceIssue([export, modify], response: omitted) != nil)
+        export.rationale = "“cannot modify reports” describes their access."
+        #expect(EvaluationRunner.documentEvidenceIssue([export, modify], response: omitted) != nil)
         export.rationale = "“They can export reports” grants permission."
+        var concise = modify
+        concise.rationale = "“cannot modify them” denies editing."
+        #expect(EvaluationRunner.documentEvidenceIssue([export, concise], response: "They can export reports but cannot modify them.") == nil)
         #expect(EvaluationRunner.documentEvidenceIssue([export, modify], response: omitted + " They can export reports.") == nil)
+    }
+
+    /// Reject two independent high scores that both cite the one fact in the holdout omission.
+    @Test func repeatedEvidenceCannotPassAggregation() async throws {
+        var suite = DocumentTestFixture.suite()
+        suite.cases[0].criteriaOverride = ["States that read-only users may export reports.",
+                                           "States that read-only users cannot modify reports."]
+        let value = suite.cases[0]
+        let model = DocumentJudgeFixtureModel(executorConfiguration: .init(id: UUID(), failSecond: false,
+            rationale: "“Read-only users cannot modify reports.”", secondScore: 4))
+        let outcome = await EvaluationRunner().score(response: "Read-only users cannot modify reports.",
+            evaluationCase: value, effectivePrompt: "Can read-only users export reports and modify them?",
+            suite: suite, runID: UUID(), images: [], model: model, contextSize: 32_768,
+            modelName: "Fixture", externalJudge: nil, toolEvidence: nil, tokenCounter: DocumentJudgeFixtureTokenCounter())
+        #expect(outcome.trace?.checks?.map(\.score) == [4, 4])
+        #expect(outcome.status == .unscored && outcome.score == nil)
+        #expect(outcome.trace?.validationError != nil)
     }
 
     /// An invented quote cannot turn a missing permission into a pass, but a quoted paraphrase can pass.
@@ -156,7 +178,12 @@ private actor DocumentJudgeFixtureCalls {
 }
 private struct DocumentJudgeFixtureModel: LanguageModel {
     typealias Executor = DocumentJudgeFixtureExecutor
-    struct Configuration: Hashable, Sendable { var id: UUID; var failSecond: Bool; var rationale = "“Members cannot export” is explicit." }
+    struct Configuration: Hashable, Sendable {
+        var id: UUID
+        var failSecond: Bool
+        var rationale = "“Members cannot export” is explicit."
+        var secondScore = 2
+    }
     var executorConfiguration: Configuration
     var capabilities: LanguageModelCapabilities { .init([.guidedGeneration]) }
 }
@@ -173,7 +200,7 @@ private struct DocumentJudgeFixtureExecutor: LanguageModelExecutor {
                  streamingInto channel: LanguageModelExecutorGenerationChannel) async throws {
         let index = await DocumentJudgeFixtureCalls.shared.next(configuration.id)
         if index > 0, configuration.failSecond { throw CocoaError(.fileReadUnknown) }
-        let score = index == 0 ? 4 : 2
+        let score = index == 0 ? 4 : configuration.secondScore
         let content = "{\"requirement1\":{\"rationale\":\"\(configuration.rationale)\",\"score\":\(score)}}"
         await channel.send(.response(action: .appendText(content, tokenCount: 8)))
     }

@@ -103,53 +103,62 @@ struct ContentView: View {
             WorkspaceSidebar(store: store, tutorial: tutorial)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
         } detail: {
-            VStack(spacing: 0) {
-                if tutorial.blocked && (discovery.scanning || !playground.canLeaveForTutorialAction) {
-                    HStack {
-                        Text(discovery.scanning
-                             ? "Wait for Project discovery to finish scanning before opening Tutorials."
-                             : "Finish or stop your Playground task before opening Tutorials.")
-                        Spacer()
-                        Button("Dismiss") { tutorial.blocked = false }
-                    }.padding()
-                }
-                GeometryReader { geometry in
-                    ZStack(alignment: .topLeading) { detail }
-                        .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
-                        .workspacePageTransition(value: WorkspacePageLocation(
-                            selection: store.selection, suiteID: store.selectedSuiteID
-                        ))
-                }
-                .scrollEdgeEffectStyle(.soft, for: .top)
-                .scrollEdgeEffectStyle(.hard, for: .bottom)
-                if let active = tutorial.active, store.selection != .playground {
-                    TutorialDirection(tutorial: tutorial, active: active, step: active.step)
-                        .padding(.horizontal, WorkspaceStyle.pagePadding)
-                        .padding(.top, 6).padding(.bottom, 12)
-                        .frame(maxWidth: WorkspaceStyle.readableWidth)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .layoutPriority(1)
-                        .padding(.bottom, showsWorkspaceStatus ? 66 : 0)
-                }
+            // Keep wrapped directions out of AppKit's minimum split-view height calculation.
+            // The detail column proposes its real viewport after accounting for the toolbar.
+            GeometryReader { viewport in
+                workspaceDetail
+                    .frame(width: viewport.size.width, height: viewport.size.height, alignment: .top)
             }
-            .safeAreaPadding(.bottom, showsWorkspaceStatus && (tutorial.active == nil || store.selection == .playground) ? 66 : 0)
-            .overlay(alignment: .bottom) {
-                if showsWorkspaceStatus {
-                    WorkbenchStatusBar(store: store)
-                        .glassEffect(.regular, in: .capsule)
-                        .padding(.horizontal, 28).padding(.bottom, 14)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("Workspace status")
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+        }
+    }
+
+    private var workspaceDetail: some View {
+        VStack(spacing: 0) {
+            if tutorial.blocked && (discovery.scanning || !playground.canLeaveForTutorialAction) {
+                HStack {
+                    Text(discovery.scanning
+                         ? "Wait for Project discovery to finish scanning before opening Tutorials."
+                         : "Finish or stop your Playground task before opening Tutorials.")
+                    Spacer()
+                    Button("Dismiss") { tutorial.blocked = false }
+                }.padding()
             }
-            .animation(reduceMotion ? nil : WorkspaceStyle.stateMotion, value: showsWorkspaceStatus)
-            .background {
-                WorkspaceStyle.detailBackground
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+            GeometryReader { geometry in
+                ZStack(alignment: .topLeading) { detail }
+                    .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+                    .workspacePageTransition(value: WorkspacePageLocation(
+                        selection: store.selection, suiteID: store.selectedSuiteID
+                    ))
             }
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .scrollEdgeEffectStyle(.hard, for: .bottom)
+            if let active = tutorial.active, store.selection != .playground {
+                TutorialDirection(tutorial: tutorial, active: active, step: active.step)
+                    .padding(.horizontal, WorkspaceStyle.pagePadding)
+                    .padding(.top, 6).padding(.bottom, 12)
+                    .frame(maxWidth: WorkspaceStyle.readableWidth)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+                    .padding(.bottom, showsWorkspaceStatus ? 66 : 0)
+            }
+        }
+        .safeAreaPadding(.bottom, showsWorkspaceStatus && (tutorial.active == nil || store.selection == .playground) ? 66 : 0)
+        .overlay(alignment: .bottom) {
+            if showsWorkspaceStatus {
+                WorkbenchStatusBar(store: store)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.horizontal, 28).padding(.bottom, 14)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("Workspace status")
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? nil : WorkspaceStyle.stateMotion, value: showsWorkspaceStatus)
+        .background {
+            WorkspaceStyle.detailBackground
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 

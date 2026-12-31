@@ -160,7 +160,7 @@ final class WorkspaceTutorial {
         let saved = defaults?.string(forKey: Self.preference)
         step = saved.flatMap(Step.init(rawValue:)) ?? .original
         invited = lesson != nil && saved != Self.dismissed
-        invitationHidden = saved == Self.dismissed || defaults?.bool(forKey: "Intents.hideTutorialInvitation") == true
+        invitationHidden = defaults?.bool(forKey: "Intents.hideTutorialInvitation") == true
         if let entry = defaults?.dictionary(forKey: Self.bookmarkKey) as? [String: Int],
            entry.count == 1, let (id, index) = entry.first,
            let guide = TutorialGuide.all.first(where: { $0.id == id }) {
@@ -263,10 +263,9 @@ final class WorkspaceTutorial {
         if invited { defaults?.set(step.rawValue, forKey: Self.preference) }
     }
 
-    /// Hide the first-run invitation, keeping manual replay available from Help and the sidebar.
+    /// Finish only the recording. The first-test invitation has its own dismissal preference.
     func finish() {
         pause()
-        hideInvitation()
         invited = false
         step = .original
         defaults?.set(Self.dismissed, forKey: Self.preference)

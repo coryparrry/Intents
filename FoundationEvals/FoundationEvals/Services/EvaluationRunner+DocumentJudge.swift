@@ -10,7 +10,8 @@ extension EvaluationRunner {
 
         First identify the candidate's assertion about the required fact. Quote its words
         in your rationale. For every score of 3 or 4, enclose the verbatim supporting
-        passage in double quotation marks. A quote must answer this specific requirement.
+        passage in double quotation marks. Quote only the words answering this specific
+        requirement. Give each requirement its own non-overlapping passage.
         If the passage is missing, score at most 2. Reference words are not candidate words. Resolve ordinary
         pronouns, singular/plural role names, negation, and ellipsis by meaning.
         Read a concise answer as a reply to the original question: it inherits the
@@ -48,15 +49,21 @@ extension EvaluationRunner {
     nonisolated static func documentEvidenceIssue(
         _ checks: [EvaluationJudgeCriterionTrace], response: String
     ) -> String? {
+        var used: [Range<String.Index>] = []
         for check in checks where check.score >= EvaluationSuite.judgePassingScore {
             let quotes = check.rationale.matches(of: #/“([^”]+)”|"([^"]+)"/#)
-            guard quotes.contains(where: { match in
-                guard let text = match.1 ?? match.2 else { return false }
+            let passages = quotes.compactMap { match -> Range<String.Index>? in
+                guard let text = match.1 ?? match.2 else { return nil }
                 let excerpt = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                return excerpt.contains(where: { $0.isLetter || $0.isNumber }) && response.contains(excerpt)
-            }) else {
-                return "Requirement \(check.criterionIndex) needs a supporting quotation from the answer. Review it manually."
+                guard excerpt.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
+                return response.range(of: excerpt)
             }
+            guard let passage = passages.first(where: { candidate in
+                !used.contains { $0.overlaps(candidate) }
+            }) else {
+                return "Requirement \(check.criterionIndex) needs its own quotation from the answer. Review it manually."
+            }
+            used.append(passage)
         }
         return nil
     }
@@ -120,6 +127,15 @@ extension EvaluationRunner {
             }
         }
         let judgment = EvaluationJudge.aggregate(checks: checks)
+        let semanticChecks = checks.filter { judged.contains($0.criterionIndex) }
+        if judgment.score >= EvaluationSuite.judgePassingScore,
+           let issue = Self.documentEvidenceIssue(semanticChecks, response: response) {
+            return JudgeOutcome(status: .unscored, rationale: issue, durationMilliseconds: duration, usage: usage,
+                errorCategory: "documentEvidence", errorMessage: issue,
+                trace: EvaluationJudgeTrace(instructions: Self.documentJudgeInstructions,
+                    prompt: attempts.last?.prompt ?? "", rawResponse: attempts.last?.rawResponse, checks: checks,
+                    validationError: issue, attempts: attempts, judgedCriterionIndexes: judged), identity: identity)
+        }
         return JudgeOutcome(status: judgment.score >= EvaluationSuite.judgePassingScore ? .passed : .failed,
             score: judgment.score, rationale: judgment.rationale, durationMilliseconds: duration, usage: usage,
             reasoningText: reasoning.isEmpty ? nil : reasoning.joined(separator: "\n\n"),
