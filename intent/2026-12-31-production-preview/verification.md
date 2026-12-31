@@ -61,3 +61,23 @@ xcrun xcresulttool export attachments --path "$D/detail-full.xcresult" --output-
 ```
 
 Both targets built. Native suite passed 1,261 with six opt-in skips and zero failures. The captured fixture and three opaque cases passed. Rechecked the mounted preview, external and incompatible native control capture, 19/19 source connections, 319/319 changed functions and 3,200/3,200 production functions. Script inputs are unchanged from the successful run above. No live external data.
+
+## Verification before push
+
+At 2026-12-31 15:27:18 UTC /root/production_review independently closed the three specific findings at 554ed04c8c36485e93465c56188d8ca124cfefb2. Checked the context fallback, captured trace separation, control identity and both read completion paths. No change to the checkpointed tests. Rebuilt a local arm64 Release candidate at this exact revision. The ad hoc signature and embedded source checks passed. Explicit modules and debug symbols were disabled for local disk constraints. Workspace defaults are 1.0 build 1. This is not signed for distribution.
+
+```sh
+nice -n 15 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Release -destination 'platform=macOS' -derivedDataPath "$D/Build" -clonedSourcePackagesDirPath "$PACKAGES" -disableAutomaticPackageResolution -skipPackageUpdates CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= COMPILER_INDEX_STORE_ENABLE=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO CLANG_ENABLE_EXPLICIT_MODULES=NO GCC_GENERATE_DEBUGGING_SYMBOLS=NO DEBUG_INFORMATION_FORMAT= ARCHS=arm64 FOUNDATION_EVALS_SOURCE_COMMIT=554ed04c8c36485e93465c56188d8ca124cfefb2 build
+app="$D/Build/Build/Products/Release/Intents.app"
+codesign --verify --deep --strict "$app"
+test "$(plutil -extract FoundationEvalsSourceCommit raw "$app/Contents/Info.plist")" = 554ed04c8c36485e93465c56188d8ca124cfefb2
+test ! -e "$app/Contents/PlugIns/FoundationEvalsTests.xctest"
+lipo -archs "$app/Contents/MacOS/FoundationEvals"
+dest="dist/Intents Candidate 554ed04c8.app"
+test ! -e "$dest"
+ditto "$app" "$dest"
+codesign --verify --strict --deep "$dest"
+plutil -extract FoundationEvalsSourceCommit raw "$dest/Contents/Info.plist"
+```
+
+Fetched the stacked target d3f1cf535, main 5cdc34742 and previous head 261ed6f88. The [full selection](coverage.json) reproduces for the combined diff. The actual draft PR metadata passed with 21 curated entries. Local UI interaction remains excluded by direction. Verify the new allocation, job results and feedback at the pushed SHA on [PR 235](https://github.com/coryparrry/Intents/pull/235). Keep it unmerged. Parent PR 215 review and CI, document scoring quality, real private data and device checks, upgrade qualification, distribution and human approvals remain separate.
