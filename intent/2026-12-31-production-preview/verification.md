@@ -81,3 +81,7 @@ plutil -extract FoundationEvalsSourceCommit raw "$dest/Contents/Info.plist"
 ```
 
 Fetched the stacked target d3f1cf535, main 5cdc34742 and previous head 261ed6f88. The [full selection](coverage.json) reproduces for the combined diff. The actual draft PR metadata passed with 21 curated entries. Local UI interaction remains excluded by direction. Verify the new allocation, job results and feedback at the pushed SHA on [PR 235](https://github.com/coryparrry/Intents/pull/235). Keep it unmerged. Parent PR 215 review and CI, document scoring quality, real private data and device checks, upgrade qualification, distribution and human approvals remain separate.
+
+## External notice follow-up
+
+The updated #235 review on a431c777a confirmed the blocked actions were repaired and identified a remaining disclosure gap within #236. The accepted spec requires a clear text-only limitation. The result action depended on nonempty input data and the initial picker did not receive the notice. Before editing the views, python3 intent/2026-12-31-production-preview/check_notice.py found four missing connections out of six. Recheck the same paths, mount the plain external row and initial picker, and re-run native and hosted tests. No worker or access changes.
