@@ -85,10 +85,19 @@ enum LivePromptTools {
             if from > cursor { lines.append("Free \(cursor.formatted()) – \(from.formatted())") }
             lines.append("Busy \(max(start, from).formatted()) – \(min(end, to).formatted()) · \(title)")
             cursor = max(cursor, to)
-            if lines.count >= 10 { break }
+            if lines.count > 10 { break }
         }
         if cursor < end { lines.append("Free \(cursor.formatted()) – \(end.formatted())") }
-        return results(lines)
+        let full = lines.joined(separator: "\n")
+        guard lines.count > 10 || full.utf8.count > 2048 else { return full }
+        // Preserve complete intervals. Never imply the remaining time was checked.
+        var partial = ["Agenda truncated. Check Calendar for remaining events."]
+        for line in lines.prefix(9) {
+            guard partial.joined(separator: "\n").utf8.count + 1 + line.utf8.count <= 2048 else { break }
+            partial.append(line)
+        }
+        if partial.last?.hasPrefix("Free ") == true { partial.removeLast() }
+        return partial.joined(separator: "\n")
     }
 
     /// Search open reminders and treat date-only reminders as due at the end of their day.

@@ -39,8 +39,9 @@ struct RunReportPresentation {
     var nextStep: String {
         if let corrections, !corrections.byReply.isEmpty {
             let instruction = "Choose Corrected below to see the human review. Counts use automated scores."
-            if (run.cancelled || run.results.count < run.plannedResultCount), let dispute = corrections.disputeHeadline {
-                return "\(dispute). \(instruction)"
+            if run.cancelled || run.results.count < run.plannedResultCount {
+                let dispute = corrections.disputeHeadline.map { "\($0). " } ?? ""
+                return "\(dispute)\(instruction) Then start a new run to complete the check."
             }
             return rubricAdvice.map { "\(instruction) \($0)" } ?? instruction
         }

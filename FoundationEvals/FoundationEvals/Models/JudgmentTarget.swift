@@ -19,6 +19,11 @@ struct JudgmentTarget: Identifiable {
     let passingScore: Int
     let reply: EvaluationSampleResult
     let judgment: EvaluationSampleAssessment
+    let instructions: String
+    let scoring: ScoringMode
+    private let contract: EvaluationScoringContract?
+    private let evidence: EvaluationSubjectEvidenceSnapshot?
+    private let assessedDigest: String?
     let position: Int
 
     var id: UUID { reply.id }
@@ -37,7 +42,10 @@ struct JudgmentTarget: Identifiable {
             guard let sample = scores[result.id] else { return nil }
             return Self(projectID: projectID, suiteID: run.suiteID, runID: run.id,
                         assessmentID: assessment.id, promptVersion: assessment.promptVersion,
-                        passingScore: assessment.passingScore, reply: result, judgment: sample, position: index + 1)
+                        passingScore: assessment.passingScore, reply: result, judgment: sample,
+                        instructions: run.instructions, scoring: assessment.scoringContract?.scoringMode ?? run.scoringMode,
+                        contract: assessment.scoringContract, evidence: run.subjectEvidence,
+                        assessedDigest: assessment.subjectEvidenceDigest, position: index + 1)
         }
     }
 
@@ -46,6 +54,12 @@ struct JudgmentTarget: Identifiable {
         guard run.suiteID == store.selectedSuiteID,
               store.runs.count(where: { $0.id == run.id }) == 1 else { return nil }
         return choices(in: run, projectID: store.selectedProjectID).first { $0.id == id }
+    }
+
+    /// Preview the selected reply with its recorded request and visible conversation history.
+    var toolSource: PromptToolSource {
+        .recorded(reply.prompt, effective: reply.effectivePrompt, instructions: instructions, scoring: scoring,
+                  expected: reply.expected, earlier: reply.featureTrace?.conversation?.finalToolSetup ?? [])
     }
 
     /// A human can omit the score. When supplied it must agree with the assessment's own threshold.
@@ -68,6 +82,8 @@ struct JudgmentTarget: Identifiable {
             && reply.response.utf8.elementsEqual(current.reply.response.utf8)
             && judgment.status == current.judgment.status && judgment.score == current.judgment.score
             && judgment.rationale.map { Data($0.utf8) } == current.judgment.rationale.map { Data($0.utf8) }
+            && contract == current.contract && assessedDigest == current.assessedDigest
+            && evidence?.digest == current.evidence?.digest && instructions.utf8.elementsEqual(current.instructions.utf8)
             && passingScore == current.passingScore && promptVersion == current.promptVersion
     }
 
@@ -100,6 +116,17 @@ struct JudgmentTarget: Identifiable {
         }
         guard promptVersion == EvaluationRunner.judgePromptVersion else {
             return "Only an assessment using the current judge prompt can become a known-good judge check."
+        }
+        guard let contract, contract.scoringMode == .modelJudge,
+              contract.judgePromptVersion == promptVersion, contract.judgePassingScore == passingScore,
+              let evidence, evidence.hasValidDigest, assessedDigest == evidence.digest,
+              evidence.instructions.utf8.elementsEqual(instructions.utf8),
+              let reconstructed = try? EvaluationScoringContract(scoringMode: .modelJudge,
+                  rubricCriteria: contract.rubricCriteria, judgePromptVersion: promptVersion,
+                  judgePassingScore: passingScore, cases: evidence.cases),
+              reconstructed == contract,
+              evidence.cases.contains(where: { $0.id == reply.caseID }) else {
+            return "Choose a current AI rubric assessment with matching saved evidence before adding a judge check."
         }
         return retained?.correctionIssue(for: status)
     }

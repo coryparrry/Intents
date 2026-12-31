@@ -19,7 +19,7 @@ struct SuiteRunToolbar: ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             PromptToolAction(.editor(store), features: $store.draftSuite.features)
                 .labelStyle(.iconOnly)
-                .disabled(store.isRunning || store.isReassessing || store.isProcessingFiles)
+                .disabled(runners.isBusy(for: store))
         }
         ToolbarItem(placement: .primaryAction) {
             SuiteRunDestinationButton(

@@ -4,6 +4,7 @@ import SwiftUI
 /// revisions stream into a preview the user explicitly keeps or discards.
 struct PromptQuickActionsSection: View {
     @Binding var prompt: String
+    let previewSource: (String) -> PromptToolSource
     let isDisabled: Bool
     @State private var model = QuickActionsPillViewModel()
 
@@ -32,15 +33,14 @@ struct PromptQuickActionsSection: View {
             .disabled(isDisabled)
             .accessibilityIdentifier("Prompt quick actions")
 
-            if !model.prompt.isEmpty {
-                PromptToolAction(.single(prompt, instructions: model.prompt)).disabled(isDisabled)
-            }
             if let preview = model.previewText, !preview.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.phase == .result ? "Suggested revision" : "Revising…")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    PromptToolAction(.single(preview)).disabled(isDisabled)
+                    if model.phase == .result {
+                        PromptToolAction(previewSource(preview)).disabled(isDisabled)
+                    }
                     Text(preview)
                         .font(.body)
                         .textSelection(.enabled)

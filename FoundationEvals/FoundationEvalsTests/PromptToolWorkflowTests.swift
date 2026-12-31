@@ -120,12 +120,63 @@ struct PromptToolWorkflowTests {
         store.draftSuite.cases[0].conversation.setupTurns = [.init(prompt: "First turn")]
         store.editPrompt("Pending text", for: row.id)
         let source = PromptToolSource.editor(store, caseID: row.id, candidate: "New instruction")
+        let revised = PromptToolSource.editor(store, caseID: row.id, revisedPrompt: "Shorter")
+        let copy = try #require(revised.prompts.first)
+        #expect(copy.input.example.input == "Shorter" && copy.input.instructions == store.draftSuite.instructions)
+        #expect(copy.earlier == ["First turn"] && copy.input.example.expected == row.expected)
+        #expect(store.promptText(for: row.id) == "Pending text")
         #expect(source.maximumRequests == 4)
         #expect(source.prompts.map(\.input.example.input) == ["Pending text", "Pending text"])
         #expect(source.prompts.map(\.input.instructions) == [store.draftSuite.instructions, "New instruction"])
         #expect(source.prompts.first?.earlier == ["First turn"])
         #expect(source.prompts.first?.input.example.expected == row.expected)
         #expect(store.runs.isEmpty)
+    }
+
+    /// Match the native executor's row overrides while retaining context and local sampling limits.
+    @Test func productionReplay() throws {
+        var suite = EvaluationSuite()
+        suite.scoringMode = .exactMatch
+        suite.instructions = "Frozen"
+        suite.modelConfiguration.maximumResponseTokens = 333
+        suite.modelConfiguration.temperatureEnabled = true
+        suite.modelConfiguration.temperature = 0.25
+        var item = EvaluationCase(name: "Fixture", prompt: "Replaced", expected: "Old")
+        item.conversation.setupTurns = [.init(prompt: "First"), .init(prompt: "Second")]
+        var row = ProductionExample(id: "1", prompt: "Final", expected: "Answer", input: try ProductionCodec.encode(item))
+        let replay = try ToolPrompt.production(row, suite: suite)
+        #expect(replay.earlier == ["First", "Second"])
+        #expect(replay.input.instructions == "Frozen" && replay.limit == 333 && replay.temperature == 0.25)
+        #expect(replay.input.example.input == "Final" && replay.input.example.expected == "Answer")
+        #expect(try ToolPrompt.production(row, suite: nil).input.example.expected == "Answer")
+        suite.scoringMode = .modelJudge
+        item.conversation.historyPolicy = .resetBeforeFinal
+        row.input = try ProductionCodec.encode(item)
+        let reset = try ToolPrompt.production(row, suite: suite)
+        #expect(reset.earlier.isEmpty && reset.input.example.expected.isEmpty)
+        row.input = Data("invalid".utf8)
+        #expect(throws: (any Error).self) { try ToolPrompt.production(row, suite: suite) }
+    }
+
+    /// Each recorded turn sees only preceding prompts allowed by its history policy.
+    @Test func recordedConversation() throws {
+        var trace = EvaluationConversationTrace(turns: [
+            .init(id: UUID(), kind: .setup, prompt: "One", effectivePrompt: "Sent", durationMilliseconds: 1),
+            .init(id: UUID(), kind: .setup, prompt: "Two", durationMilliseconds: 1),
+            .init(id: UUID(), kind: .evaluation, prompt: "Final", durationMilliseconds: 1)
+        ])
+        #expect(trace.toolSetup(before: 0).isEmpty)
+        #expect(trace.toolSetup(before: 1) == ["Sent"])
+        #expect(trace.finalToolSetup == ["Sent", "Two"])
+        trace.historyPolicy = .retainRecentCompleteTurns
+        trace.retainedTurnCount = 1
+        let source = PromptToolSource.recorded("Final", effective: "Prepared", instructions: "Rule",
+                                                earlier: trace.finalToolSetup)
+        #expect(source.prompts.map(\.earlier) == [["Two"], ["Two"]])
+        trace.historyPolicy = .resetBeforeFinal
+        #expect(trace.finalToolSetup.isEmpty && trace.toolSetup(before: 1) == ["Sent"])
+        trace.modelHistoryProjection = .init(policy: .reset)
+        #expect(trace.toolSetup(before: 1).isEmpty)
     }
 
     /// Exercise all eight fixture mappings through the native feature validator.

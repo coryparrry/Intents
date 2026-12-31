@@ -284,7 +284,9 @@ private struct EvaluationCaseEditor: View {
 
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 14) {
-                    PromptQuickActionsSection(prompt: $prompt, isDisabled: isDisabled)
+                    PromptQuickActionsSection(prompt: $prompt, previewSource: {
+                        .editor(store, caseID: evaluationCase.id, revisedPrompt: $0)
+                    }, isDisabled: isDisabled)
                         .id(evaluationCase.id)
                     SuiteOptionalSection(title: "Field checks", detail: "\(evaluationCase.fieldAssertions?.count ?? 0) checks for structured responses") {
                         FieldAssertionsEditor(assertions: $evaluationCase.fieldAssertions, scoringMode: scoringMode)

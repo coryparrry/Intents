@@ -11,3 +11,43 @@ python3 intent/2026-12-31-review-followup/check_wiring.py
 nice -n 15 xcodebuild -quiet -jobs 3 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$D/Build" -clonedSourcePackagesDirPath "$PACKAGES" -disableAutomaticPackageResolution -skipPackageUpdates CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= COMPILER_INDEX_STORE_ENABLE=NO GCC_GENERATE_DEBUGGING_SYMBOLS=NO DEBUG_INFORMATION_FORMAT= SWIFT_SERIALIZE_DEBUGGING_OPTIONS=NO test -parallel-testing-enabled NO -collect-test-diagnostics never '-only-testing:FoundationEvalsTests/JudgeExampleEnrollmentTests' '-only-testing:FoundationEvalsTests/JudgmentCorrectionPersistenceTests' '-only-testing:FoundationEvalsTests/PromptToolsTests' '-only-testing:FoundationEvalsTests/PromptToolWorkflowTests' '-only-testing:FoundationEvalsTests/SavedPromptCheckTests' '-only-testing:FoundationEvalsTests/MCPAppControlTests/disclosureApprovalRejectsBufferedPromptsBeforeSaving()' '-only-testing:FoundationEvalsTests/EvaluationReassessmentIntegrityTests/correctedJudgeCollectionInvalidatesOnlyAfterSuccessfulPersistence()' -resultBundlePath "$D/follow-red.xcresult"
 xcrun xcresulttool get test-results summary --path "$D/follow-red.xcresult"
 ```
+
+## Decisions and results
+
+- **Judge evidence.** Models/JudgmentTarget.swift and Stores/EvaluationStore.swift now check the selected contract, case digest, subject snapshot and stored images before collecting an example. Notes can still be saved without enrollment. The canonical disclosure guard compares exact editor content. The two positive persistence fixtures now use evidence-bound model assessments. JudgeExampleEnrollmentTests covers mode, missing snapshot, stale digest, corrupt snapshot, threshold, case digest, missing image and incomplete-report guidance. Reviewed the native conflicting-verdict capture and asserted the pane warning for both conflicting rows and its removal.
+- **Prompt context.** Stores/PromptToolWorkflow.swift carries retained earlier prompts into recorded and production previews. ConversationTraceSection and WorkflowSpanDetail select history before the turn. SiriStudioInspector uses the selected repeat. ProductionWorkspaceSheets, ProductionWorkspaceView and ProductionResultDetailView use the encoded case's setup with the row prompt and answer, plus suite settings when available. A dataset without a scoring contract treats an explicit expected field as the editable exact reference. A known rubric never uses its reference for exact matching. No previous responses, restored transcript or personal stores are loaded by these previews. CaseImportView and the suggested revision action copy the editor settings. Preview checks cover production row overrides, malformed input, retained and reset history, the revised prompt and the paired debugger anchor.
+- **Scope.** Oversize judge inputs, empty or document practice, missing profile instructions and stale experiments cannot start misleading comparisons. A developer-device run also disables the suite toolbar action. SavedPromptCheck.swift permits prewarming and streaming only when the two recorded configurations agree. Both cancellation paths in Services/PromptToolRunner.swift finalize admitted calls without output. LivePromptTools.swift reserves space for the agenda notice before hitting the line or UTF-8 cap. Long multibyte titles and a gap at the limit are covered. The lifecycle UI test waits for the delivery menu item.
+- **Evidence.** The first incremental compile found a missing UTF-8 view on a string comparison. After correction, the same focused invocation with follow-green2.xcresult passed 51 with four skips and no failures. The diagnostic now finds 15/15 connections. Native and UI build-for-testing passed. The full non-UI suite passed 1,255 with zero failures and six opt-in skips including live news and the five document campaigns. The standard manual exclusions still apply. Confirmed actual execution of liveConversation, holidayAlbum and liveSavedFailure. The mounted conversation shows a real on-device call to simulated searchAlbums, one earlier prompt and simulated output. No private Photos access.
+- **Reproduction.** Both pinned archives resolve locally. Added a fetch fallback and route generation to the earlier compatibility instructions. Use Xcode's TEST_RUNNER_ forwarding for the opt-ins. The local HTTP bridge remains explicitly restricted to loopback with per-query consent under the accepted [original contract](../2026-12-29-overview-tools/spec.md). No remote HTTP support was added.
+
+```sh
+nice -n 15 xcodebuild -quiet -jobs 3 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$D/Build" -clonedSourcePackagesDirPath "$PACKAGES" -disableAutomaticPackageResolution -skipPackageUpdates CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= COMPILER_INDEX_STORE_ENABLE=NO GCC_GENERATE_DEBUGGING_SYMBOLS=NO DEBUG_INFORMATION_FORMAT= SWIFT_SERIALIZE_DEBUGGING_OPTIONS=NO build-for-testing -only-testing:FoundationEvalsTests -only-testing:FoundationEvalsUITests
+TEST_RUNNER_INTENTS_PROMPT_CHECK_LIVE=1 TEST_RUNNER_INTENTS_DOCUMENT_LIVE_SMOKE=1 CI_TEST_SELECTION='["FoundationEvalsTests"]' TEST_RUNNER_INTENTS_TOOLS_LIVE=1 nice -n 15 python3 script/ci_native_tests.py --products "$D/Build/Build/Products" --result "$D/follow-full.xcresult"
+xcrun xcresulttool get test-results summary --path "$D/follow-full.xcresult"
+xcrun xcresulttool export attachments --path "$D/follow-full.xcresult" --output-path "$D/final-attachments"
+npm ci --prefix Tools/DocstringCoverage --ignore-scripts --no-audit --no-fund
+go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color -ignore 'label "xcode-27" is unknown'
+shellcheck script/*.sh
+python3 -m compileall -q examples
+(cd website && node --check dist/app.js && node --check dist/demo-data.mjs && node --check dist/demo-interactions.mjs && node scripts/inline-styles.mjs --check && node --test tests/*.test.mjs)
+python3 -m unittest script.tests.test_docstring_coverage script.tests.test_changed_function_docs
+CI_TEST_SELECTION=$(python3 -c 'import json,sys;print(json.dumps(json.load(open(sys.argv[1]))["python_tests"]))' "$D/coverage.json") python3 script/ci_run_tests.py python
+python3 script/changed_function_docs.py --base d3f1cf535
+python3 script/docstring_coverage.py --minimum 81
+git diff --check "$(git merge-base origin/main HEAD)" HEAD --
+git diff --cached --check
+git diff --check
+```
+
+The pre-push union against fetched d3f1cf535 selects [full coverage](coverage.json). All selections match the [main diff](../2026-12-31-release-stability/coverage.json), with only reasons differing. 406 Python checks, 37 detector tests, 43 website tests, syntax checks, actionlint and ShellCheck passed. The changed-function check initially requested a comment on the modified baseline test. Use the [integrated local results](../2026-12-31-release-stability/verification.md) for the unchanged portable Swift, macOS scripts, plugin, SDK consumer and production package. Implementation changes are confined to the Mac app, its tests and documentation. No changes to dependency locks, Xcode membership, shared app engine, CLI, SDK, workflows or environment. Hosted UI testing remains required after the authorized local exception.
+
+### Prior gate evidence
+
+The following records contain the delegated independent non-author decisions, exact combined intent, specification and plan revisions, dates and scope. Retain those pinned documents unchanged. The [workflow](../../docs/sdlc/workflow.md) governs reserved decisions and retained approvals. Reopen the combined gate for material changes or unresolved material findings.
+
+- [Prompt check and revisions](../2026-12-29-prompt-check/verification.md)
+- [Overview tools](../2026-12-29-overview-tools/verification.md)
+- [App prompt tools](../2026-12-29-app-prompt-tools/verification.md)
+- [Release stabilization](../2026-12-31-release-stability/verification.md)
+- [Siri recovery](../2026-12-31-siri-recovery/verification.md)
+- [Review controls](../2026-12-31-review-controls/verification.md)

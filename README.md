@@ -16,7 +16,7 @@ Shrink a failure to a reproducible edit. Test a repair on your Mac. Keep the reg
 
 </div>
 
-**Bring one prompt from your app.** In the [development build](#build-from-source), paste it into **Overview**, enter the exact answer you expect and choose **Run 3 checks**. Change the instructions and rerun to see whether more replies match. Choose **Swift test** to [keep the check in Xcode](docs/wiki/Getting-started.md#check-a-prompt-and-keep-the-test). The 1.8.0 installer predates this workflow.
+**Bring one prompt from your app.** In the [development build](#build-from-source), open **Overview**. If you see your run history, choose **Check a prompt**. Paste your prompt, enter the exact answer you expect and choose **Run 3 checks**. Change the instructions and rerun to see whether more replies match. Choose **Swift test** to [keep the check in Xcode](docs/wiki/Getting-started.md#check-a-prompt-and-keep-the-test). The 1.8.0 installer predates this workflow.
 
 **Use tools wherever you write or review prompts.** Choose **Prompt tools** beside a prompt, or press **⌥⌘T** in the main window for a fresh check. [Compare prompts, test conversations and reuse fixtures](docs/wiki/Models-scoring-and-tools.md#prompt-tools-across-the-app).
 

@@ -46,7 +46,8 @@ struct ReviewSampleEditor: View {
                     .font(.caption).foregroundStyle(.secondary)
                 PromptToolAction(.recorded(sample.sample.prompt, effective: sample.sample.effectivePrompt,
                                            instructions: sample.run.instructions, scoring: sample.run.scoringMode,
-                                           expected: sample.sample.expected))
+                                           expected: sample.sample.expected,
+                                           earlier: sample.sample.featureTrace?.conversation?.finalToolSetup ?? []))
                 ReviewEvidenceBlock(title: "User input", text: sample.sample.prompt)
                 if let effective = sample.sample.effectivePrompt, effective != sample.sample.prompt {
                     DisclosureGroup("Effective model input") { Text(effective).font(.callout).textSelection(.enabled) }

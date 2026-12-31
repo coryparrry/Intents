@@ -3277,15 +3277,19 @@ struct EvaluationDevelopmentWorkflowTests {
     }
 
     @MainActor
+    /// Persist a correction and baseline against one frozen subject and its matching AI assessment.
     @Test func correctionsAndBaselineApprovalsPreserveProvenanceDurably() async throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = EvaluationStore(supportDirectory: directory)
         store.draftSuite.criteria = "The response is exactly READY."
+        store.draftSuite.scoringMode = .modelJudge
         #expect(store.saveSuite())
         var run = makeRun(cases: store.suite.cases, statuses: [[.passed]])
         run.suiteID = store.suite.id
         run.suiteRevision = store.suiteRevision
+        run.instructions = store.suite.instructions
+        run.subjectEvidence = try ReviewFixture(suite: store.suite).run.subjectEvidence
         run.results[0].response = "READY"
         let connection = EvaluationJudgeConnection(
             id: UUID(), name: "Unused fixture", kind: .localCompatible,
@@ -3293,7 +3297,7 @@ struct EvaluationDevelopmentWorkflowTests {
         )
         let assessment = try await EvaluationReassessmentService().reassess(
             run: run, suite: store.suite, images: [],
-            resolved: .init(connection: connection, apiKey: nil)
+            resolved: .init(connection: connection, apiKey: nil), subjectEvidenceDigest: run.subjectEvidence?.digest
         )
         run.assessments = [assessment]
         run.selectedAssessmentID = assessment.id

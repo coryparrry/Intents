@@ -129,10 +129,13 @@ private struct ExperimentRow: View {
                     Text("Original").font(.subheadline.weight(.semibold))
                     Text(experiment.current.instructions.isEmpty ? "No shared instructions" : experiment.current.instructions)
                     Divider()
-                    PromptToolAction(.single("", instructions: experiment.current.instructions))
                     Text("Proposed").font(.subheadline.weight(.semibold))
                     Text(experiment.candidate.instructions)
-                    PromptToolAction(.single("", instructions: experiment.candidate.instructions))
+                    if experiment.suiteRevision == store.suiteRevision, !store.suite.cases.isEmpty {
+                        PromptToolAction(.suite(store.suite, candidate: experiment.candidate.instructions))
+                    } else {
+                        Text("The original suite is unavailable for a prompt comparison.").font(.caption)
+                    }
                 }
                 .font(.callout).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)

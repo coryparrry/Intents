@@ -63,3 +63,7 @@ git diff --check 515e7e335 HEAD
 The live probes covered Files, Web and Custom. Real Photos, Calendar, Contacts, Reminders and Location access remains unverified. Use an authorized test profile to exercise access and denial for these sources. No personal records were requested.
 
 Standalone Debug build passed with the above xcodebuild settings and the build action instead of test arguments. Verified the absence of FoundationEvalsTests.xctest and all six privacy strings in the local copy. Both the original app and the separate dist/Intents Prompt Tools.app passed `codesign --verify --strict --deep`. This is a local ad hoc build.
+
+### Xcode opt-ins
+
+The commands use Xcode's test runner environment forwarding. The parent process receives TEST_RUNNER_INTENTS_TOOLS_LIVE=1 and the test process reads INTENTS_TOOLS_LIVE=1. Confirm actual execution from the per-test passed or skipped status in the result bundle. The album fixtures exercise on-device model generation and function calling with simulated data. They do not read Photos. The news lookup has a separate opt-in and does make a network request when enabled.

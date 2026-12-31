@@ -8,6 +8,11 @@ struct ReviewJudgeChecksPane: View {
     @State private var connectionID: UUID?
     @State private var error: String?
     private var examples: [EvaluationReviewedJudgeExample] { store.suiteLocalState.reviewedJudgeExamples }
+    /// Show a warning only on rows sharing contradictory verdicts for one recorded reply.
+    static func warning(for example: EvaluationReviewedJudgeExample, conflicts: Set<RetainedJudgeExamples.Key>) -> String? {
+        conflicts.contains(example.sourceKey) ? "Conflicting verdicts. Remove the outdated example before replay." : nil
+    }
+
     var body: some View {
         let projection = EvaluationReviewWorkflow.projection(runs: store.runs, suiteID: store.selectedSuiteID,
                                                            state: store.suiteLocalState.review)
@@ -78,9 +83,9 @@ struct ReviewJudgeChecksPane: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(verbatim: name).font(.callout.weight(.medium))
                                 Text("\(reply) · \(source) · Assessment \(assessment)").font(.caption).foregroundStyle(.secondary)
-                                if conflicts.contains(example.sourceKey) {
+                                if let warning = Self.warning(for: example, conflicts: conflicts) {
                                     Label {
-                                        Text("Conflicting verdicts. Remove the outdated example before replay.")
+                                        Text(warning)
                                     } icon: {
                                         Image(systemName: "exclamationmark.triangle").foregroundStyle(WorkspaceStyle.warning)
                                     }

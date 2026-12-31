@@ -20,6 +20,23 @@ struct ToolPrompt: Sendable, Equatable {
         self.limit = limit
     }
 
+    /// Carry draft decoding options into a text-only copy without inheriting a provider.
+    init(_ title: String, _ prompt: String, instructions: String, expected: String,
+         earlier: [String] = [], model: EvaluationModelConfiguration) {
+        self.init(title, prompt, instructions: instructions, expected: expected, earlier: earlier,
+                  temperature: model.temperatureEnabled ? model.temperature : nil, limit: model.maximumResponseTokens)
+    }
+
+    /// A production row overrides the encoded case's prompt and answer, as in NativeProductionExecutor.
+    static func production(_ row: ProductionExample, suite: EvaluationSuite?) throws -> Self {
+        let context = try row.input.map { try ProductionCodec.decode(EvaluationCase.self, $0).conversation }
+        let expected = suite == nil || suite?.scoringMode == .exactMatch ? row.expected ?? "" : ""
+        let earlier = context?.toolSetup ?? []
+        guard let suite else { return .init(row.id, row.prompt, expected: expected, earlier: earlier) }
+        return .init(row.id, row.prompt, instructions: suite.instructions, expected: expected,
+                     earlier: earlier, model: suite.modelConfiguration)
+    }
+
     /// Use the variant's own template, just as the command-line comparison does.
     init(_ variant: BenchRecipe.Variant, _ text: String, _ recipe: BenchRecipe) {
         self.init("Request", variant.render(text), instructions: variant.instructions,
@@ -40,6 +57,45 @@ struct ToolPrompt: Sendable, Equatable {
     }
 }
 
+/// Apply the saved history limits before replay. Never copy responses or restored transcripts.
+private func retainedPrompts(_ prompts: [String], policy: EvaluationHistoryPolicy, count: Int?,
+                             projection: EvaluationModelHistoryProjection?) -> [String] {
+    var limit = prompts.count
+    switch policy {
+    case .keepAll: break
+    case .resetBeforeFinal: return []
+    case .retainRecentCompleteTurns: limit = min(limit, max(0, count ?? 0))
+    }
+    switch projection?.policy {
+    case .reset: return []
+    case .retainRecentCompleteTurns: limit = min(limit, max(0, projection?.retainedTurnCount ?? 0))
+    default: break
+    }
+    return Array(prompts.suffix(limit))
+}
+
+extension EvaluationConversationConfiguration {
+    /// Resolve the setup prompts visible at the final request.
+    var toolSetup: [String] {
+        retainedPrompts(setupTurns.map(\.prompt), policy: historyPolicy, count: retainedTurnCount,
+                        projection: modelHistoryProjection)
+    }
+}
+
+extension EvaluationConversationTrace {
+    /// Setup requests precede the final reset or retention step. Exclude the selected turn itself.
+    func toolSetup(before index: Int) -> [String] {
+        let policy: EvaluationHistoryPolicy = turns.indices.contains(index) && turns[index].kind == .setup ? .keepAll : historyPolicy
+        return retainedPrompts(turns.prefix(index).map { $0.effectivePrompt ?? $0.prompt },
+                               policy: policy, count: retainedTurnCount, projection: modelHistoryProjection)
+    }
+
+    /// Retain the context that preceded the scored request even in traces without a final turn.
+    var finalToolSetup: [String] {
+        toolSetup(before: turns.firstIndex { $0.kind == .evaluation } ?? turns.count)
+    }
+}
+
 enum PromptToolSource: Sendable {
     case prompts([ToolPrompt])
     case compare(BenchRecipe)
@@ -53,11 +109,12 @@ enum PromptToolSource: Sendable {
     }
 
     /// Preview the pending editor buffer, which can be newer than the last autosave.
-    @MainActor static func editor(_ store: EvaluationStore, caseID: UUID? = nil, candidate: String? = nil) -> Self {
+    @MainActor static func editor(_ store: EvaluationStore, caseID: UUID? = nil, candidate: String? = nil,
+                                  revisedPrompt: String? = nil) -> Self {
         var suite = store.draftSuite
         if let caseID { suite.cases.removeAll { $0.id != caseID } }
         for index in suite.cases.indices {
-            suite.cases[index].prompt = store.promptText(for: suite.cases[index].id)
+            suite.cases[index].prompt = revisedPrompt ?? store.promptText(for: suite.cases[index].id)
         }
         return .suite(suite, candidate: candidate)
     }
@@ -68,8 +125,7 @@ enum PromptToolSource: Sendable {
         let rows = suite.cases.flatMap { row -> [ToolPrompt] in
             let original = ToolPrompt(row.name, row.prompt, instructions: suite.instructions,
                 expected: suite.scoringMode == .exactMatch ? row.expected : "",
-                earlier: row.conversation.setupTurns.map(\.prompt),
-                temperature: model.temperatureEnabled ? model.temperature : nil, limit: model.maximumResponseTokens)
+                earlier: row.conversation.toolSetup, model: model)
             guard let candidate else { return [original] }
             var proposed = original
             proposed.title = "\(row.name) · Proposed"
@@ -87,13 +143,13 @@ enum PromptToolSource: Sendable {
 
     /// Offer both authored and prepared text without assuming identical normalization.
     static func recorded(_ prompt: String, effective: String?, instructions: String = "",
-                         scoring: ScoringMode? = nil, expected: String = "") -> Self {
+                         scoring: ScoringMode? = nil, expected: String = "", earlier: [String] = []) -> Self {
         let answer = scoring == .exactMatch ? expected : ""
         guard let effective, !effective.utf8.elementsEqual(prompt.utf8) else {
-            return .single(prompt, instructions: instructions, expected: answer)
+            return .single(prompt, instructions: instructions, expected: answer, earlier: earlier)
         }
-        return .prompts([ToolPrompt("Original", prompt, instructions: instructions, expected: answer),
-                         ToolPrompt("Effective input", effective, instructions: instructions, expected: answer)])
+        return .prompts([ToolPrompt("Original", prompt, instructions: instructions, expected: answer, earlier: earlier),
+                         ToolPrompt("Effective input", effective, instructions: instructions, expected: answer, earlier: earlier)])
     }
 
     /// Replay the selected observed input with the displayed repair and the original generation settings.
@@ -111,11 +167,17 @@ enum PromptToolSource: Sendable {
 
     var prompts: [ToolPrompt] {
         switch self {
-        case .prompts(let rows): rows
-        case .compare(let recipe): Self.preview(recipe)
+        case .prompts(let rows): return rows
+        case .compare(let recipe): return Self.preview(recipe)
         case .debug(let draft):
-            Self.preview(draft.recipe, sides: [.a]) + (draft.changes == .pair ? [ToolPrompt(draft.recipe.a, draft.other, draft.recipe)] : [])
-        case .mac(let check): Self.preview(check.recipe, sides: check.hasChange ? [.a, .b] : [.a])
+            var rows = Self.preview(draft.recipe, sides: [.a])
+            if draft.changes == .pair {
+                var other = ToolPrompt(draft.recipe.a, draft.other, draft.recipe)
+                other.input.example.expected = rows.first?.input.example.expected ?? ""
+                rows.append(other)
+            }
+            return rows
+        case .mac(let check): return Self.preview(check.recipe, sides: check.hasChange ? [.a, .b] : [.a])
         }
     }
 

@@ -52,8 +52,8 @@ struct ProductionImportSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Preview · first \(preview.count) examples").font(.subheadline.weight(.medium))
                 if let previewError { Text(previewError).font(.callout).foregroundStyle(.red) }
-                if !preview.isEmpty {
-                    PromptToolAction(.prompts(preview.map { ToolPrompt($0.id, $0.prompt) }))
+                if !preview.isEmpty, let rows = try? preview.map({ try ToolPrompt.production($0, suite: nil) }) {
+                    PromptToolAction(.prompts(rows))
                 }
                 ForEach(preview) { example in
                     Text("\(example.id) · \(example.partition.rawValue) · \(example.prompt.prefix(120))").font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -158,7 +158,7 @@ struct ProductionJobSheet: View {
                         .accessibilityLabel("Dataset")
                         .accessibilityIdentifier("Batch dataset")
                     if let choice = model.datasets.first(where: { $0.revision == dataset }) {
-                        DatasetPromptTools(model: model, dataset: choice, instructions: store.draftSuite.instructions)
+                        DatasetPromptTools(model: model, dataset: choice, suite: store.draftSuite)
                     }
                     Stepper("\(repetitions) \(repetitions == 1 ? "trial" : "trials") per example and target", value: $repetitions, in: 1...20)
                     TextField("Minimum pass rate (%)", value: $passRate, format: .number)
@@ -276,7 +276,7 @@ struct ProductionJobSheet: View {
 struct DatasetPromptTools: View {
     let model: ProductionWorkspaceStore
     let dataset: ProductionDataset
-    var instructions = ""
+    var suite: EvaluationSuite?
     @State private var position = 1
     @State private var loading: Task<Void, Never>?
     @State private var error: String?
@@ -323,7 +323,7 @@ struct DatasetPromptTools: View {
                     try ProductionDatasetReader(storage: storage, revision: revision).example(at: index)
                 }.value
                 guard !Task.isCancelled else { return }
-                flow = PromptToolWorkflow(.single(row.prompt, instructions: instructions))
+                flow = PromptToolWorkflow(.prompts([try ToolPrompt.production(row, suite: suite)]))
             } catch {
                 if !Task.isCancelled { self.error = "Could not read this example." }
             }

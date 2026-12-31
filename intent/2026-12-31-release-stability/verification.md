@@ -138,3 +138,7 @@ codesign --verify --strict --deep "dist/Intents Candidate dcc4eb680.app"
 The maintainer authorized pushing codex/overview-tools with an exception for local XCUITest, running hosted CI, and leaving the branch unmerged. No PR exists for this branch. A local proposed title and 32 override entries for the aggregate main diff passed script.release_notes.validate_pull_request. The full router output remained identical after the review correction. Reuse of script, Swift package, plugin and website checks is limited to unchanged inputs. The final native, documentation and whitespace checks cover the review correction. The following commit records verification only.
 
 Next check the GitHub Actions CI dispatch on the exact pushed head, including all four UI groups. Resolve any failures before considering a merge. No approval to merge or publish.
+
+### Xcode opt-ins
+
+The commands use Xcode's test runner environment forwarding. The parent process receives TEST_RUNNER_INTENTS_TOOLS_LIVE=1 and the test process reads INTENTS_TOOLS_LIVE=1. Confirm actual execution from the per-test passed or skipped status in the result bundle. The album fixtures exercise on-device model generation and function calling with simulated data. They do not read Photos. The news lookup has a separate opt-in and does make a network request when enabled.

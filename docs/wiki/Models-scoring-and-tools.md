@@ -78,10 +78,10 @@ Choose **Real** and enable only the sources needed. Confirm each run and grant m
 | Source | What the model receives |
 |---|---|
 | Photos | Up to ten matching album titles from the first 5,000 albums, without images. PhotoKit requests library access. |
-| Calendar | Busy titles and free gaps in the next 24 hours across accessible calendars. Events marked free are ignored. |
+| Calendar | Busy titles and free gaps in the next 24 hours across accessible calendars. Events marked free are ignored. If the agenda is truncated, check Calendar before assuming a time is free. |
 | Contacts | Names and first phone numbers matching a name. |
 | Reminders | Open reminders by title or `overdue`, with due dates. |
-| Files | Matching filenames and modification dates under the selected folder, newest first, up to 5,000 entries. Hidden files, packages and links are skipped. |
+| Files | Scans up to 5,000 entries under the selected folder and returns up to ten of the newest matching filenames and modification dates. Hidden files, packages and links are skipped. |
 | Location | Approximate latitude and longitude rounded to two decimals. |
 | Web | Google News UK headlines matching a topic. Internet access is required. |
 | Custom | A named function with a description and a single string argument. A trusted local HTTP service receives a JSON POST such as `{"query":"123"}` and returns UTF-8 text. |

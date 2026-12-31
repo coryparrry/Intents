@@ -32,7 +32,7 @@ struct JudgeExampleEnrollmentTests {
     }
 
     /// A note may survive incomplete evidence, but enrollment must fail atomically.
-    @Test(arguments: ["mode", "missing", "stale", "corrupt", "threshold"])
+    @Test(arguments: ["mode", "missing", "stale", "corrupt", "threshold", "cases"])
     func invalidCalibrationSource(_ defect: String) throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -42,6 +42,7 @@ struct JudgeExampleEnrollmentTests {
         case "mode": run.assessments?[0].scoringContract?.scoringMode = .exactMatch
         case "missing": run.subjectEvidence = nil
         case "stale": run.assessments?[0].subjectEvidenceDigest = "old"
+        case "cases": run.assessments?[0].scoringContract?.casesDigest = "changed"
         case "threshold": run.assessments?[0].scoringContract?.judgePassingScore = 1
         default: run.subjectEvidence?.instructions += "Changed"
         }
@@ -53,6 +54,23 @@ struct JudgeExampleEnrollmentTests {
         #expect(store.suiteLocalState.reviewedJudgeExamples.isEmpty)
         try correct(store, status: .failed, collect: false)
         #expect(store.suiteLocalState.humanCorrections.count == 1)
+    }
+
+    /// Even a matching manifest cannot enroll a missing image from a saved run.
+    @Test func missingJudgeImage() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (store, fixture) = try setup(at: root)
+        var run = fixture.run
+        var evidence = try #require(run.subjectEvidence)
+        evidence.attachments = [.init(id: UUID(), name: "Missing", kind: .image, byteCount: 10, sha256: "missing")]
+        evidence.digest = try EvaluationSubjectEvidenceSnapshot.digest(instructions: evidence.instructions,
+            cases: evidence.cases, attachments: evidence.attachments)
+        run.subjectEvidence = evidence
+        run.assessments?[0].subjectEvidenceDigest = evidence.digest
+        store.runs = [run]
+        #expect(throws: (any Error).self) { try correct(store, status: .failed) }
+        #expect(store.suiteLocalState.humanCorrections.isEmpty && store.suiteLocalState.reviewedJudgeExamples.isEmpty)
     }
 
     /// A confirming note must not hide the recovery step for a cancelled run.
@@ -217,12 +235,18 @@ struct JudgeExampleEnrollmentTests {
         try store.commitReviewLocalState(legacy)
         let restored = EvaluationStore(supportDirectory: root)
         let both = restored.suiteLocalState.reviewedJudgeExamples
+        for row in both {
+            #expect(ReviewJudgeChecksPane.warning(for: row, conflicts: RetainedJudgeExamples.conflicts(in: both)) ==
+                    "Conflicting verdicts. Remove the outdated example before replay.")
+        }
         #expect(RetainedJudgeExamples.conflicts(in: both) == [original.sourceKey])
         #expect(target.retainedExamples(in: restored.suiteLocalState).reminder?.contains("conflicting") == true)
         try await EntryPresentationTests.capture(ReviewJudgeChecksPane(store: restored, showSamples: {}).padding(),
             named: "Conflicting examples", bounds: NSRect(x: 0, y: 0, width: 660, height: 640))
         #expect(restored.suiteLocalState.reviewedJudgeExamples.map(\.id) == [original.id, contrary.id])
         try restored.removeJudgeCheckExample(id: original.id)
+        #expect(ReviewJudgeChecksPane.warning(for: contrary, conflicts:
+            RetainedJudgeExamples.conflicts(in: restored.suiteLocalState.reviewedJudgeExamples)) == nil)
         #expect(RetainedJudgeExamples.conflicts(in: restored.suiteLocalState.reviewedJudgeExamples).isEmpty)
         #expect(restored.suiteLocalState.humanCorrections.count == 1)
     }

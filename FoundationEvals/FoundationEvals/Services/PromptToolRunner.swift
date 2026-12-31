@@ -92,15 +92,25 @@ struct PromptToolRunner: Sendable {
             }
             outcome = .succeeded
         } catch is CancellationError {
+            await cancelCall(id, started: started)
             throw CancellationError()
         } catch {
             text = (error as? PromptToolError)?.message ?? "Lookup failed. Check access and try again."
             outcome = .failed
         }
-        try Task.checkCancellation()
+        if Task.isCancelled {
+            await cancelCall(id, started: started)
+            throw CancellationError()
+        }
         await recorder.finishCall(id: id, output: text, durationMilliseconds: Date().timeIntervalSince(started) * 1000,
                                   outcome: outcome, errorDescription: outcome == .failed ? text : nil)
         return outcome == .failed ? "Tool error: \(text)" : text
+    }
+
+    /// Close admitted work without exposing output from a cancelled read.
+    private func cancelCall(_ id: UUID, started: Date) async {
+        await recorder.finishCall(id: id, output: nil, durationMilliseconds: Date().timeIntervalSince(started) * 1000,
+                                  outcome: .cancelled, errorDescription: nil)
     }
 
     struct Function: Tool {

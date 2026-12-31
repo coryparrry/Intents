@@ -746,7 +746,8 @@ struct EvaluationResultDetail: View {
             }
 
             PromptToolAction(.recorded(result.prompt, effective: result.effectivePrompt, instructions: instructions,
-                                       scoring: scoringMode, expected: result.expected))
+                                       scoring: scoringMode, expected: result.expected,
+                                       earlier: result.featureTrace?.conversation?.finalToolSetup ?? []))
             LabeledText(label: "Prompt", text: result.prompt)
 
             if let effectivePrompt = result.effectivePrompt, effectivePrompt != result.prompt {

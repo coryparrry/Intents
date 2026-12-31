@@ -21,8 +21,8 @@ struct SavedPromptCheckTests {
         let deadline = ContinuousClock.now.advanced(by: .seconds(90))
         while store.isRunning && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(100)) }
         if store.isRunning { store.cancelRun() }
-        try #require(!store.isRunning)
         await store.closeAndWait()
+        try #require(!store.isRunning)
         let reopened = EvaluationStore(supportDirectory: root)
         let run = try #require(reopened.runs.first { $0.id == runID })
         try #require(run.results.count == 3 && run.failedCount == 3)

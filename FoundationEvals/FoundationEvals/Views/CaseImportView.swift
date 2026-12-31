@@ -75,7 +75,8 @@ struct CaseImportView: View {
                             } else {
                                 PromptToolAction(.prompts(preview.rows.map { row in
                                     ToolPrompt(row.name, row.prompt, instructions: store.draftSuite.instructions,
-                                        expected: store.draftSuite.scoringMode == .exactMatch ? row.expected : "")
+                                        expected: store.draftSuite.scoringMode == .exactMatch ? row.expected : "",
+                                        model: store.draftSuite.modelConfiguration)
                                 }))
                                 Table(preview.rows) {
                                     TableColumn("Line") { Text($0.sourceLine.formatted()) }.width(45)

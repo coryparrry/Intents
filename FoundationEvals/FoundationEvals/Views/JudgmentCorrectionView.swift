@@ -26,7 +26,7 @@ struct JudgmentCorrectionView: View {
                     if !target.reply.expected.isEmpty {
                         LabeledText(label: "Expected or reference answer", text: target.reply.expected)
                     }
-                    PromptToolAction(.single(target.reply.prompt))
+                    PromptToolAction(target.toolSource)
                     LabeledText(label: "Prompt", text: target.reply.prompt)
                 }
                 .textSelection(.enabled)

@@ -124,7 +124,9 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         let tools = app.descendants(matching: .any)["Overview tools"].firstMatch
         try UITestStorage.waitFor(tools, in: app, timeout: 5)
         tools.click()
-        app.menuItems["Delivery example"].click()
+        let delivery = app.menuItems["Delivery example"]
+        XCTAssertTrue(delivery.waitForExistence(timeout: 5) && delivery.isHittable, app.debugDescription)
+        delivery.click()
         // The normal wait helper rejects sheets. Scope this step to the requested example.
         let sheet = app.sheets.firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 5), app.debugDescription)

@@ -57,7 +57,10 @@ struct PromptImprovementSetupView: View {
                     WorkspaceNotice(.warning, message: issue)
                 }
             }
-            PromptToolAction(.suite(practiceSuite)).help("Try tools with practice examples")
+            let practice = practiceSuite
+            if !practice.cases.isEmpty && practice.cases.allSatisfy({ $0.documentEvidence == nil }) {
+                PromptToolAction(.suite(practice)).help("Try tools with practice examples")
+            }
             DisclosureGroup("Current instructions", isExpanded: $showsInstructions) {
                 Text(suite.instructions.isEmpty ? "No shared instructions yet. Intents will suggest a starting point." : suite.instructions)
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)

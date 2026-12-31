@@ -1213,7 +1213,7 @@ final class EvaluationStore {
     /// Approves only the canonical disclosure inspected by an agent, rejecting pending draft edits before any mutation.
     /// The exact revision, destination digest, and attachment policy are committed together; save failures leave approval unchanged.
     func approveExternalJudgeDisclosure(expectedRevision: String, disclosureDigest: String) throws {
-        guard draftSuite == suite, pendingPromptEdits.isEmpty else {
+        guard Self.sameEditorContent(draftSuite, suite), pendingPromptEdits.isEmpty else {
             throw EvaluationStoreError.resourceConflict("Save or discard pending suite edits, then inspect the current disclosure before approval.")
         }
         guard expectedRevision == (try currentSuiteRevision()) else {
@@ -1386,8 +1386,12 @@ final class EvaluationStore {
             throw EvaluationStoreError.invalidSuite("Choose a score that matches the correction or leave it blank.")
         }
         let sample = target.judgment
-        if collectAsJudgeCheck, let issue = target.collectionIssue(for: correctedStatus, retained: target.retainedExamples(in: suiteLocalState)) {
-            throw EvaluationStoreError.invalidSuite(issue)
+        if collectAsJudgeCheck {
+            if let issue = target.collectionIssue(for: correctedStatus, retained: target.retainedExamples(in: suiteLocalState)) {
+                throw EvaluationStoreError.invalidSuite(issue)
+            }
+            try EvaluationReviewWorkflow.validateJudgeAssessment(assessment, run: run)
+            try validateReviewImageEvidence(run)
         }
         let correction = EvaluationHumanCorrection(
             id: UUID(), runID: runID, assessmentID: assessmentID, sampleID: sampleID,
@@ -1403,7 +1407,7 @@ final class EvaluationStore {
                 partition: partition, id: UUID(), sourceRunID: runID, sourceAssessmentID: assessmentID,
                 sampleID: sampleID, expectedStatus: correctedStatus, reason: trimmed, createdAt: Date(),
                 scoringContract: assessment.scoringContract,
-                subjectEvidenceDigest: assessment.subjectEvidenceDigest ?? run.subjectEvidence?.digest
+                subjectEvidenceDigest: assessment.subjectEvidenceDigest
             ))
         }
         try commitReviewLocalState(candidateState)

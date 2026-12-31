@@ -301,6 +301,17 @@ The fully selected local Python run passed 406 tests. The CI selection for the w
 timeout 2100 nice -n 10 env TEST_RUNNER_INTENTS_PROMPT_CHECK_LIVE=1 TEST_RUNNER_INTENTS_DOCUMENT_LIVE_SMOKE=1 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= test -only-testing:FoundationEvalsTests '-skip-testing:FoundationEvalsTests/CoreAIModelLoaderTests/configuredResourcesLoadAndGenerate()' -parallel-testing-enabled NO -resultBundlePath "$SCRATCH/native10.xcresult"
 timeout 1500 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$DD" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build-for-testing -only-testing:FoundationEvalsUITests -resultBundlePath "$SCRATCH/uiBuild6.xcresult"
 strings "$DD/Build/Products/Debug/FoundationEvalsUITests-Runner.app/Contents/PlugIns/FoundationEvalsUITests.xctest/Contents/MacOS/FoundationEvalsUITests" | grep -E '^test(FirstLaunchPresentsOverview|OverviewCheckExportsAndSavesWithoutRunning|WalkthroughResumesAtTheChangedInput|GuideFollowsPromptIntoSuite|FirstModelCheckExplainsTheSavedResult|FirstModelCheckFailureGuidesEditAndRerun)(AndReturnError|WithCompletionHandler):$' | sort -u
+python3 - "$SCRATCH/routes.json" <<'ROUTES'
+import json, os, subprocess, sys
+from script.ci_routes import coverage
+paths = set()
+for args in (["diff", "--no-renames", "--name-only", "d3f1cf535...HEAD"],
+             ["diff", "--no-renames", "--name-only", "HEAD"],
+             ["ls-files", "--others", "--exclude-standard"]):
+    paths.update(os.fsdecode(p) for p in subprocess.check_output(["git", *args, "-z"]).split(b"\0") if p)
+with open(sys.argv[1], "w") as target:
+    json.dump(coverage(sorted(paths)), target)
+ROUTES
 CI_TEST_SELECTION=$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["python_tests"]))' "$SCRATCH/routes.json") nice -n 15 python3 script/ci_run_tests.py python
 ```
 
@@ -328,6 +339,9 @@ To reproduce on a Mac with a fresh absolute `SCRATCH` path containing only lette
 set -eu
 test ! -e "$SCRATCH/Reopen"
 mkdir -p "$SCRATCH/Reopen/old" "$SCRATCH/Reopen/new"
+for revision in 5cdc347422fa59453bcf1635b3a7669d96813713 6bcde5168a7415fa551be476eb58110112f9a636; do
+    git cat-file -e "$revision^{commit}" 2>/dev/null || git fetch origin "$revision"
+done
 git archive 5cdc347422fa59453bcf1635b3a7669d96813713 Package.swift FoundationEvals Sources Tests Packages/ProductionEvals/Sources/ProductionEvals plugins/apple-foundation-evals/native/AppEngine | tar -x -C "$SCRATCH/Reopen/old"
 git archive 6bcde5168a7415fa551be476eb58110112f9a636 Package.swift FoundationEvals Sources Tests Packages/ProductionEvals/Sources/ProductionEvals plugins/apple-foundation-evals/native/AppEngine | tar -x -C "$SCRATCH/Reopen/new"
 cp -cR "$DD/SourcePackages" "$SCRATCH/Reopen/Pinned"

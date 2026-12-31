@@ -12,6 +12,7 @@ extension FocusedValues {
 
 /// Resolve the source at click time, including pending edits, then release the session on dismissal.
 struct PromptToolAction: View {
+    let title: String
     let source: () -> PromptToolSource
     var features: Binding<EvaluationFeatureConfiguration>?
     @State private var workflow: PromptToolWorkflow?
@@ -19,13 +20,15 @@ struct PromptToolAction: View {
     @Environment(\.promptToolSuite) private var suite
 
     /// Bind only the optional fixture destination. The source prompt is always a copy.
-    init(_ source: @autoclosure @escaping () -> PromptToolSource, features: Binding<EvaluationFeatureConfiguration>? = nil) {
+    init(_ source: @autoclosure @escaping () -> PromptToolSource, title: String = "Prompt tools",
+         features: Binding<EvaluationFeatureConfiguration>? = nil) {
+        self.title = title
         self.source = source
         self.features = features
     }
 
     var body: some View {
-        Button("Prompt tools", systemImage: "wrench.and.screwdriver") {
+        Button(title, systemImage: "wrench.and.screwdriver") {
             workflow = PromptToolWorkflow(source())
         }
         .buttonStyle(.bordered)
