@@ -85,7 +85,7 @@ enum ProductionPromptContext {
 
     var notice: String? {
         switch self {
-        case .external: "Text only. Prompt tools use the prompt and reference answer without the worker’s input data."
+        case .external: "Text only. This check uses the prompt and reference answer. It leaves out worker settings and extra input data."
         case .preview: "Prompt tools use text and recognized suite setup turns. Other input data stays out of the check."
         case .native, .invalid: nil
         }

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct PromptToolsView: View {
     let check: PromptCheck
     let allowLoad: Bool
+    let inputNotice: String?
     let finish: ((Bool) -> Void)?
     @State private var settings: PromptToolSettings
     @State private var folder = false
@@ -13,8 +14,9 @@ struct PromptToolsView: View {
     @Environment(\.dismiss) private var dismiss
 
     /// Stage settings until Done, so cancelling a change preserves the current trace.
-    init(check: PromptCheck, allowLoad: Bool = true, finish: ((Bool) -> Void)? = nil) {
+    init(check: PromptCheck, allowLoad: Bool = true, inputNotice: String? = nil, finish: ((Bool) -> Void)? = nil) {
         self.allowLoad = allowLoad
+        self.inputNotice = inputNotice
         self.finish = finish
         self.check = check
         _settings = State(initialValue: check.tools)
@@ -26,6 +28,9 @@ struct PromptToolsView: View {
                 Text("Prompt tools").font(.title2.bold())
                 Spacer()
                 if allowLoad { Button("Load simulated check…") { importing = true } }
+            }
+            if let inputNotice {
+                Text(inputNotice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Picker("Data", selection: $settings.live) {
                 Text("Simulated").tag(false)

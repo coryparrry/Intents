@@ -13,6 +13,7 @@ extension FocusedValues {
 /// Resolve the source at click time, including pending edits, then release the session on dismissal.
 struct PromptToolAction: View {
     let title: String
+    let inputNotice: String?
     let source: () -> PromptToolSource
     var features: Binding<EvaluationFeatureConfiguration>?
     @State private var workflow: PromptToolWorkflow?
@@ -21,8 +22,9 @@ struct PromptToolAction: View {
 
     /// Bind only the optional fixture destination. The source prompt is always a copy.
     init(_ source: @autoclosure @escaping () -> PromptToolSource, title: String = "Prompt tools",
-         features: Binding<EvaluationFeatureConfiguration>? = nil) {
+         features: Binding<EvaluationFeatureConfiguration>? = nil, inputNotice: String? = nil) {
         self.title = title
+        self.inputNotice = inputNotice
         self.source = source
         self.features = features
     }
@@ -34,7 +36,7 @@ struct PromptToolAction: View {
         .buttonStyle(.bordered)
         .help("Run a temporary on-device copy with real or simulated tools")
         .sheet(item: $workflow) { flow in
-            PromptToolSheet(flow: flow, features: features)
+            PromptToolSheet(flow: flow, features: features, inputNotice: inputNotice)
         }
         .onChange(of: suite) { workflow?.stop(); workflow = nil }
         .onChange(of: project) { workflow?.stop(); workflow = nil }
@@ -75,7 +77,7 @@ struct PromptToolSheet: View {
     var body: some View {
         Group {
             if choosing {
-                PromptToolsView(check: check, allowLoad: canExchange) { changed in
+                PromptToolsView(check: check, allowLoad: canExchange, inputNotice: inputNotice) { changed in
                     flow.pickerFinished(changed: changed)
                     if changed {
                         notice = nil

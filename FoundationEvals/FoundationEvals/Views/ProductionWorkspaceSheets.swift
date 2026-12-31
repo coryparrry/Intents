@@ -280,8 +280,8 @@ struct ProductionPromptAction: View {
     var body: some View {
         let rows = examples.compactMap { context.prompt(for: $0) }
         if rows.count == examples.count {
-            PromptToolAction(.prompts(rows))
-            if let notice = context.notice, examples.contains(where: { $0.input != nil }) {
+            PromptToolAction(.prompts(rows), inputNotice: context.notice)
+            if let notice = context.notice {
                 Text(notice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         } else {

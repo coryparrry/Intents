@@ -157,6 +157,23 @@ struct PromptToolWorkflowTests {
         #expect(context.prompt(for: example) == ToolPrompt("row", "City?", expected: "Rome"))
     }
 
+    /// External worker settings still matter when the row has no extra input data.
+    @Test func plainWorkerNotice() async throws {
+        let context = ProductionPromptContext.external
+        let row = ProductionExample(id: "plain", prompt: "Which city?", expected: "Rome")
+        let notice = try #require(context.notice)
+        #expect(notice.contains("worker settings"))
+        let prompt = try #require(context.prompt(for: row))
+        let flow = PromptToolWorkflow(.prompts([prompt]))
+        let preview = VStack(alignment: .leading, spacing: 0) {
+            ProductionPromptAction(examples: [row], context: context).padding(.horizontal, 22)
+            Divider().padding(.top, 12)
+            PromptToolSheet(flow: flow, inputNotice: notice)
+        }
+        try await EntryPresentationTests.capture(preview, named: "Plain worker notice",
+            bounds: NSRect(x: 0, y: 0, width: 540, height: 680))
+    }
+
     /// Verify the shared import, dataset and result projections, including a command with native-shaped bytes.
     @Test func productionPreviewContexts() async throws {
         var suite = EvaluationSuite()
