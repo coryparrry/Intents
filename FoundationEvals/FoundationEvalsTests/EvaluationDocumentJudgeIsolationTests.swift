@@ -174,6 +174,22 @@ struct EvaluationDocumentJudgeIsolationTests {
         #expect(outcome.score == (repaired ? 4 : nil))
     }
 
+    /// The local correction must never cause a second request through a cloud or custom provider.
+    @Test(arguments: [EvaluationModelProvider.privateCloudCompute, .customHTTP, .coreAI])
+    func quoteRepairIsOnDeviceOnly(provider: EvaluationModelProvider) async throws {
+        var suite = DocumentTestFixture.suite()
+        suite.modelConfiguration.provider = provider
+        suite.cases[0].criteriaOverride = ["States that members cannot export."]
+        let value = suite.cases[0]
+        let model = DocumentJudgeFixtureModel(executorConfiguration: .init(id: UUID(), failSecond: true))
+        let outcome = await EvaluationRunner().score(response: "Owners can export.", evaluationCase: value,
+            effectivePrompt: value.prompt + DocumentTestFixture.passage.text, suite: suite, runID: UUID(),
+            images: [], model: model, contextSize: 32_768, modelName: "Fixture", externalJudge: nil,
+            toolEvidence: nil, tokenCounter: DocumentJudgeFixtureTokenCounter())
+        #expect(outcome.trace?.attempts?.count == 1)
+        #expect(outcome.status == .unscored && outcome.errorCategory == "documentEvidence")
+    }
+
     /// A rejected pass followed by a failing grade is conflicting evidence, not a verified failure.
     @Test func conflictingQuoteRepairStaysUnscored() async throws {
         var suite = DocumentTestFixture.suite()
