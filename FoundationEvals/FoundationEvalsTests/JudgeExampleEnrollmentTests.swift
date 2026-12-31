@@ -59,6 +59,28 @@ struct JudgeExampleEnrollmentTests {
         #expect(store.suiteLocalState.humanCorrections.count == 1)
     }
 
+    /// A fresh annotation cannot make an altered assessment or case suitable for calibration.
+    @Test(arguments: ["rubric", "prompt", "expected"])
+    func reviewCannotEnrollAlteredEvidence(_ field: String) throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (store, original) = try setup(at: root)
+        var fixture = original
+        switch field {
+        case "rubric": fixture.run.assessments?[0].rubric += "Different"
+        case "prompt": fixture.run.results[0].prompt += "Edited"
+        default: fixture.run.results[0].expected += "Edited"
+        }
+        store.runs = [fixture.run]
+        let annotation = fixture.annotation(verdict: .failed)
+        try store.saveReview(annotation)
+        #expect(throws: EvaluationReviewError.self) {
+            try store.addReviewToJudgeChecks(reviewID: annotation.id, partition: .development)
+        }
+        #expect(store.suiteLocalState.reviewedJudgeExamples.isEmpty)
+        #expect(store.suiteLocalState.review.annotations.first?.id == annotation.id)
+    }
+
     /// Even a matching manifest cannot enroll a missing image from a saved run.
     @Test func missingJudgeImage() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
