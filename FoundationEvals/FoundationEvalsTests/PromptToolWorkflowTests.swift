@@ -133,6 +133,22 @@ struct PromptToolWorkflowTests {
         #expect(store.runs.isEmpty)
     }
 
+    /// A mixed import and an individual dataset preview must keep the explicit text usable.
+    @Test func mixedProductionInputs() throws {
+        var item = EvaluationCase(name: "Native", prompt: "Original", expected: "Old")
+        item.conversation.setupTurns = [.init(prompt: "First")]
+        let native = ProductionExample(id: item.id.uuidString, prompt: "Last", expected: "New",
+                                       input: try ProductionCodec.encode(item))
+        let external = ProductionExample(id: "external", prompt: "Which city?", expected: "Rome",
+                                         input: Data([0xff, 0, 42]))
+        let rows = try [native, external].map { try ToolPrompt.production($0, suite: nil) }
+        #expect(rows.count == 2 && rows[0].earlier == ["First"])
+        let single = try ToolPrompt.production(external, suite: nil)
+        #expect(single == ToolPrompt("external", "Which city?", expected: "Rome"))
+        #expect(rows[1] == single)
+        #expect(throws: (any Error).self) { try ToolPrompt.production(external, suite: EvaluationSuite()) }
+    }
+
     /// Match the native executor's row overrides while retaining context and local sampling limits.
     @Test func productionReplay() throws {
         var suite = EvaluationSuite()

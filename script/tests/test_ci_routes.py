@@ -452,6 +452,15 @@ class MatrixTests(unittest.TestCase):
             self.assertTrue(resource.is_file(), resource)
             json.loads(resource.read_text())
 
+    def test_full_ui_separates_review_from_lifecycle(self):
+        """Keep the two suites that exhausted one hosted desktop on separate full-coverage jobs."""
+        jobs = routes.full_coverage("UI timing regression")["ui_matrix"]
+        self.assertLessEqual(len(jobs), 4)
+        owners = {test: job["name"] for job in jobs for test in job["tests"]}
+        self.assertEqual(len(owners), sum(len(job["tests"]) for job in jobs))
+        self.assertNotEqual(owners[routes.UI_TARGET + "EvaluationReviewUITests"],
+                            owners[routes.UI_TARGET + "FoundationEvalsRunLifecycleUITests"])
+
     def test_recorded_durations_keep_the_slowest_groups_on_separate_desktops(self):
         """Balance measured groups while accounting for fallback time on new feature methods."""
         groups = {"runs": 100, "traces": 80, "settings": 40, "imports": 30}
