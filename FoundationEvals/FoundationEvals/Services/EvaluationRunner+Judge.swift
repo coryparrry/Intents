@@ -17,7 +17,7 @@ extension EvaluationRunner {
         var cost: EvaluationCost? = nil
     }
 
-    static let judgePromptVersion = "rubric-v14-document-candidate-quotes"
+    static let judgePromptVersion = "rubric-v15-document-quote-repair"
 
     static let judgeInstructions = """
         Evaluate the candidate response against each numbered rubric requirement.
@@ -158,6 +158,7 @@ extension EvaluationRunner {
         var totalUsage = EvaluationUsage()
         var activeJudge: LanguageModelSession?
         var correction: String?
+        var correctingDocumentQuote = false
         var reasoning: [String] = []
         do {
             let instructionTokens = try await tokenCounter.tokenCount(for: Instructions(instructions))
@@ -214,14 +215,33 @@ extension EvaluationRunner {
                     }
                     let judgment = EvaluationJudge.aggregate(checks: objectiveChecks + remappedChecks)
                     judgeTrace.checks = judgment.checks
-                    workflowRecorder?.finish(judgeSpanID, metadata: EvaluationWorkflowRecorder.usageMetadata(totalUsage))
+                    let reversedPass = correctingDocumentQuote && judgment.score < EvaluationSuite.judgePassingScore
                     if evaluationCase.documentEvidence != nil,
-                       let issue = Self.documentEvidenceIssue(remappedChecks, response: response) {
+                       let issue = reversedPass
+                           ? "The two assessments disagree after quotation review. Check the answer manually."
+                           : Self.documentEvidenceIssue(remappedChecks, response: response) {
+                        attempts[attempts.count - 1].validationError = issue
+                        judgeTrace.attempts = attempts
+                        if suite.modelConfiguration.provider == .onDevice, correction == nil {
+                            try Task.checkCancellation()
+                            correctingDocumentQuote = true
+                            correction = """
+                                Your quotation did not match candidateAnswer. Reassess the requirement from scratch.
+                                Copy the relevant words exactly from candidateAnswer inside double quotation marks.
+                                Keep abbreviations and punctuation. Never expand the answer using referenceAnswer.
+                                If the candidate omits the required fact, score 1 or 2 and explain the omission.
+                                """
+                            judgeTrace.checks = objectiveChecks
+                            continue
+                        }
                         judgeTrace.validationError = issue
+                        workflowRecorder?.finish(judgeSpanID, status: .failed, errorMessage: issue,
+                            metadata: EvaluationWorkflowRecorder.usageMetadata(totalUsage))
                         return JudgeOutcome(status: .unscored, rationale: issue,
                             durationMilliseconds: Self.milliseconds(since: started), usage: totalUsage,
                             errorCategory: "documentEvidence", errorMessage: issue, trace: judgeTrace)
                     }
+                    workflowRecorder?.finish(judgeSpanID, metadata: EvaluationWorkflowRecorder.usageMetadata(totalUsage))
                     return JudgeOutcome(status: judgment.score >= EvaluationSuite.judgePassingScore ? .passed : .failed,
                         score: judgment.score, rationale: judgment.rationale,
                         durationMilliseconds: Self.milliseconds(since: started), usage: totalUsage,
