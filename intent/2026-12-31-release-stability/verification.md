@@ -95,3 +95,46 @@ badge=(test -parallel-testing-enabled NO -only-testing:FoundationEvalsTests/Prom
 ```
 
 The unchanged badge test passed after guarding the view on a reply with no generation error. The fixed run had 12 passes, one opt-in skip, no failures. A missed required call still displays Miss on a completed reply. The correction changes no check result or trace. Documentation passed for 784/784 changed functions and 3189/3189 production functions.
+
+## Reviewed candidate
+
+The same independent reviewer verified the specific correction at dcc4eb6804b1ea464f21354c15c345e03bf83242 at 2026-12-31 12:03 UTC. No scoped findings remain. The final native suite had 1,246 passes, zero failures and six opt-in skips (live news and five document quality campaigns). This run includes all six previously enabled synthetic model checks. As above, the ordinary runner separately excludes two manual-only methods.
+
+```sh
+TEST_RUNNER_INTENTS_PROMPT_CHECK_LIVE=1 TEST_RUNNER_INTENTS_DOCUMENT_LIVE_SMOKE=1 CI_TEST_SELECTION='["FoundationEvalsTests"]' TEST_RUNNER_INTENTS_TOOLS_LIVE=1 nice -n 15 python3 script/ci_native_tests.py --products "$D/Build/Build/Products" --result "$D/full.xcresult"
+```
+
+### Release limits
+
+The [document quality conditions](../../docs/DOCUMENT_SUITE_QUALITY.md#review-and-qualification) and prior [frozen false approvals](../2026-12-29-prompt-check/review.md#a-green-result-can-still-be-wrong) remain open. The scoring code, fixture corpus and quality harness did not change since the previous qualification attempt. Successful single-document generation does not establish broad scoring reliability. Do not qualify the judge from this pass.
+
+The local base still needs current-source hosted interaction checks, a human review of the release flows including narrow windows and credentials, and maintainer approval. Live private-store authorization, live service and physical-device behavior, distribution signing, notarization, signed installer, update feed and installed upgrade are unverified. No version bump or release action was requested.
+
+### Production and SDK
+
+```sh
+set -e
+nice -n 15 bash script/ci_production_evals.sh
+nice -n 15 bash script/ci_sdk_consumer.sh
+```
+
+ProductionEvals passed 89 tests across 10 suites. The scale fixture completed 10,000 responses from 5,000 distinct sources with no duplicate execution after pause and resume. The CLI passed 98 worker-process assertions covering bounded resume, backend isolation, capture, review, export and timeout. A clean downstream SDK consumer built successfully. These checks used synthetic fixtures.
+
+### Local Release app and branch handoff
+
+The optimized arm64 app built from dcc4eb6804b1ea464f21354c15c345e03bf83242. The embedded source matches exactly. Strict ad hoc signature verification passed before and after copying. The app has the six usage descriptions and no embedded FoundationEvalsTests.xctest. Its local Xcode defaults are version 1.0, build 1. Release automation supplies real version numbers. The Release configuration uses ordinary workspace storage and was not launched against the owner's data.
+
+```sh
+nice -n 15 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Release -destination 'platform=macOS' -derivedDataPath "$D/Build" -clonedSourcePackagesDirPath "$PACKAGES" -disableAutomaticPackageResolution -skipPackageUpdates CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= COMPILER_INDEX_STORE_ENABLE=NO ARCHS=arm64 FOUNDATION_EVALS_SOURCE_COMMIT=dcc4eb6804b1ea464f21354c15c345e03bf83242 build
+app="$D/Build/Build/Products/Release/Intents.app"
+codesign --verify --deep --strict "$app"
+plutil -extract FoundationEvalsSourceCommit raw "$app/Contents/Info.plist"
+test ! -e "$app/Contents/PlugIns/FoundationEvalsTests.xctest"
+lipo -archs "$app/Contents/MacOS/FoundationEvals"
+ditto "$app" "dist/Intents Candidate dcc4eb680.app"
+codesign --verify --strict --deep "dist/Intents Candidate dcc4eb680.app"
+```
+
+The maintainer authorized pushing codex/overview-tools with an exception for local XCUITest, running hosted CI, and leaving the branch unmerged. No PR exists for this branch. A local proposed title and 32 override entries for the aggregate main diff passed script.release_notes.validate_pull_request. The full router output remained identical after the review correction. Reuse of script, Swift package, plugin and website checks is limited to unchanged inputs. The final native, documentation and whitespace checks cover the review correction. The following commit records verification only.
+
+Next check the GitHub Actions CI dispatch on the exact pushed head, including all four UI groups. Resolve any failures before considering a merge. No approval to merge or publish.
