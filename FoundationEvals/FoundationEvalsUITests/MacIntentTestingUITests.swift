@@ -413,6 +413,28 @@ final class MacIntentTestingUITests: XCTestCase {
         add(attachment)
     }
 
+    /// Reject the two offscreen controls from the hosted failure, including at translated window origins.
+    func testTurnControlsMustBeInsideConversation() {
+        for offset in [-580, 0, 470] {
+            let shift = CGFloat(offset)
+            let page = CGRect(x: 744, y: 577 + shift, width: 692, height: 511)
+            let removal = CGRect(x: 1381, y: 540 + shift, width: 13, height: 13)
+            let turn = CGRect(x: 768, y: 538 + shift, width: 39, height: 16)
+            for button in [removal, turn] {
+                XCTAssertFalse(Self.visibleTurnControl(button, in: page))
+                XCTAssertTrue(Self.visibleTurnControl(button.offsetBy(dx: 0, dy: 180), in: page))
+                XCTAssertFalse(Self.visibleTurnControl(button.offsetBy(dx: 0, dy: 600), in: page))
+                XCTAssertFalse(Self.visibleTurnControl(button.offsetBy(dx: 700, dy: 180), in: page))
+            }
+            XCTAssertFalse(Self.visibleTurnControl(.null, in: page))
+        }
+    }
+
+    /// Conversation controls must be fully visible, including a small margin against the scroll edges.
+    private static func visibleTurnControl(_ frame: CGRect, in viewport: CGRect) -> Bool {
+        !frame.isEmpty && viewport.insetBy(dx: 0, dy: 8).contains(frame)
+    }
+
     /// Recovers unsaved authoring on relaunch and requires a choice before removing a turn's expectations.
     @MainActor
     func testSiriStudioRecoversUnsavedEditsAndConfirmsTurnRemoval() throws {
@@ -440,6 +462,8 @@ final class MacIntentTestingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["siri-studio-unsaved"].exists)
         let removals = app.buttons.matching(identifier: "Remove turn")
         XCTAssertEqual(removals.count, 2)
+        let page = app.scrollViews["App Intent steps"]
+        XCTAssertTrue(Self.visibleTurnControl(removals.element(boundBy: 1).frame, in: page.frame))
         removals.element(boundBy: 1).click()
         let confirmation = app.sheets.containing(.button, identifier: "Remove turn and expectations").firstMatch
         XCTAssertTrue(confirmation.buttons["Remove turn and expectations"].waitForExistence(timeout: 3))
@@ -459,6 +483,7 @@ final class MacIntentTestingUITests: XCTestCase {
         app.buttons.matching(identifier: "Remove turn").element(boundBy: 1).click()
         confirmation.buttons["Remove turn and expectations"].click()
         XCTAssertFalse(second.exists)
+        XCTAssertEqual(app.textViews["siri-studio-utterance-1"].value as? String, "Open the fixture.")
         let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         attachment.name = "Siri Studio recovered authoring and confirmed turn removal"
         attachment.lifetime = .keepAlways
