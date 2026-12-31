@@ -1,0 +1,7 @@
+# Tests and verification
+
+[Job 164096955595](https://github.com/coryparrry/Intents/actions/runs/52997222757/job/164096955595) failed testFirstModelCheckExplainsTheSavedResult. The hierarchy attachment 2C30C104 placed the field at y=975…1001 and the window and scroll view ended at 978. The recording at 35.4 seconds shows the resize cursor at the bottom edge. The click was followed by a keyboard focus error. No overlay appears in that frame. The other first-model check passed. See [intent](intent.md) and [spec](spec.md).
+
+1. In FoundationEvals/FoundationEvalsUITests/FoundationEvalsRunLifecycleUITests.swift checkpoint a pre-click assertion against the owning viewport. Replay it on the captured geometry without desktop interaction. Keep this assertion after the fix.
+2. Reuse bounded scrollIntoView after selecting the provider. Keep the wheel inside the view, away from the scrollbar, check the field before clicking, and return safely if unreachable. Ensure the suite name can be reached again to end editing. Preserve all assertions and avoid blind keyboard retries. Document this recurring interaction in docs/ci.md. Revert scoped test changes to roll back.
+3. Build the affected UI target, verify the unchanged selection, documentation, PR metadata and previous evidence with source hashes. Have an independent reviewer challenge the stable diff, push the feature branch, verify the named cases and current CI and check PR comments. Inspect the hosted capture. Keep all human approvals separate.
