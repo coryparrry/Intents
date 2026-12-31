@@ -19,12 +19,10 @@ struct ProductionResultDetailView: View {
                 } else {
                     Text(record.metadata["task"] ?? record.exampleID).font(.title2.weight(.semibold))
                     if let example = model.selectedExample {
-                        let context = model.selectedJob.flatMap {
-                            try? ProductionCodec.decode(NativeProductionContext.self, $0.configuration.executionContext)
-                        }
-                        if let row = try? ToolPrompt.production(example, suite: context?.suite) {
-                            PromptToolAction(.prompts([row]))
-                        }
+                        let context = model.selectedJob.map {
+                            ProductionPromptContext(executionContext: $0.configuration.executionContext)
+                        } ?? .preview
+                        ProductionPromptAction(examples: [example], context: context)
                         LabeledText(label: "Prompt", text: example.prompt)
                         if let expected = example.expected { LabeledText(label: "Reference answer", text: expected) }
                         if let feedback = example.feedback { LabeledText(label: "Production feedback", text: feedback) }

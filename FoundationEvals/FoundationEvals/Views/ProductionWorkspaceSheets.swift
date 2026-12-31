@@ -52,8 +52,8 @@ struct ProductionImportSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Preview · first \(preview.count) examples").font(.subheadline.weight(.medium))
                 if let previewError { Text(previewError).font(.callout).foregroundStyle(.red) }
-                if !preview.isEmpty, let rows = try? preview.map({ try ToolPrompt.production($0, suite: nil) }) {
-                    PromptToolAction(.prompts(rows))
+                if !preview.isEmpty {
+                    ProductionPromptAction(examples: preview, context: .preview)
                 }
                 ForEach(preview) { example in
                     Text("\(example.id) · \(example.partition.rawValue) · \(example.prompt.prefix(120))").font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -158,7 +158,7 @@ struct ProductionJobSheet: View {
                         .accessibilityLabel("Dataset")
                         .accessibilityIdentifier("Batch dataset")
                     if let choice = model.datasets.first(where: { $0.revision == dataset }) {
-                        DatasetPromptTools(model: model, dataset: choice, suite: store.draftSuite)
+                        DatasetPromptTools(model: model, dataset: choice, context: .native(store.draftSuite))
                     }
                     Stepper("\(repetitions) \(repetitions == 1 ? "trial" : "trials") per example and target", value: $repetitions, in: 1...20)
                     TextField("Minimum pass rate (%)", value: $passRate, format: .number)
@@ -272,11 +272,29 @@ struct ProductionJobSheet: View {
     }
 }
 
+/// Imports and result details share the same text-only boundary and native failure explanation.
+struct ProductionPromptAction: View {
+    let examples: [ProductionExample]
+    let context: ProductionPromptContext
+
+    var body: some View {
+        let rows = examples.compactMap { context.prompt(for: $0) }
+        if rows.count == examples.count {
+            PromptToolAction(.prompts(rows))
+            if let notice = context.notice, examples.contains(where: { $0.input != nil }) {
+                Text(notice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            Text(context.failure).font(.callout).foregroundStyle(.secondary)
+        }
+    }
+}
+
 /// Read just one explicitly chosen example, off the main actor, without touching the job or its results.
 struct DatasetPromptTools: View {
     let model: ProductionWorkspaceStore
     let dataset: ProductionDataset
-    var suite: EvaluationSuite?
+    var context: ProductionPromptContext = .preview
     @State private var position = 1
     @State private var loading: Task<Void, Never>?
     @State private var error: String?
@@ -296,7 +314,7 @@ struct DatasetPromptTools: View {
             }
             .onChange(of: dataset.revision) { reset() }
             .onDisappear { reset() }
-            .sheet(item: $flow) { PromptToolSheet(flow: $0) }
+            .sheet(item: $flow) { PromptToolSheet(flow: $0, inputNotice: context.notice) }
         }
     }
 
@@ -323,7 +341,11 @@ struct DatasetPromptTools: View {
                     try ProductionDatasetReader(storage: storage, revision: revision).example(at: index)
                 }.value
                 guard !Task.isCancelled else { return }
-                flow = PromptToolWorkflow(.prompts([try ToolPrompt.production(row, suite: suite)]))
+                guard let prompt = context.prompt(for: row) else {
+                    error = context.failure
+                    return
+                }
+                flow = PromptToolWorkflow(.prompts([prompt]))
             } catch {
                 if !Task.isCancelled { self.error = "Could not read this example." }
             }

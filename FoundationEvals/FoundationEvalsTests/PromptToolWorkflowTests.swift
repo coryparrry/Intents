@@ -149,6 +149,48 @@ struct PromptToolWorkflowTests {
         #expect(throws: (any Error).self) { try ToolPrompt.production(external, suite: EvaluationSuite()) }
     }
 
+    /// Verify the shared import, dataset and result projections, including a command with native-shaped bytes.
+    @Test func productionPreviewContexts() async throws {
+        var suite = EvaluationSuite()
+        suite.instructions = "Frozen settings"
+        suite.scoringMode = .exactMatch
+        var item = EvaluationCase(name: "Case", prompt: "Original", expected: "Original answer")
+        item.conversation.setupTurns = [.init(prompt: "Suite setup")]
+        let row = ProductionExample(id: item.id.uuidString, prompt: "Which city?", expected: "Rome",
+                                    input: try ProductionCodec.encode(item))
+        let binary = ProductionExample(id: "external", prompt: "Which country?", expected: "Italy",
+                                       input: Data([255, 1]))
+        var configuration = NativeProductionContext(suite: suite, images: [])
+        let native = ProductionPromptContext(executionContext: try ProductionCodec.encode(configuration))
+        let copy = try #require(native.prompt(for: row))
+        #expect(copy.earlier == ["Suite setup"] && copy.input.instructions == "Frozen settings")
+        #expect(native.prompt(for: binary) == nil && native.failure.contains("native case"))
+        configuration.kind = "command"
+        let command = ProductionPromptContext(executionContext: try ProductionCodec.encode(configuration))
+        #expect(command.prompt(for: row) == ToolPrompt(row.id, row.prompt, expected: "Rome"))
+        #expect(command.prompt(for: binary) == ToolPrompt(binary.id, binary.prompt, expected: "Italy"))
+        #expect(command.notice?.contains("Text only") == true)
+        let invalid = ProductionPromptContext(executionContext: Data(#"{"kind":"native-suite-v1"}"#.utf8))
+        #expect(invalid.prompt(for: row) == nil && invalid.failure.contains("configuration"))
+        let mixed = ProductionPromptAction(examples: [row, binary], context: .preview)
+        let detail = ProductionPromptAction(examples: [binary], context: command)
+        let preview = VStack(alignment: .leading, spacing: 12) {
+            Text("Import preview").font(.headline)
+            mixed
+            Divider()
+            Text("External result").font(.headline)
+            detail
+            Divider()
+            Text("Native suite with an incompatible example").font(.headline)
+            ProductionPromptAction(examples: [binary], context: native)
+        }.padding()
+        try await EntryPresentationTests.capture(preview, named: "Production prompt checks",
+            bounds: NSRect(x: 0, y: 0, width: 540, height: 355))
+        var plain = binary
+        plain.input = nil
+        #expect(native.prompt(for: plain)?.input.example.input == binary.prompt)
+    }
+
     /// Match the native executor's row overrides while retaining context and local sampling limits.
     @Test func productionReplay() throws {
         var suite = EvaluationSuite()

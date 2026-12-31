@@ -29,10 +29,14 @@ struct ToolPrompt: Sendable, Equatable {
 
     /// A production row overrides the encoded case's prompt and answer, as in NativeProductionExecutor.
     static func production(_ row: ProductionExample, suite: EvaluationSuite?) throws -> Self {
-        let context = try row.input.map { try ProductionCodec.decode(EvaluationCase.self, $0).conversation }
-        let expected = suite == nil || suite?.scoringMode == .exactMatch ? row.expected ?? "" : ""
-        let earlier = context?.toolSetup ?? []
-        guard let suite else { return .init(row.id, row.prompt, expected: expected, earlier: earlier) }
+        guard let suite else {
+            // Suite snapshots carry the case ID as the row ID. Other imports may contain arbitrary bytes.
+            let item = row.input.flatMap { try? ProductionCodec.decode(EvaluationCase.self, $0) }
+            let earlier = item.flatMap { $0.id == UUID(uuidString: row.id) ? $0.conversation.toolSetup : nil }
+            return .init(row.id, row.prompt, expected: row.expected ?? "", earlier: earlier ?? [])
+        }
+        let earlier = try row.input.map { try ProductionCodec.decode(EvaluationCase.self, $0).conversation.toolSetup } ?? []
+        let expected = suite.scoringMode == .exactMatch ? row.expected ?? "" : ""
         return .init(row.id, row.prompt, instructions: suite.instructions, expected: expected,
                      earlier: earlier, model: suite.modelConfiguration)
     }
@@ -54,6 +58,52 @@ struct ToolPrompt: Sendable, Equatable {
             if text.utf8.count > 8192 { return "Keep earlier prompts within 8 KiB each." }
         }
         return nil
+    }
+}
+
+/// An external worker owns its payload even when the bytes happen to look like a native case.
+enum ProductionPromptContext {
+    case preview
+    case external
+    case native(EvaluationSuite)
+    case invalid
+
+    /// Inspect the discriminator before accepting any suite supplied with a job.
+    init(executionContext: Data) {
+        struct Header: Decodable { let kind: String }
+        guard let header = try? ProductionCodec.decode(Header.self, executionContext) else {
+            self = .invalid
+            return
+        }
+        guard header.kind == "native-suite-v1" else { self = .external; return }
+        guard let context = try? ProductionCodec.decode(NativeProductionContext.self, executionContext) else {
+            self = .invalid
+            return
+        }
+        self = .native(context.suite)
+    }
+
+    var notice: String? {
+        switch self {
+        case .external: "Text only. Prompt tools use the prompt and reference answer without the worker’s input data."
+        case .preview: "Prompt tools use text and recognized suite setup turns. Other input data stays out of the check."
+        case .native, .invalid: nil
+        }
+    }
+
+    var failure: String {
+        if case .invalid = self { return "Prompt tools can’t read the saved job configuration." }
+        return "Prompt tools need a valid native case for this suite."
+    }
+
+    /// A failed native projection must remain distinct from a failed dataset read.
+    func prompt(for row: ProductionExample) -> ToolPrompt? {
+        switch self {
+        case .preview: try? ToolPrompt.production(row, suite: nil)
+        case .external: ToolPrompt(row.id, row.prompt, expected: row.expected ?? "")
+        case .native(let suite): try? ToolPrompt.production(row, suite: suite)
+        case .invalid: nil
+        }
     }
 }
 

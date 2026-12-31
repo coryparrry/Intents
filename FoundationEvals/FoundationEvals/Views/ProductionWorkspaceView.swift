@@ -232,7 +232,8 @@ struct ProductionWorkspaceView: View {
                         Button("View report") { pane = .reports }
                     }
                     if let data = model.datasets.first(where: { $0.revision == job.datasetRevision }) {
-                        DatasetPromptTools(model: model, dataset: data, suite: context?.suite)
+                        DatasetPromptTools(model: model, dataset: data,
+                                           context: .init(executionContext: job.configuration.executionContext))
                         Text("\(data.name) · \(data.version) · \(job.plannedCount) planned responses").foregroundStyle(.secondary)
                     }
                     let phase = model.progress?.phase ?? model.report?.phase

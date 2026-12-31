@@ -44,6 +44,7 @@ struct PromptToolAction: View {
 
 struct PromptToolSheet: View {
     let flow: PromptToolWorkflow
+    let inputNotice: String?
     var features: Binding<EvaluationFeatureConfiguration>?
     @Environment(\.dismiss) private var dismiss
     @State private var choosing: Bool
@@ -54,8 +55,9 @@ struct PromptToolSheet: View {
     @State private var notice: String?
 
     /// New actions start in the picker. A restored selection can go straight to its editable preview.
-    init(flow: PromptToolWorkflow, features: Binding<EvaluationFeatureConfiguration>? = nil) {
+    init(flow: PromptToolWorkflow, features: Binding<EvaluationFeatureConfiguration>? = nil, inputNotice: String? = nil) {
         self.flow = flow
+        self.inputNotice = inputNotice
         self.features = features
         _choosing = State(initialValue: flow.check.tools.enabled.isEmpty)
     }
@@ -100,6 +102,9 @@ struct PromptToolSheet: View {
             Text(check.tools.enabled.isEmpty ? "Choose tools to run a check." : sources).font(.headline)
             Text("Temporary on this Mac. Uses the prompt text and listed turns with the selected tools. Original runs, attachments, saved history and other providers stay separate.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let inputNotice {
+                Text(inputNotice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if flow.hasBatch {
                 Picker("Test", selection: Binding(get: { flow.selected }, set: { flow.select($0) })) {
                     Text(flow.source.action).tag(nil as Int?)
