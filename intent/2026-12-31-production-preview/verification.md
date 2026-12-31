@@ -45,3 +45,19 @@ git diff --check "$(git merge-base origin/codex/foundation-models-input-debugger
 git diff --cached --check
 git diff --check
 ```
+
+## Follow-up on the three review findings
+
+Independent reviewer /root/production_review held 261ed6f88..c4ab657ed at 15:23:11 UTC. Confirmed that a matching result artifact could supply an external job’s prompt, workers without JSON settings lost the action, and the job control reused state on the same dataset. The timing replay and gate records held. The earlier statement about the job kind applies to the fallback projection at that revision. The normal result path also needs that boundary.
+
+The focused command below produced 23 passes, two failures and one skip. The captured-job fixture still selected the matched artifact and all three opaqueWorkerContext cases failed. The connection probe failed on the missing job identity. Checkpoint 9531919fe extracted the unchanged detail selection for direct testing. ProductionResultDetailView.detailRun now requires a declared native context before displaying recorded prompt actions. A matched trace remains available separately through Inspect trace. Empty, opaque and untagged worker contexts offer text copies. A broken declared native context still reports a configuration error. The dataset control is keyed to the selected job, and both success and error results check ownership before publication. This last interaction has source coverage only.
+
+```sh
+nice -n 15 xcodebuild -quiet -jobs 3 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$D/Build" -clonedSourcePackagesDirPath "$PACKAGES" -disableAutomaticPackageResolution -skipPackageUpdates CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= COMPILER_INDEX_STORE_ENABLE=NO GCC_GENERATE_DEBUGGING_SYMBOLS=NO DEBUG_INFORMATION_FORMAT= SWIFT_SERIALIZE_DEBUGGING_OPTIONS=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO CLANG_ENABLE_EXPLICIT_MODULES=NO test -parallel-testing-enabled NO -collect-test-diagnostics never '-only-testing:FoundationEvalsTests/PromptToolWorkflowTests' '-only-testing:FoundationEvalsTests/ProductionBatchNavigationTests' -resultBundlePath "$D/detail-red.xcresult"
+nice -n 15 xcodebuild -quiet -jobs 3 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Debug -destination 'platform=macOS' -derivedDataPath "$D/Build" -clonedSourcePackagesDirPath "$PACKAGES" -disableAutomaticPackageResolution -skipPackageUpdates CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= COMPILER_INDEX_STORE_ENABLE=NO GCC_GENERATE_DEBUGGING_SYMBOLS=NO DEBUG_INFORMATION_FORMAT= SWIFT_SERIALIZE_DEBUGGING_OPTIONS=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO CLANG_ENABLE_EXPLICIT_MODULES=NO build-for-testing -only-testing:FoundationEvalsTests -only-testing:FoundationEvalsUITests
+TEST_RUNNER_INTENTS_PROMPT_CHECK_LIVE=1 TEST_RUNNER_INTENTS_DOCUMENT_LIVE_SMOKE=1 CI_TEST_SELECTION='["FoundationEvalsTests"]' TEST_RUNNER_INTENTS_TOOLS_LIVE=1 nice -n 15 python3 script/ci_native_tests.py --products "$D/Build/Build/Products" --result "$D/detail-full.xcresult"
+xcrun xcresulttool get test-results summary --path "$D/detail-full.xcresult"
+xcrun xcresulttool export attachments --path "$D/detail-full.xcresult" --output-path "$D/detail-attachments"
+```
+
+Both targets built. Native suite passed 1,261 with six opt-in skips and zero failures. The captured fixture and three opaque cases passed. Rechecked the mounted preview, external and incompatible native control capture, 19/19 source connections, 319/319 changed functions and 3,200/3,200 production functions. Script inputs are unchanged from the successful run above. No live external data.

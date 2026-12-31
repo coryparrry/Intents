@@ -294,6 +294,7 @@ struct ProductionPromptAction: View {
 struct DatasetPromptTools: View {
     let model: ProductionWorkspaceStore
     let dataset: ProductionDataset
+    var jobID: UUID?
     var context: ProductionPromptContext = .preview
     @State private var position = 1
     @State private var loading: Task<Void, Never>?
@@ -340,14 +341,15 @@ struct DatasetPromptTools: View {
                 let row = try await Task.detached(priority: .utility) {
                     try ProductionDatasetReader(storage: storage, revision: revision).example(at: index)
                 }.value
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, jobID == nil || jobID == model.selectedJobID else { return }
                 guard let prompt = context.prompt(for: row) else {
                     error = context.failure
                     return
                 }
                 flow = PromptToolWorkflow(.prompts([prompt]))
             } catch {
-                if !Task.isCancelled { self.error = "Could not read this example." }
+                guard !Task.isCancelled, jobID == nil || jobID == model.selectedJobID else { return }
+                self.error = "Could not read this example."
             }
         }
     }

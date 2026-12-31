@@ -6,7 +6,8 @@ struct ProductionResultDetailView: View {
     @State private var traceSampleID: UUID?
     /// Selects the saved run that supplies prompt actions and detailed result fields.
     var detailRun: EvaluationRun? {
-        guard let record = model.selectedRecord, let job = model.selectedJob else { return nil }
+        guard let record = model.selectedRecord, let job = model.selectedJob,
+              case .native = ProductionPromptContext(executionContext: job.configuration.executionContext) else { return nil }
         return ProductionResultPresentation.nativeRun(record: record, job: job)
     }
 
@@ -37,7 +38,7 @@ struct ProductionResultDetailView: View {
                     if let explanation = record.response.explanation { Text(explanation).font(.callout).foregroundStyle(.secondary).textSelection(.enabled) }
                 }
                 if let output = model.review?.response?.output { LabeledText(label: "Reconciled output", text: output) }
-                if let run = validatedRun {
+                if let run = validatedRun ?? model.selectedJob.flatMap({ ProductionResultPresentation.nativeRun(record: record, job: $0) }) {
                     Button("Inspect trace", systemImage: "point.3.connected.trianglepath.dotted") { trace = run }.buttonStyle(.bordered)
                 }
                 DisclosureGroup("Operator review") {

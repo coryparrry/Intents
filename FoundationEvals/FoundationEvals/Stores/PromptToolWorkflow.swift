@@ -71,11 +71,11 @@ enum ProductionPromptContext {
     /// Inspect the discriminator before accepting any suite supplied with a job.
     init(executionContext: Data) {
         struct Header: Decodable { let kind: String }
-        guard let header = try? ProductionCodec.decode(Header.self, executionContext) else {
-            self = .invalid
+        guard let header = try? ProductionCodec.decode(Header.self, executionContext),
+              header.kind == "native-suite-v1" else {
+            self = .external
             return
         }
-        guard header.kind == "native-suite-v1" else { self = .external; return }
         guard let context = try? ProductionCodec.decode(NativeProductionContext.self, executionContext) else {
             self = .invalid
             return
