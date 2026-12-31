@@ -6,6 +6,39 @@ import Testing
 
 @MainActor
 struct JudgmentCorrectionPersistenceTests {
+    /// A successful rubric is advisory even when it replaces a text check. A text reassessment restores text guidance.
+    @Test(arguments: [ScoringMode.exactMatch, .modelJudge], [ScoringMode.exactMatch, .modelJudge])
+    func successfulAssessmentGuidance(original: ScoringMode, displayed: ScoringMode) async throws {
+        let root = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EvaluationStore(supportDirectory: root)
+        var (run, assessment) = makeFixture(store: store, promptVersion: EvaluationRunner.judgePromptVersion)
+        var suite = store.suite
+        suite.scoringMode = displayed
+        assessment.scoringContract = try EvaluationScoringContract(suite: suite)
+        run.assessments = [assessment]
+        run.scoringMode = original
+        let report = RunReportPresentation(run: run)
+        try #require(run.reportScoringMode == displayed)
+        if displayed == .modelJudge {
+            #expect(report.headline.contains("AI rubric"))
+            #expect(report.nextStep.contains("advisory"))
+            #expect(report.nextStep.contains("requirement"))
+            if original == .exactMatch {
+                let summary = RunReportSummary(presentation: report, editCase: nil)
+                try await EntryPresentationTests.capture(summary, named: "Advisory rubric", dark: true,
+                    settle: .milliseconds(350), bounds: NSRect(x: 0, y: 0, width: 620, height: 230))
+            }
+        } else {
+            #expect(report.headline == "All responses passed their checks")
+            #expect(!report.nextStep.contains("advisory"))
+        }
+        run.plannedSampleCount = 2
+        #expect(RunReportPresentation(run: run).headline.contains("incomplete"))
+        run.cancelled = true
+        #expect(RunReportPresentation(run: run).headline.contains("cancelled"))
+    }
+
     /// Contradictory human scores must stay out of both local corrections and calibration examples.
     @Test func correctionScoresFollowRecordedThreshold() throws {
         let directory = temporaryDirectory()

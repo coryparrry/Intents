@@ -4,6 +4,92 @@ import Testing
 
 @MainActor
 struct PromptToolWorkflowTests {
+    /// A good reply cannot hide a missing call. Exercise both orders and mixed outcomes on each side.
+    @Test(arguments: BenchRecipe.Check.allCases)
+    func requiredCallsInComparison(_ check: BenchRecipe.Check) async throws {
+        let recipe = BenchRecipe(name: "Album", check: check, examples:
+            ["missing", "wrong query", "correct", "wrong reply", "error"].map {
+                .init(input: $0, expected: "Rome")
+            }, repetitions: 2)
+        let flow = PromptToolWorkflow(.compare(recipe))
+        flow.check.tools.fixtures.enabled = [.photos]
+        flow.check.tools.fixtures.required = .photos
+        flow.check.tools.fixtures.query = "holiday"
+        flow.run { runner, prompt in
+            let text = prompt.input.example.input
+            if text != "missing" && text != "error" {
+                _ = try? await runner.call(.photos, query: text == "wrong query" ? "weekend" : "holiday")
+            }
+            return PromptToolResult(await runner.recorder.snapshot(),
+                reply: text == "error" ? nil : text == "wrong reply" ? "London" : "Rome",
+                error: text == "error" ? "Unavailable" : nil, input: prompt.input, fixtures: runner.settings.fixtures)
+        }
+        await flow.check.task?.value
+        let summary = try #require(flow.summary)
+        #expect(flow.rows.count == recipe.requestCount)
+        for side in ["A", "B"] {
+            let totals = check == .review ? "4 for review · 4 failed" : "2 passed · 6 failed"
+            #expect(summary.contains("\(side) · \(totals) · 2 errors"))
+        }
+        for row in flow.rows {
+            let outcome: String = switch row.prompt.input.example.input {
+            case "error": "error"
+            case "missing", "wrong query": "failed"
+            case "wrong reply" where check != .review: "failed"
+            default: check == .review ? "review" : "passed"
+            }
+            #expect(row.prompt.title.hasSuffix(outcome))
+            if outcome != "review" { #expect(row.result.passed == (outcome == "passed")) }
+        }
+        if check == .exact {
+            try await EntryPresentationTests.capture(PromptToolSheet(flow: flow), named: "Combined comparison",
+                bounds: NSRect(x: 0, y: 0, width: 630, height: 560))
+        }
+    }
+
+    /// The debugger and fixed pair still evaluate the actual answers and disclose missing calls separately.
+    @Test func requiredCallsInSearch() async throws {
+        let session = DebuggerSession()
+        let pair = try MacCheck(#require(session.report))
+        for source in [PromptToolSource.debug(session.toolDraft), .mac(pair)] {
+            let flow = PromptToolWorkflow(source)
+            flow.check.tools.fixtures.enabled = [.photos]
+            flow.check.tools.fixtures.required = .photos
+            flow.run { runner, prompt in
+                PromptToolResult([], reply: "Rome", error: nil, input: prompt.input, fixtures: runner.settings.fixtures)
+            }
+            await flow.check.task?.value
+            #expect(!flow.rows.isEmpty && flow.rows.allSatisfy { $0.result.reply == "Rome" && $0.result.passed == false })
+            let summary = try #require(flow.summary)
+            #expect(summary.contains("Required tool missed on \(flow.rows.count) of \(flow.rows.count)"))
+            #expect(summary.contains("Answers"))
+        }
+    }
+
+    /// A selected conversation includes every setup turn in the same ceiling as a complete batch.
+    @Test(arguments: [499, 500, 501, 502])
+    func selectedRequestCeiling(_ count: Int) async throws {
+        let long = ToolPrompt("Long", "Last", earlier: Array(repeating: "Prior", count: count - 1))
+        let small = ToolPrompt("Small", "Hello")
+        for prompts in [[long], [long, small]] {
+            let flow = PromptToolWorkflow(.prompts(prompts))
+            flow.check.tools.fixtures.enabled = [.photos]
+            #expect((flow.issue == nil) == (flow.count <= 500))
+            flow.select(0)
+            #expect((flow.issue == nil) == (count <= 500))
+            flow.run { runner, prompt in
+                #expect(count <= 500)
+                return PromptToolResult([], reply: "OK", error: nil, input: prompt.input, fixtures: runner.settings.fixtures)
+            }
+            await flow.check.task?.value
+            #expect(flow.rows.count == (count <= 500 ? 1 : 0))
+            if prompts.count == 2 {
+                flow.select(1)
+                #expect(flow.count == 1 && flow.issue == nil)
+            }
+        }
+    }
+
     /// Pending text, instructions, exact checks and conversation history are copied without saving anything.
     @Test func pendingCase() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
