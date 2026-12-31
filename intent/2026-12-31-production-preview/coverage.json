@@ -1,0 +1,82 @@
+{
+  "full_coverage": true,
+  "native": true,
+  "ui": true,
+  "input_conversion": false,
+  "sdk_consumer": true,
+  "production_evals": true,
+  "swift_suites": [
+    "*"
+  ],
+  "python_tests": [
+    "script.tests.test_changed_function_docs",
+    "script.tests.test_ci_core_scheme",
+    "script.tests.test_ci_failure_summary",
+    "script.tests.test_ci_gate",
+    "script.tests.test_ci_macos_signing",
+    "script.tests.test_ci_native_cache",
+    "script.tests.test_ci_native_routes",
+    "script.tests.test_ci_native_tests",
+    "script.tests.test_ci_production_evals",
+    "script.tests.test_ci_route_outputs",
+    "script.tests.test_ci_routes",
+    "script.tests.test_ci_run_tests",
+    "script.tests.test_ci_ui_display",
+    "script.tests.test_ci_ui_xctestrun",
+    "script.tests.test_ci_workflow",
+    "script.tests.test_docstring_coverage",
+    "script.tests.test_document_quality_report",
+    "script.tests.test_document_semantic_report",
+    "script.tests.test_local_app_build",
+    "script.tests.test_package_installer_workflow",
+    "script.tests.test_release_dispatch",
+    "script.tests.test_release_notes",
+    "script.tests.test_release_pr",
+    "script.tests.test_release_validation",
+    "script.tests.test_shared_app_sources",
+    "script.tests.test_update_feed",
+    "script.tests.test_update_homebrew",
+    "script.tests.test_upload_posthog_symbols",
+    "script.tests.test_wait_release_ci"
+  ],
+  "macos_tests": [
+    "script.tests.test_foundation_evals_cli",
+    "script.tests.test_update_signature"
+  ],
+  "reasons": [
+    "Full coverage: native project/configuration change in FoundationEvals/Configuration/AppInfo.plist."
+  ],
+  "ui_matrix": [
+    {
+      "name": "native-intents",
+      "tests": [
+        "FoundationEvalsUITests/MacIntentTestingUITests"
+      ]
+    },
+    {
+      "name": "review",
+      "tests": [
+        "FoundationEvalsUITests/EvaluationReviewUITests"
+      ]
+    },
+    {
+      "name": "runs",
+      "tests": [
+        "FoundationEvalsUITests/FoundationEvalsRunLifecycleUITests"
+      ]
+    },
+    {
+      "name": "suite-editor+traces",
+      "tests": [
+        "FoundationEvalsUITests/ChartHoverUITests",
+        "FoundationEvalsUITests/DocumentSuiteUITests",
+        "FoundationEvalsUITests/FoundationEvalsUITests",
+        "FoundationEvalsUITests/WorkflowTraceUITests",
+        "FoundationEvalsUITests/WorkspacePolishUITests"
+      ]
+    }
+  ],
+  "native_tests": [
+    "FoundationEvalsTests"
+  ]
+}
