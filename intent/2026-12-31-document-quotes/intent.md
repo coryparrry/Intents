@@ -1,0 +1,2 @@
+# Repair rejected candidate evidence
+Codex, 2026-12-31 UTC. The maintainer requested resolution of document scoring problems and merge of #215 and #235 once checks pass. Keep this follow-up separate from those approvals. At #235 4c4e4c518, the isolated live smoke test returned a correct shortened answer but the local judge quoted the reference. The 116 synthetic scoring controls had zero false approvals, 42 unscored, 11 false failures and 56 fully correct. No private inputs or external judges authorized.

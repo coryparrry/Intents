@@ -1,0 +1,2 @@
+# Contract
+An on-device document verdict missing an actual candidate quotation may use the existing single fresh-session correction budget. Require full validation on retry and preserve both attempts and usage. Repeatedly unsupported verdicts stay unscored. Never grant a score by manufacturing a quotation. Leave external request counts, literal checks and non-document judgments unchanged. No relaxation of overlap or omission tests. Version the change. Document limitations. No release or change to human review requirements.
