@@ -4,13 +4,19 @@ struct ProductionResultDetailView: View {
     @Bindable var model: ProductionWorkspaceStore
     @State private var trace: EvaluationRun?
     @State private var traceSampleID: UUID?
+    /// Selects the saved run that supplies prompt actions and detailed result fields.
+    var detailRun: EvaluationRun? {
+        guard let record = model.selectedRecord, let job = model.selectedJob else { return nil }
+        return ProductionResultPresentation.nativeRun(record: record, job: job)
+    }
+
     /// Presents validated response details and operator review for the selected batch record.
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let record = model.selectedRecord {
                 Text("Source \(record.sourceID) · \(record.partition.rawValue) · trial \(record.repetition) · \(record.worker.name)")
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                let validatedRun = model.selectedJob.flatMap { ProductionResultPresentation.nativeRun(record: record, job: $0) }
+                let validatedRun = detailRun
                 if let run = validatedRun, let result = run.results.first {
                     EvaluationResultDetail(result: result, scoringMode: run.scoringMode,
                         repetitions: run.repetitions,

@@ -14,7 +14,7 @@ checks={
 'PromptImprovementSetupView':'documentEvidence',
 'JudgmentCorrectionView':'target.toolSource',
 'ProductionResultDetailView':'ProductionPromptAction(examples: [example], context: context)',
-'ProductionWorkspaceView':'context: .init(executionContext: job.configuration.executionContext)',
+'ProductionWorkspaceView':'context: .init(executionContext: job.configuration.executionContext))\n                            .id(job.id)',
 'ProductionWorkspaceSheets':'guard let prompt = context.prompt(for: row)',
 'CaseImportView':'model: store.draftSuite.modelConfiguration',
 'Components/PromptQuickActionsSection':'previewSource(preview)',

@@ -149,6 +149,14 @@ struct PromptToolWorkflowTests {
         #expect(throws: (any Error).self) { try ToolPrompt.production(external, suite: EvaluationSuite()) }
     }
 
+    /// Independent workers need not supply a JSON context or any settings at all.
+    @Test(arguments: [Data(), Data([255, 0]), Data("{}".utf8)])
+    func opaqueWorkerContext(_ bytes: Data) {
+        let example = ProductionExample(id: "row", prompt: "City?", expected: "Rome", input: Data([255]))
+        let context = ProductionPromptContext(executionContext: bytes)
+        #expect(context.prompt(for: example) == ToolPrompt("row", "City?", expected: "Rome"))
+    }
+
     /// Verify the shared import, dataset and result projections, including a command with native-shaped bytes.
     @Test func productionPreviewContexts() async throws {
         var suite = EvaluationSuite()
