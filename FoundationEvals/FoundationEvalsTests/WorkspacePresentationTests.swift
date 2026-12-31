@@ -53,13 +53,20 @@ struct WorkspacePresentationTests {
         }
     }
 
-    /// Only known active phases may offer a stop action.
+    /// Unknown phases permit cancellation but never a local start or pause.
     @Test(arguments: [nil, "unknown", "running", "pending", "paused", "completed", "cancelled"] as [String?])
     func savedJobControlsSeparateStoppingFromStarting(phase: String?) {
         let controls = ProductionJobControls(phase: phase)
         #expect(controls.canPause == (phase == "running" || phase == "pending"))
-        #expect(controls.canCancel == (controls.canPause || phase == "paused"))
+        #expect(controls.canCancel == (phase != "completed" && phase != "cancelled"))
         #expect(controls.canStart == (phase == "pending" || phase == "paused"))
+    }
+
+    /// Show the release impact only when a draft omits a critical case.
+    @MainActor @Test func omittedCriticalCases() {
+        #expect(DocumentSuiteView.omissionWarning(0) == nil)
+        #expect(DocumentSuiteView.omissionWarning(1) == "This suite will omit one critical case and its release requirement.")
+        #expect(DocumentSuiteView.omissionWarning(2) == "This suite will omit 2 critical cases and their release requirements.")
     }
 
     /// A billed retry can survive even when no committed response has a price.

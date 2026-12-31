@@ -127,8 +127,9 @@ private final class ElapsedRecoveryFixture {
 
 extension ProductionElapsedRecoveryTests {
     /// Tests legacy zero placeholders with a verdict alone and with independently measured timing.
-    @Test(arguments: [false, true])
-    func legacyRecoveryRequiresExplicitLatencyMeasurement(measured: Bool) async throws {
+    @Test(arguments: [nil, false, true] as [Bool?])
+    func legacyRecoveryRequiresExplicitLatencyMeasurement(flag: Bool?) async throws {
+        let measured = flag != false
         let fixture = try ElapsedRecoveryFixture()
         let storage = fixture.storage, job = fixture.job
         try fixture.interrupt()
@@ -142,7 +143,7 @@ extension ProductionElapsedRecoveryTests {
         try storage.appendReview(jobID: job.id, slot: 0,
             event: .init(requestID: id, reviewer: "A", action: .reconcile, note: "Verified action",
                 reconciledResponse: .init(requestID: id, outcome: .passed,
-                    latencyMilliseconds: measured ? 45 : 0, latencyAvailable: measured ? true : nil)))
+                    latencyMilliseconds: measured ? 45 : 0, latencyAvailable: flag == false ? nil : flag)))
         let report = try storage.report(jobID: job.id)
         #expect(report.averageMilliseconds == (measured ? 45 : nil))
         #expect(report.exitCode == (measured ? 0 : 20))

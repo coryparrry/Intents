@@ -322,6 +322,7 @@ struct TutorialTests {
         let sample = try #require(EvaluationStarterPack.firstCheck.makeSuite().cases.first)
         #expect(lesson[0].detail.contains("Ask the model"))
         #expect(lesson[0].detail.contains("Try a prompt"))
+        #expect(lesson[0].check.contains(sample.prompt))
         #expect(lesson[0].check.contains("Next"))
         #expect(lesson[0].check.contains(sample.expected))
         #expect(lesson[2].detail.contains(sample.expected))
@@ -365,9 +366,18 @@ struct TutorialTests {
             let idle = active.directions(for: draft, running: false)
             let running = active.directions(for: draft, running: true)
             #expect(active.placement(for: idle, busy: false) == (index == 0 ? .prompt : .actions))
+            #expect(running.target == .runPrompt)
             #expect(active.placement(for: running, busy: true) == .actions)
             #expect(active.placement(for: idle, busy: true) == .actions)
         }
+    }
+
+    /// Finishing an unrelated lesson leaves the first test available.
+    @Test func unrelatedGuideDoesNotDismissInvitation() throws {
+        let tutorial = WorkspaceTutorial()
+        tutorial.show(try #require(TutorialGuide.all.first { $0.tool == .settings }))
+        tutorial.closeGuide(completed: true)
+        #expect(tutorial.showInvitation)
     }
 
     /// Each workspace is represented and the common control names remain discoverable.

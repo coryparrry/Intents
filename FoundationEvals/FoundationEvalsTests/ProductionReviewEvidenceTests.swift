@@ -56,7 +56,7 @@ struct ProductionReviewEvidenceTests {
     }
 
     /// Creates two persisted captured results so review drafts can be exercised without a model or private data.
-    private func reviewFixture(root: URL) async throws -> (ProductionWorkspaceStore, ProductionJob, [ProductionRecord]) {
+    private func reviewFixture(root: URL, unknownCharge: Bool = false) async throws -> (ProductionWorkspaceStore, ProductionJob, [ProductionRecord]) {
         let store = ProductionWorkspaceStore(root: root)
         let storage = try #require(store.storage)
         let source = root.appending(path: "draft-examples.jsonl")
@@ -64,9 +64,35 @@ struct ProductionReviewEvidenceTests {
         let dataset = try storage.importDataset(from: source, name: "Draft fixture", version: "1")
         let job = try storage.createCapturedJob(name: "Draft fixture", datasetRevision: dataset.revision)
         let worker = ProductionWorker(id: "draft", name: "Fixture", platform: "captured", operatingSystem: "27", hardware: "fixture", locale: "en", model: "fixture")
-        _ = try await ProductionBatchRunner(storage: storage).run(jobID: job.id, worker: worker, execute: ProductionStorage.capturedResponse)
+        _ = try await ProductionBatchRunner(storage: storage).run(jobID: job.id, worker: worker) { request in
+            var response = try ProductionStorage.capturedResponse(request)
+            if unknownCharge { response.cost = nil }
+            return response
+        }
         store.jobs = [job]; store.selectedJobID = job.id; store.pane = .review
         return (store, job, try storage.records(jobID: job.id, offset: 0, limit: 50))
+    }
+
+    /// Settlement persists charge evidence independently of the verdict picker.
+    @Test func verifiedChargeDoesNotLabelResult() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "operator-charge-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (store, job, records) = try await reviewFixture(root: root, unknownCharge: true)
+        let record = try #require(records.first)
+        store.selectedRecord = record
+        for action in [ProductionReviewAction.assign, .settleCost] {
+            let write = try #require(store.appendReview(action: action, reviewer: "A", assignee: "A", outcome: .failed,
+                note: "Invoice", tags: "", verifiedOutput: "", verifiedCost: 0.25))
+            await write.value
+            #expect(store.error == nil)
+        }
+        await store.closeAndWait()
+        let reopened = ProductionWorkspaceStore(root: root)
+        let audit = try #require(reopened.storage).review(jobID: job.id, requestID: record.response.requestID)
+        #expect(audit.events.map(\.action) == [.assign, .settleCost])
+        #expect(audit.verifiedCost == 0.25)
+        #expect(audit.events.last?.outcome == nil && audit.outcome == nil)
+        await reopened.closeAndWait()
     }
 
     /// Drafts retain every input across result, page, pane, job, and process replacement boundaries.

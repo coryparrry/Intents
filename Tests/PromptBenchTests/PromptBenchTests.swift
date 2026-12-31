@@ -154,6 +154,12 @@ struct PromptBenchTests {
                                 milliseconds: 10, reply: "ok", error: nil))
             #expect(report.count(.pending) == index + 1)
         }
+        for (index, side) in BenchRecipe.Side.allCases.reversed().enumerated() {
+            report.append(.init(example: index + 1, repetition: 1, side: side, outcome: .passed,
+                                milliseconds: 12, reply: "ok", error: nil))
+            #expect(report.count(.same) == index + 1)
+            #expect(report.count(.pending) == 1 - index)
+        }
     }
 
     /// Both runners must propagate cancellation from the last delivered observation.

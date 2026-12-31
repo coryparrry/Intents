@@ -889,3 +889,33 @@ extension ProductionWorkflowTests {
         #expect(try storage.report(jobID: job.id).reportedCost == 0.7)
     }
 }
+
+extension ProductionWorkflowTests {
+    /// A malformed charge must fail when reopening the audit, even without a ceiling.
+    @Test func negativeSettlementCannotReduceCosts() throws {
+        let fixture = try Fixture(), id = UUID(), job = UUID()
+        let event = ProductionReviewEvent(requestID: id, reviewer: "A", action: .settleCost, note: "Invoice", verifiedCost: -1)
+        var bytes = try ProductionCodec.encode(event)
+        bytes.append(10)
+        try bytes.write(to: fixture.storage.reviewURL(jobID: job, requestID: id))
+        #expect(throws: ProductionFailure.self) { try fixture.storage.review(jobID: job, requestID: id) }
+    }
+
+    /// Count rules across both dictionaries and reject invalid estimates independently of billed cost.
+    @Test func cohortAndEstimateBounds() throws {
+        let fixture = try Fixture(), id = UUID()
+        let dataset = try fixture.dataset([.init(id: "one", prompt: "input")])
+        var config = try fixture.job(dataset).configuration
+        config.gate.requiredCohorts = Dictionary(uniqueKeysWithValues: (0..<2000).map { ("key\($0)", "v") })
+        _ = try fixture.storage.createJob(name: "Boundary", datasetRevision: dataset.revision, configuration: config)
+        config.gate.cohortMinimumPassRates = ["other=v": 1]
+        #expect(throws: ProductionFailure.self) {
+            try fixture.storage.createJob(name: "Over", datasetRevision: dataset.revision, configuration: config)
+        }
+        for invalid in [-1.0, .nan, .infinity] {
+            var response = ProductionResponse(requestID: id, outcome: .passed)
+            response.estimatedCost = invalid
+            #expect(throws: ProductionFailure.self) { try fixture.storage.validateResponse(response, requestID: id) }
+        }
+    }
+}

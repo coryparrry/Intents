@@ -1833,6 +1833,26 @@ struct EvaluationDevelopmentWorkflowTests {
     }
 
     @MainActor
+    /// Successful connectivity checks persist the same message and time returned to the caller.
+    @Test func checkPublishesCurrentJudge() async throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        let connection = EvaluationJudgeConnection(id: UUID(), name: "Local judge", kind: .localCompatible,
+            baseURL: "http://127.0.0.1:11434/v1", modelID: "judge-v1")
+        try store.saveJudgeConnection(connection, apiKey: nil)
+        let client = EvaluationCompatibleJudgeClient(transport: { request in
+            let url = try #require(request.url)
+            let response = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            return (Data(#"{"data":[{"id":"judge-v1"}]}"#.utf8), response)
+        })
+        let result = try await store.checkJudgeConnection(id: connection.id, client: client)
+        let saved = try #require(EvaluationStore(supportDirectory: directory).judgeConnections.first)
+        #expect(saved.lastCheckMessage == result.message)
+        #expect(abs(try #require(saved.lastCheckedAt).timeIntervalSince(result.checkedAt)) < 1)
+    }
+
+    @MainActor
     /// A delayed connectivity response belongs only to the configuration that started the check.
     @Test func checkCannotPublishAfterAnotherSurfaceChangesTheJudge() async throws {
         let directory = try temporaryDirectory()

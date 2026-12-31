@@ -129,6 +129,8 @@ print(json.dumps({"requestID":r["requestID"],"outcome":"passed","output":"output
     check(call('report', '--job', uncertain['id'], expected=20)['counts']['uncertain'] == 1, 'custom actions default to side-effect uncertainty')
     call('assign', '--job', uncertain['id'], '--slot', 0, '--reviewer', 'A', '--assignee', 'A', '--note', 'Check invoice')
     settlement = ('--job', uncertain['id'], '--slot', 0, '--reviewer', 'A', '--cost', '0.25', '--note', 'Verified invoice')
+    missing = subprocess.run([str(binary), 'settle-cost', '--storage', str(store)], capture_output=True, text=True, timeout=30)
+    check(missing.returncode != 0 and 'Missing --cost' in missing.stderr, 'settlement requires a charge before job lookup')
     call('settle-cost', *settlement)
     call('settle-cost', *settlement, expected=30)
     report = call('report', '--job', uncertain['id'], expected=20)

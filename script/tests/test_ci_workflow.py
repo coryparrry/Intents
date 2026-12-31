@@ -47,7 +47,11 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("bash script/ci_sdk_consumer.sh", step)
         self.assertNotIn("continue-on-error", step)
         release = (root / ".github/workflows/release.yml").read_text()
-        self.assertIn("Published release tag", release)
+        verifier = release.split("- name: Verify source checks and downloaded installer", 1)[1].split("- name:", 1)[0]
+        self.assertIn("run: bash script/verify_release.sh", verifier)
+        self.assertIn("RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}", verifier)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", verifier)
+        self.assertIn("EXPECTED_TEAM_ID: 3Z3955EFRE", verifier)
 
     def test_production_qualification_is_inside_the_required_regression_worker(self):
         """Full source CI and the standalone workflow execute one maintained qualifier."""

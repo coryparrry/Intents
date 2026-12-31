@@ -99,12 +99,29 @@ struct EvaluationDocumentJudgeIsolationTests {
         }
     }
 
+    /// An invented quote cannot turn a missing permission into a pass, but a quoted paraphrase can pass.
+    @Test(arguments: [false, true])
+    func documentPassRequiresCandidateEvidence(complete: Bool) async throws {
+        var suite = DocumentTestFixture.suite()
+        suite.cases[0].criteriaOverride = ["States that members cannot export."]
+        let value = suite.cases[0]
+        let model = DocumentJudgeFixtureModel(executorConfiguration: .init(id: UUID(), failSecond: false,
+            rationale: "“Export is forbidden for members” expresses the restriction."))
+        let outcome = await EvaluationRunner().score(response: complete ? "Export is forbidden for members." : "Owners can export.",
+            evaluationCase: value, effectivePrompt: value.prompt + DocumentTestFixture.passage.text, suite: suite,
+            runID: UUID(), images: [], model: model, contextSize: 32_768, modelName: "Fixture",
+            externalJudge: nil, toolEvidence: nil, tokenCounter: DocumentJudgeFixtureTokenCounter())
+        #expect(outcome.status == (complete ? .passed : .unscored))
+        #expect(outcome.score == (complete ? 4 : nil))
+        #expect(outcome.trace?.rawResponse != nil)
+    }
+
     /// Combine local literal checks with semantic scoring without replacing the retained external verdict.
     @Test func mixedLiteralAndSemanticChecksKeepTheSingleRawVerdict() async throws {
         var suite = DocumentTestFixture.suite()
         suite.cases[0].criteriaOverride = ["The response is exactly READY.", "States readiness."]
         let value = suite.cases[0]
-        let model = DocumentJudgeFixtureModel(executorConfiguration: .init(id: UUID(), failSecond: false))
+        let model = DocumentJudgeFixtureModel(executorConfiguration: .init(id: UUID(), failSecond: false, rationale: "“READY” confirms readiness."))
         let outcome = await EvaluationRunner().score(response: "READY", evaluationCase: value,
             effectivePrompt: value.prompt + DocumentTestFixture.passage.text, suite: suite, runID: UUID(),
             images: [], model: model, contextSize: 32_768, modelName: "Fixture", externalJudge: nil,
@@ -126,7 +143,7 @@ private actor DocumentJudgeFixtureCalls {
 }
 private struct DocumentJudgeFixtureModel: LanguageModel {
     typealias Executor = DocumentJudgeFixtureExecutor
-    struct Configuration: Hashable, Sendable { var id: UUID; var failSecond: Bool }
+    struct Configuration: Hashable, Sendable { var id: UUID; var failSecond: Bool; var rationale = "“Members cannot export” is explicit." }
     var executorConfiguration: Configuration
     var capabilities: LanguageModelCapabilities { .init([.guidedGeneration]) }
 }
@@ -144,7 +161,7 @@ private struct DocumentJudgeFixtureExecutor: LanguageModelExecutor {
         let index = await DocumentJudgeFixtureCalls.shared.next(configuration.id)
         if index > 0, configuration.failSecond { throw CocoaError(.fileReadUnknown) }
         let score = index == 0 ? 4 : 2
-        let content = "{\"requirement1\":{\"rationale\":\"Fixture evidence.\",\"score\":\(score)}}"
+        let content = "{\"requirement1\":{\"rationale\":\"\(configuration.rationale)\",\"score\":\(score)}}"
         await channel.send(.response(action: .appendText(content, tokenCount: 8)))
     }
 }
