@@ -1,0 +1,4 @@
+# Verification
+Independent non-author /root/plan accepted the complete intent, spec and plan at e67ba3c76 against 4c4e4c518 on 2026-12-31 at 18:52:04 UTC under REVIEW.md. No material issues. Preserve prior attempt errors and clear the final error after a valid repair.
+
+At #235's retargeted head, five live Mac tests passed with synthetic inputs. The sixth, generateAndRunOneDocumentCaseOnDevice, reported an error and no score. The model quoted the reference expansion of “Members cannot.” instead of the actual candidate. On the same judge sources in #215, 116 retained controls included 48 correctly rejected answers, 15 correctly approved answers, 11 false failures and 42 unscored cases. Seven of the 63 right overall verdicts had incorrect requirement attribution. Thus 56 were fully correct. The interrupted main controls run is excluded and its fresh replacement covered all 28 IDs. No credentials, personal data, or remote judge were used.

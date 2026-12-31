@@ -141,7 +141,7 @@ struct EvaluationDocumentJudgeIsolationTests {
         suite.cases[0].criteriaOverride = ["States that members cannot export."]
         let value = suite.cases[0]
         let model = DocumentJudgeFixtureModel(executorConfiguration: .init(id: UUID(), failSecond: false,
-            rationale: "“Export is forbidden for members” expresses the restriction."))
+            rationale: "“Export is forbidden for members” expresses the restriction.", secondScore: 4))
         let outcome = await EvaluationRunner().score(response: complete ? "Export is forbidden for members." : "Owners can export.",
             evaluationCase: value, effectivePrompt: value.prompt + DocumentTestFixture.passage.text, suite: suite,
             runID: UUID(), images: [], model: model, contextSize: 32_768, modelName: "Fixture",
@@ -149,6 +149,29 @@ struct EvaluationDocumentJudgeIsolationTests {
         #expect(outcome.status == (complete ? .passed : .unscored))
         #expect(outcome.score == (complete ? 4 : nil))
         #expect(outcome.trace?.rawResponse != nil)
+    }
+
+    /// A model quoting the reference may correct its evidence once, with both verdicts retained.
+    @Test(arguments: [true, false])
+    func correctReferenceQuotationOnce(repaired: Bool) async throws {
+        var suite = DocumentTestFixture.suite()
+        suite.cases[0].criteriaOverride = ["States that members cannot export."]
+        let value = suite.cases[0]
+        let model = DocumentJudgeFixtureModel(executorConfiguration: .init(id: UUID(), failSecond: false,
+            rationale: "“Members cannot export a workspace.”", secondScore: 4,
+            secondRationale: repaired ? "“Members cannot.” denies the permission." : nil))
+        let outcome = await EvaluationRunner().score(response: "Owners can export a workspace. Members cannot.",
+            evaluationCase: value, effectivePrompt: value.prompt + DocumentTestFixture.passage.text, suite: suite,
+            runID: UUID(), images: [], model: model, contextSize: 32_768, modelName: "Fixture",
+            externalJudge: nil, toolEvidence: nil, tokenCounter: DocumentJudgeFixtureTokenCounter())
+        let attempts = try #require(outcome.trace?.attempts)
+        #expect(attempts.count == 2)
+        #expect(attempts.first?.validationError != nil)
+        #expect(attempts.allSatisfy { $0.rawResponse != nil && $0.usage != nil })
+        #expect((attempts.last?.validationError == nil) == repaired)
+        #expect((outcome.trace?.validationError == nil) == repaired)
+        #expect(outcome.status == (repaired ? .passed : .unscored))
+        #expect(outcome.score == (repaired ? 4 : nil))
     }
 
     /// Combine local literal checks with semantic scoring without replacing the retained external verdict.
@@ -183,6 +206,7 @@ private struct DocumentJudgeFixtureModel: LanguageModel {
         var failSecond: Bool
         var rationale = "“Members cannot export” is explicit."
         var secondScore = 2
+        var secondRationale: String? = nil
     }
     var executorConfiguration: Configuration
     var capabilities: LanguageModelCapabilities { .init([.guidedGeneration]) }
@@ -201,7 +225,8 @@ private struct DocumentJudgeFixtureExecutor: LanguageModelExecutor {
         let index = await DocumentJudgeFixtureCalls.shared.next(configuration.id)
         if index > 0, configuration.failSecond { throw CocoaError(.fileReadUnknown) }
         let score = index == 0 ? 4 : configuration.secondScore
-        let content = "{\"requirement1\":{\"rationale\":\"\(configuration.rationale)\",\"score\":\(score)}}"
+        let rationale = index == 0 ? configuration.rationale : configuration.secondRationale ?? configuration.rationale
+        let content = "{\"requirement1\":{\"rationale\":\"\(rationale)\",\"score\":\(score)}}"
         await channel.send(.response(action: .appendText(content, tokenCount: 8)))
     }
 }
