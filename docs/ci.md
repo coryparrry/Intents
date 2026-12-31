@@ -45,6 +45,10 @@ Each UI shard has a 25-minute execution limit inside a 30-minute job, leaving
 time for preparation and retained failure evidence. This covers the complete
 Siri Studio workflow, including its native file sheets; test assertions and
 per-test execution limits remain enforced by the maintained runner.
+After a layout change, reveal the specific control within its owning scroll view
+before clicking or typing. Check the whole field against the visible viewport.
+A sliver at the window edge can be hittable while a click grabs the resize handle.
+Keep scroll gestures away from the scrollbar.
 The optional stability worker repeats the settings accessibility check ten times.
 
 The **Compile app and tests** terminal check enforces the complete selected

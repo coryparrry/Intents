@@ -456,6 +456,10 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
 
         let endpoint = app.textFields["Custom provider endpoint"]
         XCTAssertTrue(endpoint.waitForExistence(timeout: 3))
+        XCTAssertTrue(custom.waitForNonExistence(timeout: 3), app.debugDescription)
+        XCTAssertNoThrow(try UITestStorage.requireNoAlert(in: app))
+        XCTAssertTrue(endpoint.wait(for: \.isEnabled, toEqual: true, timeout: 3), app.debugDescription)
+        scrollIntoView(endpoint)
         let viewport = app.scrollViews["Suite editor scroll"].frame.intersection(app.windows.firstMatch.frame)
         guard endpoint.isEnabled, endpoint.isHittable, viewport.insetBy(dx: 0, dy: 12).contains(endpoint.frame) else {
             XCTFail("The provider endpoint must be fully visible before typing. " + app.debugDescription)
@@ -465,7 +469,9 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         replaceText(in: endpoint, with: endpointURL)
         XCTAssertEqual(endpoint.value as? String, endpointURL)
         // End endpoint editing and bring the run controls back into view.
-        app.textFields["Suite name"].click()
+        let name = app.textFields["Suite name"]
+        scrollIntoView(name)
+        name.click()
         XCTAssertTrue(app.buttons["Run evaluation"].isEnabled, app.debugDescription)
     }
 
@@ -484,7 +490,8 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         for _ in 0..<16 {
             if element.isHittable && viewport.contains(element.frame) { return }
             let delta: CGFloat = element.frame.minY < viewport.minY ? 180 : -180
-            page.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
+            // Stay inside the content margin, clear of the vertical scrollbar.
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
                 .scroll(byDeltaX: 0, deltaY: delta)
         }
         XCTAssertTrue(element.isHittable && viewport.contains(element.frame), app.debugDescription)
