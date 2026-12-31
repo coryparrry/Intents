@@ -62,13 +62,12 @@ extension EvaluationStore {
         guard let annotation = suiteLocalState.review.annotations.first(where: { $0.id == reviewID }),
               let status = annotation.verdict.resultStatus else { throw EvaluationReviewError.invalid("A judge check needs a human pass or fail.") }
         let sample = try reviewSample(runID: annotation.runID, sampleID: annotation.sampleID)
-        guard EvaluationReviewWorkflow.isCurrent(annotation, sample: sample), sample.sample.hasCompleteSubjectEvidenceForJudging,
+        guard EvaluationReviewWorkflow.isCurrent(annotation, sample: sample),
               let assessment = sample.run.selectedAssessment,
-              assessment.promptVersion == EvaluationRunner.judgePromptVersion,
               let contract = assessment.scoringContract,
-              contract.scoringMode == .modelJudge,
-              assessment.subjectEvidenceDigest == sample.run.subjectEvidence?.digest,
-              sample.run.subjectEvidence?.hasValidDigest == true else {
+              let target = JudgmentTarget.choices(in: sample.run, projectID: selectedProjectID)
+                  .first(where: { $0.id == annotation.sampleID }),
+              target.collectionIssue(for: status) == nil else {
             throw EvaluationReviewError.invalid("Choose a current AI rubric assessment in the run report before adding this judge check.")
         }
         try EvaluationReviewWorkflow.validateJudgeAssessment(assessment, run: sample.run)
