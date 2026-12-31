@@ -180,6 +180,39 @@ struct PromptToolsTests {
         #expect(try await runner.call(.files, query: "../") == "No matches found.")
     }
 
+    /// Both cancellation exits must close the admitted call without recording its private output.
+    @Test(arguments: [true, false])
+    func cancelledLookup(_ throwing: Bool) async throws {
+        var settings = PromptToolSettings()
+        settings.live = true
+        settings.fixtures.enabled = [.photos]
+        let runner = PromptToolRunner(settings: settings, approve: { _, _ in false }, lookup: { _, _, _, _ in
+            if throwing { throw CancellationError() }
+            withUnsafeCurrentTask { $0?.cancel() }
+            return "Discard this result"
+        })
+        let task = Task { try await runner.call(.photos, query: "") }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        let trace = try #require(await runner.recorder.snapshot().first)
+        #expect(trace.outcome == .cancelled && trace.output == nil)
+    }
+
+    /// A free interval at the cutoff cannot silently displace the following event.
+    @Test(arguments: [false, true])
+    func agendaLimit(_ long: Bool) {
+        let start = Date(timeIntervalSince1970: 0)
+        var events = [(Date, Date, String)]()
+        for index in 0..<7 {
+            let from = start + Double(index * 1800)
+            events.append((from, from + 900, long ? String(repeating: "日", count: 1200) : "Event \(index)"))
+        }
+        let result = LivePromptTools.intervals(events, start, start + 86400)
+        #expect(result.contains("truncated"))
+        #expect(result.utf8.count <= 2048)
+        #expect(result.split(separator: "\n").count <= 10)
+        #expect(result.split(separator: "\n").last?.hasPrefix("Free ") == false)
+    }
+
     /// Verify overlapping busy times and feed parsing without accessing a calendar or sending a request.
     @Test func sourceFormats() throws {
         let rss = "<rss><channel><title>Ignore</title><item><title>Example &amp; Co</title></item></channel></rss>"

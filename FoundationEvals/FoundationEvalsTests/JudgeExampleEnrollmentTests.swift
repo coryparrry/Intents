@@ -31,6 +31,43 @@ struct JudgeExampleEnrollmentTests {
                                         reason: "Human correction", collectAsJudgeCheck: collect)
     }
 
+    /// A note may survive incomplete evidence, but enrollment must fail atomically.
+    @Test(arguments: ["mode", "missing", "stale", "corrupt", "threshold"])
+    func invalidCalibrationSource(_ defect: String) throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (store, fixture) = try setup(at: root)
+        var run = fixture.run
+        switch defect {
+        case "mode": run.assessments?[0].scoringContract?.scoringMode = .exactMatch
+        case "missing": run.subjectEvidence = nil
+        case "stale": run.assessments?[0].subjectEvidenceDigest = "old"
+        case "threshold": run.assessments?[0].scoringContract?.judgePassingScore = 1
+        default: run.subjectEvidence?.instructions += "Changed"
+        }
+        store.runs = [run]
+        let target = try #require(JudgmentTarget.choices(in: run, projectID: store.selectedProjectID).first)
+        #expect(target.collectionIssue(for: .failed) != nil)
+        #expect(throws: (any Error).self) { try correct(store, status: .failed) }
+        #expect(store.suiteLocalState.humanCorrections.isEmpty)
+        #expect(store.suiteLocalState.reviewedJudgeExamples.isEmpty)
+        try correct(store, status: .failed, collect: false)
+        #expect(store.suiteLocalState.humanCorrections.count == 1)
+    }
+
+    /// A confirming note must not hide the recovery step for a cancelled run.
+    @Test func incompleteCorrectedReport() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (store, fixture) = try setup(at: root)
+        try correct(store, status: .passed, collect: false)
+        var run = fixture.run
+        run.cancelled = true
+        let notes = RunCorrections(run: run, projectID: store.selectedProjectID, suiteID: run.suiteID, state: store.suiteLocalState)
+        let step = RunReportPresentation(run: run, corrections: notes).nextStep
+        #expect(step.contains("Corrected") && step.contains("start a new run"))
+    }
+
     /// The order of a saved sample review and a correction must not decide which evidence survives.
     @Test(arguments: [EvaluationReviewVerdict.failed, .passed], [EvaluationResultStatus.failed, .passed])
     func enrollmentOrder(review: EvaluationReviewVerdict, correction: EvaluationResultStatus) throws {

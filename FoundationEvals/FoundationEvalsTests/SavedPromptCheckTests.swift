@@ -183,6 +183,20 @@ struct SavedPromptCheckTests {
         }
     }
 
+    /// Delivery-only options do not add context to an otherwise plain text request.
+    @Test func deliveryOptions() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var run = try savedRun(in: EvaluationStore(supportDirectory: root))
+        run.execution?.features?.streamResponse = true
+        run.execution?.features?.prewarm = true
+        run.suiteDefinition?.features.streamResponse = true
+        run.suiteDefinition?.features.prewarm = true
+        #expect(SavedPromptCheck(run: run, sampleID: run.results[0].id) != nil)
+        run.execution?.features?.prewarm = false
+        #expect(SavedPromptCheck(run: run, sampleID: run.results[0].id) == nil)
+    }
+
     /// Record an exact local mismatch with the same definition and configuration as a saved prompt check.
     private func savedRun(in store: EvaluationStore) throws -> EvaluationRun {
         let input = PromptCheckInput(instructions: "Reply in French.", example: .init(input: "Café", expected: "Paris"))

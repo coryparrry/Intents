@@ -218,6 +218,14 @@ struct PromptToolWorkflowTests {
         #expect(prompts.allSatisfy { $0.input.example.input == report.plan.original.render(cell.input) })
     }
 
+    /// The paired debugger changes just the text, keeping the anchor's reference.
+    @Test func pairedPreviewAnswer() {
+        let recipe = BenchRecipe(name: "Pair", check: .exact, examples: [.init(input: "Q", expected: "yes")])
+        var draft = DebuggerDraft(recipe, changes: .pair)
+        draft.other = "Q?"
+        #expect(PromptToolSource.debug(draft).prompts.map(\.input.example.expected) == ["yes", "yes"])
+    }
+
     /// The search and fixed-pair check use separate budgets without replacing the recorded example.
     @Test func debuggerAndPair() async throws {
         let session = DebuggerSession()
