@@ -247,8 +247,7 @@ struct PlaygroundView: View {
                     HStack {
                         TextField("Earlier prompt", text: $turn.prompt, axis: .vertical)
                             .lineLimit(1...4).textFieldStyle(.roundedBorder)
-                        PromptToolAction(.single(turn.prompt, instructions: session.draft.instructions,
-                            earlier: session.draft.turns.prefix { $0.id != turn.id }.map(\.prompt)))
+                        PromptToolAction(.playground(session.draft, through: turn))
                             .labelStyle(.iconOnly)
                         Button("Remove turn", systemImage: "minus.circle") {
                             session.draft.turns.removeAll { $0.id == turn.id }

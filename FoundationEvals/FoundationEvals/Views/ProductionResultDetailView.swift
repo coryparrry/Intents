@@ -15,7 +15,7 @@ struct ProductionResultDetailView: View {
                     EvaluationResultDetail(result: result, scoringMode: run.scoringMode,
                         repetitions: run.repetitions,
                         subjectModelName: run.execution?.modelDisplayName ?? run.environment.model,
-                        modelConfiguration: run.execution?.configuration, instructions: run.instructions)
+                        modelConfiguration: run.execution?.configuration ?? run.suiteDefinition?.modelConfiguration, instructions: run.instructions)
                 } else {
                     Text(record.metadata["task"] ?? record.exampleID).font(.title2.weight(.semibold))
                     if let example = model.selectedExample {

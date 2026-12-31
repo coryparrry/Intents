@@ -136,20 +136,38 @@ enum PromptToolSource: Sendable {
     }
 
     /// Test the exact conversation being edited, without inheriting a cloud provider or an image.
-    static func playground(_ draft: PlaygroundDraft) -> Self {
-        .prompts([ToolPrompt("Playground", draft.prompt, instructions: draft.instructions,
-            earlier: draft.turns.map(\.prompt), temperature: draft.temperatureEnabled ? draft.temperature : nil, limit: draft.limit)])
+    static func playground(_ draft: PlaygroundDraft, through turn: EvaluationSetupTurn? = nil) -> Self {
+        let earlier = draft.turns.prefix { $0.id != turn?.id }.map(\.prompt)
+        return .prompts([ToolPrompt("Playground", turn?.prompt ?? draft.prompt, instructions: draft.instructions,
+            earlier: earlier, temperature: draft.temperatureEnabled ? draft.temperature : nil, limit: draft.limit)])
+    }
+
+    /// A setup turn runs before any final-only reset. Apply its model-facing projection.
+    static func setupTurn(_ turn: EvaluationSetupTurn, in conversation: EvaluationConversationConfiguration,
+                          instructions: String, model: EvaluationModelConfiguration) -> Self {
+        let earlier = retainedPrompts(conversation.setupTurns.prefix { $0.id != turn.id }.map(\.prompt),
+            policy: .keepAll, count: nil, projection: conversation.modelHistoryProjection)
+        return .prompts([ToolPrompt("Setup", turn.prompt, instructions: instructions, expected: "",
+                                    earlier: earlier, model: model)])
     }
 
     /// Offer both authored and prepared text without assuming identical normalization.
     static func recorded(_ prompt: String, effective: String?, instructions: String = "",
-                         scoring: ScoringMode? = nil, expected: String = "", earlier: [String] = []) -> Self {
+                         scoring: ScoringMode? = nil, expected: String = "", earlier: [String] = [],
+                         model: EvaluationModelConfiguration? = nil) -> Self {
         let answer = scoring == .exactMatch ? expected : ""
-        guard let effective, !effective.utf8.elementsEqual(prompt.utf8) else {
-            return .single(prompt, instructions: instructions, expected: answer, earlier: earlier)
+        let distinct = effective.flatMap { $0.utf8.elementsEqual(prompt.utf8) ? nil : $0 }
+        var original = ToolPrompt(distinct == nil ? "Prompt" : "Original", prompt, instructions: instructions,
+                                  expected: answer, earlier: earlier)
+        if let model {
+            original.limit = model.maximumResponseTokens
+            original.temperature = model.temperatureEnabled ? model.temperature : nil
         }
-        return .prompts([ToolPrompt("Original", prompt, instructions: instructions, expected: answer, earlier: earlier),
-                         ToolPrompt("Effective input", effective, instructions: instructions, expected: answer, earlier: earlier)])
+        guard let distinct else { return .prompts([original]) }
+        var prepared = original
+        prepared.title = "Effective input"
+        prepared.input.example.input = distinct
+        return .prompts([original, prepared])
     }
 
     /// Replay the selected observed input with the displayed repair and the original generation settings.
@@ -300,6 +318,11 @@ extension PromptToolSettings {
         selected = index
         check.input = options.isEmpty ? PromptCheckInput() : options[index ?? 0].input
         invalidate()
+    }
+
+    /// Inspecting settings or cancelling an edit leaves completed temporary evidence intact.
+    func pickerFinished(changed: Bool) {
+        if changed { invalidate() }
     }
 
     /// A stale callback cannot append to a different workflow or an edited prompt.

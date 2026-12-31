@@ -215,6 +215,20 @@ final class PromptCheck {
         input.example = .init(input: starter.prompt, expected: starter.expected)
     }
 
+    /// Commit staged settings only on confirmation. An explicit import replaces even identical settings.
+    @discardableResult
+    func applyPicker(_ selection: PromptToolSettings?, replacing input: PromptCheckInput? = nil) -> Bool {
+        guard let selection else { return false }
+        if let input {
+            clear()
+            self.input = input
+        } else if tools == selection {
+            return false
+        }
+        tools = selection
+        return true
+    }
+
     /// Clear the scratchpad only after the developer has confirmed the loss of its replies.
     func clear() {
         stop()

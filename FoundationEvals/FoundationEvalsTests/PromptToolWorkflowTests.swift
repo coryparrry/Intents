@@ -253,6 +253,63 @@ struct PromptToolWorkflowTests {
         #expect(flow.check.input.example.input == recipe.b.render(recipe.examples[0].input))
     }
 
+    /// Earlier turns retain nondefault decoding settings while excluding later prompts and the final answer.
+    @Test(arguments: [true, false])
+    func earlierTurnSettings(_ enabled: Bool) throws {
+        let turns = ["One", "Two", "Three"].map { EvaluationSetupTurn(prompt: $0) }
+        var draft = PlaygroundDraft()
+        draft.turns = turns
+        draft.limit = 333
+        draft.temperatureEnabled = enabled
+        draft.temperature = 0.25
+        var model = EvaluationSuite().modelConfiguration
+        model.maximumResponseTokens = draft.limit
+        model.temperature = draft.temperature
+        model.temperatureEnabled = enabled
+        var config = EvaluationConversationConfiguration(setupTurns: turns, historyPolicy: .resetBeforeFinal)
+        let earlier = PromptToolSource.playground(draft, through: turns[1])
+        let setup = PromptToolSource.setupTurn(turns[1], in: config, instructions: "", model: model)
+        let recorded = PromptToolSource.recorded("Two", effective: "Prepared", expected: "Final",
+                                                 earlier: ["One"], model: model)
+        for request in earlier.prompts + setup.prompts + recorded.prompts {
+            #expect(request.earlier == ["One"] && request.input.example.expected.isEmpty)
+            #expect(request.limit == 333 && request.temperature == (enabled ? 0.25 : nil))
+        }
+        #expect(earlier.prompts.first?.input.example.input == "Two")
+        config.modelHistoryProjection = .init(policy: .reset)
+        #expect(PromptToolSource.setupTurn(turns[1], in: config, instructions: "", model: model).prompts[0].earlier.isEmpty)
+        let scored = PromptToolSource.recorded("Final", effective: "Sent", scoring: .exactMatch,
+                                               expected: "Yes", model: model)
+        #expect(scored.prompts.map(\.input.example.expected) == ["Yes", "Yes"])
+    }
+
+    /// Reopening the picker cannot destroy evidence unless a change or an explicit replacement commits.
+    @Test func pickerPreservesEvidence() async throws {
+        for replace in [true, false] {
+            let source: PromptToolSource = replace ? .single("Hello") : .compare(try BenchStarter.routing.load())
+            let flow = PromptToolWorkflow(source)
+            flow.check.tools.fixtures.enabled = [.photos]
+            flow.run { runner, prompt in
+                PromptToolResult([], reply: "Recorded", error: nil, input: prompt.input, fixtures: runner.settings.fixtures)
+            }
+            await flow.check.task?.value
+            let count = flow.rows.count
+            let summary = flow.summary
+            try #require(count > 0)
+            if !replace { try #require(summary != nil) }
+            let original = flow.check.tools
+            var edited = original
+            edited.fixtures.enabled.insert(.calendar)
+            flow.pickerFinished(changed: flow.check.applyPicker(nil))
+            flow.pickerFinished(changed: flow.check.applyPicker(original))
+            #expect(flow.rows.count == count && flow.summary == summary)
+            #expect(flow.rows.first?.result.reply == "Recorded")
+            flow.pickerFinished(changed: flow.check.applyPicker(replace ? original : edited,
+                replacing: replace ? flow.check.input : nil))
+            #expect(flow.rows.isEmpty && flow.summary == nil && flow.check.toolResult == nil)
+        }
+    }
+
     /// A recorded replay must preserve exact scoring and let the same input test a visible repair.
     @Test func replayContext() throws {
         let recorded = PromptToolSource.recorded("Original", effective: "Prepared", instructions: "Saved",

@@ -47,7 +47,8 @@ struct ReviewSampleEditor: View {
                 PromptToolAction(.recorded(sample.sample.prompt, effective: sample.sample.effectivePrompt,
                                            instructions: sample.run.instructions, scoring: sample.run.scoringMode,
                                            expected: sample.sample.expected,
-                                           earlier: sample.sample.featureTrace?.conversation?.finalToolSetup ?? []))
+                                           earlier: sample.sample.featureTrace?.conversation?.finalToolSetup ?? [],
+                                           model: sample.run.execution?.configuration ?? sample.run.suiteDefinition?.modelConfiguration))
                 ReviewEvidenceBlock(title: "User input", text: sample.sample.prompt)
                 if let effective = sample.sample.effectivePrompt, effective != sample.sample.prompt {
                     DisclosureGroup("Effective model input") { Text(effective).font(.callout).textSelection(.enabled) }
@@ -64,7 +65,9 @@ struct ReviewSampleEditor: View {
                    let text = String(data: value, encoding: .utf8), text != sample.sample.response {
                     DisclosureGroup("Captured app value") { ReviewOutputView(text: text) }
                 }
-                if let conversation = sample.sample.featureTrace?.conversation { ConversationTraceSection(trace: conversation, instructions: sample.run.instructions) }
+                if let conversation = sample.sample.featureTrace?.conversation { ConversationTraceSection(trace: conversation, instructions: sample.run.instructions,
+                    model: sample.run.execution?.configuration ?? sample.run.suiteDefinition?.modelConfiguration,
+                    scoring: sample.run.scoringMode, expected: sample.sample.expected) }
                 DisclosureGroup("Captured setup and execution") {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Model: \(sample.run.environment.model)")

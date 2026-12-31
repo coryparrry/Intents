@@ -73,9 +73,9 @@ struct PromptToolSheet: View {
     var body: some View {
         Group {
             if choosing {
-                PromptToolsView(check: check, allowLoad: canExchange) { apply in
-                    if apply {
-                        flow.invalidate()
+                PromptToolsView(check: check, allowLoad: canExchange) { changed in
+                    flow.pickerFinished(changed: changed)
+                    if changed {
                         notice = nil
                         choosing = false
                     } else if check.tools.enabled.isEmpty { dismiss() }

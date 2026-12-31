@@ -58,10 +58,9 @@ struct PromptToolsView: View {
             HStack {
                 Button("Turn all off") { settings = PromptToolSettings() }
                 Spacer()
-                Button("Cancel") { close(false) }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { close(check.applyPicker(nil)) }.keyboardShortcut(.cancelAction)
                 Button(finish == nil ? "Done" : "Continue") {
-                    if settings != check.tools { check.tools = settings }
-                    close(true)
+                    close(check.applyPicker(settings))
                 }.keyboardShortcut(.defaultAction)
             }
         }
@@ -80,17 +79,14 @@ struct PromptToolsView: View {
                             isPresented: Binding(get: { imported != nil }, set: { if !$0 { imported = nil } }),
                             titleVisibility: .visible, presenting: imported) { loaded in
             Button("Load simulated check", role: .destructive) {
-                check.clear()
-                check.input = loaded.0
-                check.tools = loaded.1
-                close(true)
+                close(check.applyPicker(loaded.1, replacing: loaded.0))
             }
         }
     }
 
     /// Use the same picker both as an Overview sheet and as the first step of a contextual run.
-    private func close(_ apply: Bool) {
-        if let finish { finish(apply) } else { dismiss() }
+    private func close(_ changed: Bool) {
+        if let finish { finish(changed) } else { dismiss() }
     }
 
     /// Show the relevant permission or fixture beside each selected capability.

@@ -293,7 +293,8 @@ private struct EvaluationCaseEditor: View {
                     }
                     ConversationConfigurationEditor(
                         configuration: $evaluationCase.conversation,
-                        isDisabled: isDisabled, instructions: store.draftSuite.instructions
+                        isDisabled: isDisabled, instructions: store.draftSuite.instructions,
+                        model: store.draftSuite.modelConfiguration
                     )
                 }
                 .padding(.top, 12)

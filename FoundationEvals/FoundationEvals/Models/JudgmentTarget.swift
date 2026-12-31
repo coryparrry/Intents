@@ -21,6 +21,8 @@ struct JudgmentTarget: Identifiable {
     let judgment: EvaluationSampleAssessment
     let instructions: String
     let scoring: ScoringMode
+    private let rubric: String
+    private let model: EvaluationModelConfiguration?
     private let contract: EvaluationScoringContract?
     private let evidence: EvaluationSubjectEvidenceSnapshot?
     private let assessedDigest: String?
@@ -44,6 +46,7 @@ struct JudgmentTarget: Identifiable {
                         assessmentID: assessment.id, promptVersion: assessment.promptVersion,
                         passingScore: assessment.passingScore, reply: result, judgment: sample,
                         instructions: run.instructions, scoring: assessment.scoringContract?.scoringMode ?? run.scoringMode,
+                        rubric: assessment.rubric, model: run.execution?.configuration ?? run.suiteDefinition?.modelConfiguration,
                         contract: assessment.scoringContract, evidence: run.subjectEvidence,
                         assessedDigest: assessment.subjectEvidenceDigest, position: index + 1)
         }
@@ -59,7 +62,7 @@ struct JudgmentTarget: Identifiable {
     /// Preview the selected reply with its recorded request and visible conversation history.
     var toolSource: PromptToolSource {
         .recorded(reply.prompt, effective: reply.effectivePrompt, instructions: instructions, scoring: scoring,
-                  expected: reply.expected, earlier: reply.featureTrace?.conversation?.finalToolSetup ?? [])
+                  expected: reply.expected, earlier: reply.featureTrace?.conversation?.finalToolSetup ?? [], model: model)
     }
 
     /// A human can omit the score. When supplied it must agree with the assessment's own threshold.
@@ -82,6 +85,7 @@ struct JudgmentTarget: Identifiable {
             && reply.response.utf8.elementsEqual(current.reply.response.utf8)
             && judgment.status == current.judgment.status && judgment.score == current.judgment.score
             && judgment.rationale.map { Data($0.utf8) } == current.judgment.rationale.map { Data($0.utf8) }
+            && rubric.utf8.elementsEqual(current.rubric.utf8)
             && contract == current.contract && assessedDigest == current.assessedDigest
             && evidence?.digest == current.evidence?.digest && instructions.utf8.elementsEqual(current.instructions.utf8)
             && passingScore == current.passingScore && promptVersion == current.promptVersion
@@ -122,10 +126,15 @@ struct JudgmentTarget: Identifiable {
               let evidence, evidence.hasValidDigest, assessedDigest == evidence.digest,
               evidence.instructions.utf8.elementsEqual(instructions.utf8),
               let reconstructed = try? EvaluationScoringContract(scoringMode: .modelJudge,
-                  rubricCriteria: contract.rubricCriteria, judgePromptVersion: promptVersion,
+                  rubricCriteria: rubric.split(whereSeparator: \Character.isNewline)
+                      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty },
+                  judgePromptVersion: promptVersion,
                   judgePassingScore: passingScore, cases: evidence.cases),
               reconstructed == contract,
-              evidence.cases.contains(where: { $0.id == reply.caseID }) else {
+              evidence.cases.count(where: { $0.id == reply.caseID }) == 1,
+              let original = evidence.cases.first(where: { $0.id == reply.caseID }),
+              original.prompt.utf8.elementsEqual(reply.prompt.utf8),
+              original.expected.utf8.elementsEqual(reply.expected.utf8) else {
             return "Choose a current AI rubric assessment with matching saved evidence before adding a judge check."
         }
         return retained?.correctionIssue(for: status)

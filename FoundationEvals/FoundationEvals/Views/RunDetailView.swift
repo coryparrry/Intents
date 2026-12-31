@@ -597,7 +597,7 @@ private struct ResultsSection: View {
                         scoringMode: run.reportScoringMode,
                         repetitions: run.repetitions,
                         subjectModelName: run.execution?.modelDisplayName ?? run.environment.model,
-                        modelConfiguration: run.execution?.configuration,
+                        modelConfiguration: run.execution?.configuration ?? run.suiteDefinition?.modelConfiguration,
                         instructions: run.instructions,
                         judgment: judgment(for: selectedResult),
                         recheck: recheck(for: selectedResult)
@@ -747,7 +747,7 @@ struct EvaluationResultDetail: View {
 
             PromptToolAction(.recorded(result.prompt, effective: result.effectivePrompt, instructions: instructions,
                                        scoring: scoringMode, expected: result.expected,
-                                       earlier: result.featureTrace?.conversation?.finalToolSetup ?? []))
+                                       earlier: result.featureTrace?.conversation?.finalToolSetup ?? [], model: modelConfiguration))
             LabeledText(label: "Prompt", text: result.prompt)
 
             if let effectivePrompt = result.effectivePrompt, effectivePrompt != result.prompt {
@@ -820,7 +820,8 @@ struct EvaluationResultDetail: View {
                 if let assertions = result.fieldAssertionResults, !assertions.isEmpty {
                     FieldAssertionEvidenceSection(results: assertions)
                 }
-                if let trace = result.featureTrace { FeatureTraceSection(trace: trace, instructions: instructions) }
+                if let trace = result.featureTrace { FeatureTraceSection(trace: trace, instructions: instructions,
+                    model: modelConfiguration, scoring: scoringMode, expected: result.expected) }
                 if let transcript = result.featureTrace?.transcript {
                     TranscriptFeedbackSection(
                         trace: transcript,
