@@ -22,7 +22,14 @@ extension ProductionStorage {
         if FileManager.default.fileExists(atPath: url.path) {
             try ProductionLineReader.forEach(url, maximumLineBytes: maximumReviewBytes) { events.append(try ProductionCodec.decode(ProductionReviewEvent.self, $0)) }
         }
-        guard events.count <= 10_000, events.allSatisfy({ $0.requestID == requestID }) else {
+        guard events.count <= 10_000, events.allSatisfy({ event in
+            guard event.requestID == requestID else { return false }
+            if event.action == .settleCost {
+                guard let amount = event.verifiedCost else { return false }
+                return amount.isFinite && amount >= 0
+            }
+            return event.verifiedCost == nil
+        }) else {
             throw ProductionFailure.integrity("Invalid review audit history.")
         }
         let assignee = events.last { $0.action == .assign }?.assignee

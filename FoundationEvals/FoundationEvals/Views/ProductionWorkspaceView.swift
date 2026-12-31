@@ -24,7 +24,7 @@ struct ProductionJobControls {
     let phase: String?
     var finished: Bool { phase == "completed" || phase == "cancelled" }
     var canPause: Bool { phase == "pending" || phase == "running" }
-    var canCancel: Bool { canPause || phase == "paused" }
+    var canCancel: Bool { !finished }
     var canStart: Bool { phase == "pending" || phase == "paused" }
 }
 

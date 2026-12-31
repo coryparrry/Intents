@@ -107,7 +107,12 @@ actor NativeProductionExecutor {
         let run = await runner.run(id: request.requestID, suiteRevision: request.jobRevision, startedAt: Date(),
                                    suite: suite, images: images, externalJudge: judge, progress: { _,_,_ in })
         guard let result = run.results.first else { throw ProductionFailure.unavailable("Native runner returned no evidence.") }
-        let artifact = try? ProductionCodec.encode(run)
+        let artifact: Data?
+        do { artifact = try ProductionCodec.encode(run) }
+        catch {
+            guard run.terminationReason != nil else { throw error }
+            artifact = nil
+        }
         let explanation = result.errorMessage ?? result.judgeErrorMessage ?? result.rationale
         let stopping = run.terminationReason != nil
         let bounded = (artifact?.count ?? .max) <= ProductionStorageLimits.artifactBytes
@@ -121,7 +126,9 @@ actor NativeProductionExecutor {
         let cost = context.reportedCost(judgeCost: result.judgeCost)
         var response = ProductionResponse(requestID: request.requestID, outcome: bounded ? outcome : .error,
             output: bounded ? result.response : "",
-            explanation: bounded ? explanation : "Native execution stopped. The original evidence exceeded the result limit.",
+            explanation: bounded ? explanation : (artifact == nil
+                ? "Native execution stopped. The original evidence could not be encoded."
+                : "Native execution stopped. The original evidence exceeded the result limit."),
             latencyMilliseconds: result.durationMilliseconds, cost: cost, artifact: bounded ? artifact : nil)
         if result.judgeCost?.availability == .estimated { response.estimatedCost = result.judgeCost?.usd }
         if stopping { response.pauseBatch = true }

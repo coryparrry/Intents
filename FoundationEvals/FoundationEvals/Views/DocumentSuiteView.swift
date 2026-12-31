@@ -19,6 +19,14 @@ struct DocumentSuiteView: View {
             directory: store.overviewStorageDirectory, projectID: store.selectedProjectID, telemetry: store.telemetry))
     }
 
+    /// Explain the release consequence before accepting a partial draft.
+    static func omissionWarning(_ count: Int) -> String? {
+        guard count > 0 else { return nil }
+        return count == 1
+            ? "This suite will omit one critical case and its release requirement."
+            : "This suite will omit \(count) critical cases and their release requirements."
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -43,11 +51,8 @@ struct DocumentSuiteView: View {
                     Text(controller.progress).font(.callout).foregroundStyle(.secondary)
                 }.accessibilityLabel(controller.progress)
             }
-            if let count = controller.draft?.omittedCriticalCaseIDs.count, count > 0 {
-                Label(count == 1
-                      ? "This suite will omit one critical case and its release requirement."
-                      : "This suite will omit \(count) critical cases and their release requirements.",
-                      systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+            if let warning = Self.omissionWarning(controller.draft?.omittedCriticalCaseIDs.count ?? 0) {
+                Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
             }
             Divider()
             HStack {

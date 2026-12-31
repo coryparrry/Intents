@@ -16,16 +16,14 @@ public struct ProductionBatchRunner: Sendable {
                     onCommit: (@Sendable () -> Void)? = nil,
                     execute: @escaping ProductionExecutor) async throws -> Int {
         let job = try storage.loadJob(jobID)
-        var verifiedReader: ProductionDatasetReader?
         var worker = worker; worker.lastSeen = Date(); try storage.register(worker)
+        guard maximumResponses > 0, !Task.isCancelled,
+              try storage.eligibleChunk(job, worker: worker, now: Date(), acquire: false) != nil else { return 0 }
+        let reader = try ProductionDatasetReader(storage: storage, revision: job.datasetRevision)
         var committed = 0
         while committed < maximumResponses, !Task.isCancelled, let claimed = try storage.claim(job, worker: worker) {
             guard let token = claimed.lease?.token else { throw ProductionFailure.staleLease }
             do {
-                if verifiedReader == nil {
-                    verifiedReader = try ProductionDatasetReader(storage: storage, revision: job.datasetRevision)
-                }
-                guard let reader = verifiedReader else { throw ProductionFailure.integrity("Dataset unavailable.") }
                 for slot in storage.slots(job, chunk: claimed.index) where committed < maximumResponses {
                     let control = try storage.control(job)
                     if control.paused || control.cancelled || Task.isCancelled { break }

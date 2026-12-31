@@ -199,6 +199,11 @@ extension ProductionStorage {
     /// - Returns: The leased chunk, or `nil` when no eligible chunk is available.
     /// - Throws: A budget error after recovery work is exhausted, or worker/chunk/storage errors.
     public func claim(_ job: ProductionJob, worker: ProductionWorker, now: Date = Date()) throws -> ProductionChunk? {
+        try eligibleChunk(job, worker: worker, now: now, acquire: true)
+    }
+
+    /// Probe before verifying large datasets, then repeat eligibility under lock when acquiring the lease.
+    func eligibleChunk(_ job: ProductionJob, worker: ProductionWorker, now: Date, acquire: Bool) throws -> ProductionChunk? {
         try Self.validateWorker(worker)
         return try transaction {
             var settings = try control(job)
@@ -224,6 +229,7 @@ extension ProductionStorage {
                     continue
                 }
 
+                guard acquire else { return value }
                 if settings.startedAt == nil {
                     settings.startedAt = now
                     try ProductionCodec.write(settings, to: jobDirectory(job.id).appendingPathComponent("control.json"))

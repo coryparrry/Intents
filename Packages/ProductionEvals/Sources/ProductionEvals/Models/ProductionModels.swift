@@ -207,6 +207,8 @@ public struct ProductionLease: Codable, Sendable { public var token: UUID; publi
 public struct ProductionChunk: Codable, Sendable {
     public var index: Int
     public var lease: ProductionLease?
+    /// Reservations to release after restoring attempts that never reached the executor.
+    var undispatchedReservations: [Int: String]?
     public var attempts: [Int: ProductionAttempt] = [:]
     public var records: [Int: ProductionRecord] = [:]
 }

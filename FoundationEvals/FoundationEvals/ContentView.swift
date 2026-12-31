@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var discovery = ProjectDiscovery()
     @State private var playground = PlaygroundSession()
+    @Environment(\.openSettings) private var openSettings
     @State private var tutorial: WorkspaceTutorial
     @State private var traceRunID: UUID?
 
@@ -79,6 +80,7 @@ struct ContentView: View {
     private func openTutorialChoice() {
         guard let action = tutorial.takeRequest(),
               let selection = playground.follow(action, tutorial: tutorial, from: store.selection, discovery: discovery) else { return }
+        if tutorial.active?.guide.tool == .settings { openSettings() }
         if case .run(let id) = selection, store.run(with: id) == nil {
             store.selection = .suite
         } else {

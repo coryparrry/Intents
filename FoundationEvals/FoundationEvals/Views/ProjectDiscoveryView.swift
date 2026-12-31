@@ -59,7 +59,7 @@ struct ProjectDiscoveryView: View {
             VStack(alignment: .leading, spacing: 18) {
                 WorkspacePageHeader("Project discovery", subtitle: "Find Foundation Models and App Intents in Swift code.") {
                     if model.inventory != nil {
-                        Button("Change project…", systemImage: "folder", action: choose)
+                        Button("Change project…", systemImage: "folder", action: choose).guideControl(.discover)
                     }
                 }
                 if let report = model.inventory {

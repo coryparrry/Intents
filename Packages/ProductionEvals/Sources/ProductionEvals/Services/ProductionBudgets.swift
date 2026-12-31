@@ -11,7 +11,13 @@ extension ProductionStorage {
         for (key,_) in value.costReservations {
             guard let slot = value.costReservationSlots?[key], (0..<job.plannedCount).contains(slot),
                   let number = Int(key.split(separator: "/").last ?? "") else { continue }
-            let attempt = try chunk(job, index: slot / job.configuration.chunkSize).attempts[slot]
+            let saved = try chunk(job, index: slot / job.configuration.chunkSize)
+            if saved.undispatchedReservations?[slot] == key {
+                value.costReservations.removeValue(forKey: key)
+                value.costReservationSlots?.removeValue(forKey: key)
+                continue
+            }
+            let attempt = saved.attempts[slot]
             if attempt?.pendingCostAttempt == number, let cost = attempt?.pendingCost {
                 value.reportedCost = try Self.addCost(value.reportedCost, cost)
                 value.costReservations.removeValue(forKey: key); value.costReservationSlots?.removeValue(forKey: key)
@@ -41,6 +47,14 @@ extension ProductionStorage {
         guard let ceiling = job.configuration.maximumCost, let allowance = job.configuration.maximumCostPerAttempt else { return }
         try transaction {
             var value = try auditedCostControl(job); let key = "\(requestID)/\(attempt)"
+            let index = slot / job.configuration.chunkSize
+            var saved = try chunk(job, index: index)
+            if saved.undispatchedReservations?[slot] != nil {
+                // Commit recovery before reusing the same attempt number.
+                try ProductionCodec.write(value, to: jobDirectory(job.id).appendingPathComponent("control.json"))
+                saved.undispatchedReservations?[slot] = nil
+                try writeChunk(saved, job: job, index: index)
+            }
             if value.costReservations[key] != nil { return }
             guard value.costReservations.count < 1_000 else { throw ProductionFailure.budget("Reconcile unknown cost evidence before admitting more attempts.") }
             guard value.reportedCost + value.costReservations.values.reduce(0,+) + allowance <= ceiling else {
@@ -84,10 +98,14 @@ extension ProductionStorage {
             guard chunk.lease?.token == token, chunk.attempts[slot]?.number == attempt,
                   chunk.records[slot] == nil else { throw ProductionFailure.staleLease }
             chunk.attempts[slot] = previous
+            let key = "\(requestID(job, slot: slot))/\(attempt)"
+            if job.configuration.maximumCost != nil {
+                if chunk.undispatchedReservations == nil { chunk.undispatchedReservations = [:] }
+                chunk.undispatchedReservations?[slot] = key
+            }
             try writeChunk(chunk, job: job, index: index)
             if job.configuration.maximumCost != nil {
                 var value = try control(job)
-                let key = "\(requestID(job, slot: slot))/\(attempt)"
                 value.costReservations.removeValue(forKey: key)
                 value.costReservationSlots?.removeValue(forKey: key)
                 try ProductionCodec.write(value, to: jobDirectory(job.id).appendingPathComponent("control.json"))

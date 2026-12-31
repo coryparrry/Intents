@@ -35,7 +35,7 @@ struct TutorialInvitation: View {
                         Button(tutorial.canResume ? "Resume example" : "Recorded example") { tutorial.open(.walkthrough) }
                             .help("Inspect a refund failure without running a model")
                     }
-                }.buttonStyle(.link)
+                }.buttonStyle(.bordered).controlSize(.small)
             }
             Spacer(minLength: 0)
             Button(tutorial.bookmark == nil ? "Start tutorial" : "Resume tutorial") {
@@ -190,8 +190,13 @@ struct TutorialDirection: View {
                        systemImage: collapsed ? "chevron.up" : "chevron.down") { collapsed.toggle() }
                     .labelStyle(.iconOnly).buttonStyle(.borderless)
                     .help(collapsed ? "Show instructions" : "Hide instructions")
-                Button("Pause tutorial", systemImage: "pause") { tutorial.closeGuide(completed: false) }
-                    .labelStyle(.iconOnly).buttonStyle(.borderless).help("Pause tutorial and keep your place")
+                Button {
+                    tutorial.closeGuide(completed: false)
+                } label: {
+                    Image(systemName: "pause.fill").frame(width: 28, height: 28).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless).fixedSize()
+                .accessibilityLabel("Pause tutorial").help("Pause tutorial and keep your place")
                 if index > 0 {
                     Button("Back") { tutorial.show(guide, at: index - 1) }
                 }

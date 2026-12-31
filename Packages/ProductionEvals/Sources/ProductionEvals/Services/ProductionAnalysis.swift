@@ -131,7 +131,8 @@ extension ProductionStorage {
                 let original = record.response
                 let legacyUnknown = original.outcome == .needsEvidence && original.latencyMilliseconds == 0
                     && original.latencyAvailable == nil
-                let measured = response.latencyAvailable ?? (original.latencyAvailable != false && !legacyUnknown)
+                let measured = response.latencyAvailable ?? (response.latencyMilliseconds > 0
+                    || (original.latencyAvailable != false && !legacyUnknown))
                 if !measured { unavailableLatency += 1 }
                 if measured, ![.error, .needsEvidence].contains(outcome) {
                     let bucket = Int(ceil(log2(max(1, response.latencyMilliseconds))*32))

@@ -919,3 +919,23 @@ extension ProductionWorkflowTests {
         }
     }
 }
+
+extension ProductionWorkflowTests {
+    /// Simulate termination between the restored chunk write and release of its reservation.
+    @Test func restoredAttemptReleasesReservationOnce() throws {
+        let fixture = try Fixture(), storage = fixture.storage
+        let dataset = try fixture.dataset([.init(id: "one", prompt: "input")])
+        let job = try fixture.job(dataset, budget: true)
+        let id = storage.requestID(job, slot: 0)
+        #expect(try storage.eligibleChunk(job, worker: fixture.worker, now: Date(), acquire: false) != nil)
+        #expect(try storage.chunk(job, index: 0).lease == nil)
+        #expect(try storage.control(job).startedAt == nil)
+        try storage.reserveCost(job, requestID: id, slot: 0, attempt: 1)
+        var saved = try storage.chunk(job, index: 0)
+        saved.undispatchedReservations = [0: "\(id)/1"]
+        try storage.writeChunk(saved, job: job, index: 0)
+        #expect(try storage.auditedCostControl(job).costReservations.isEmpty)
+        try storage.reserveCost(job, requestID: id, slot: 0, attempt: 1)
+        #expect(try storage.auditedCostControl(job).costReservations.count == 1)
+    }
+}

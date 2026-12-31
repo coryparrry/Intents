@@ -292,7 +292,7 @@ final class WorkspaceTutorial {
     func closeGuide(completed: Bool) {
         guiding = false
         if completed {
-            hideInvitation()
+            if bookmark?.guide == .firstTest { hideInvitation() }
             bookmark = nil
             defaults?.removeObject(forKey: Self.bookmarkKey)
         }

@@ -309,7 +309,7 @@ struct PlaygroundView: View {
             }
             Spacer()
             if session.isRunning {
-                Button("Stop", systemImage: "stop.fill") { session.stop() }
+                Button("Stop", systemImage: "stop.fill") { session.stop() }.tutorialTarget(.runPrompt)
             } else {
                 Button(session.draft.compare ? "Run both" : "Run prompt", systemImage: "play.fill") {
                     if cloudStatus != nil { reviewingCloud = true } else { session.run(store: store) }

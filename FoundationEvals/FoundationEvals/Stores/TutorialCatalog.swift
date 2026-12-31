@@ -46,7 +46,7 @@ struct TutorialGuide: Identifiable, Equatable {
     static let firstTest = TutorialGuide("first-test", .prompt, "Turn a prompt into a repeatable test",
         "Start with one answer you know. You can save a test even if the model is unavailable.",
         .init("Write a question", "Type a question in Ask the model, or click Try a prompt below to fill it in for you.",
-              "The sample asks for the final delivery city (\(starter.expected)). Click Next when the box has a question.", target: .prompt),
+              "Sample: “\(starter.prompt)” The answer is \(starter.expected). Click Next when the box has a question.", target: .prompt),
         .init("Try it once", "Select On device, turn off Compare and click Run prompt. Read the reply under Response.",
               "For the sample, look for just \(starter.expected). If you can’t run it here, click Next to save the test anyway.", target: .runPrompt),
         .init("Save the answer you trust", "Click Turn into a test. Name the suite, enter \(starter.expected) for the sample in Verified answer, then click Create test.",
@@ -312,7 +312,7 @@ extension TutorialBookmark {
         guard guide == .firstTest, index <= 2 else { return step }
         if running {
             return TutorialStep("Wait for the reply", "Read the answer under Response when it arrives.",
-                                "Click Stop to cancel the request. Your question stays in the editor.")
+                                "Click Stop to cancel the request. Your question stays in the editor.", target: .runPrompt)
         }
         if draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if index == 0 { return step }

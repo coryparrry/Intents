@@ -164,6 +164,7 @@ struct ProductionEvalsCLI {
                                    cancelled: options.command == "cancel" ? true : nil)
             try printJSON(storage.control(storage.loadJob(id)))
         case "review", "assign", "adjudicate", "reconcile", "settle-cost":
+            if options.command == "settle-cost" { _ = try options.required("cost") }
             let id = try options.uuid("job"), slot = try options.integer("slot", default: -1), job = try storage.loadJob(id)
             let action: ProductionReviewAction = options.command == "settle-cost" ? .settleCost
                 : ProductionReviewAction(rawValue: options.command) ?? .label
@@ -171,7 +172,7 @@ struct ProductionEvalsCLI {
             let outcome = options.values["verdict"].flatMap(ProductionOutcome.init(rawValue:))
             let event = ProductionReviewEvent(requestID: storage.requestID(job, slot: slot), reviewer: try options.required("reviewer"), action: action,
                 assignee: options.values["assignee"], outcome: outcome, note: try options.required("note"), reconciledResponse: response,
-                verifiedCost: action == .settleCost ? try options.number("cost", default: -1) : nil)
+                verifiedCost: action == .settleCost ? try options.number("cost", default: 0) : nil)
             try storage.appendReview(jobID: id, slot: slot, event: event); try printJSON(storage.review(jobID: id, requestID: event.requestID))
         case "schedule":
             let schedule = ProductionSchedule(templateJobID: try options.uuid("job"), intervalSeconds: try options.number("interval", default: 3600),
