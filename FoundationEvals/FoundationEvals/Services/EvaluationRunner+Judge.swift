@@ -222,7 +222,7 @@ extension EvaluationRunner {
                            : Self.documentEvidenceIssue(remappedChecks, response: response) {
                         attempts[attempts.count - 1].validationError = issue
                         judgeTrace.attempts = attempts
-                        if correction == nil {
+                        if suite.modelConfiguration.provider == .onDevice, correction == nil {
                             try Task.checkCancellation()
                             correctingDocumentQuote = true
                             correction = """
