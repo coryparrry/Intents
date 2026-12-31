@@ -456,6 +456,11 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
 
         let endpoint = app.textFields["Custom provider endpoint"]
         XCTAssertTrue(endpoint.waitForExistence(timeout: 3))
+        let viewport = app.scrollViews["Suite editor scroll"].frame.intersection(app.windows.firstMatch.frame)
+        guard endpoint.isEnabled, endpoint.isHittable, viewport.insetBy(dx: 0, dy: 12).contains(endpoint.frame) else {
+            XCTFail("The provider endpoint must be fully visible before typing. " + app.debugDescription)
+            return
+        }
         let endpointURL = "http://127.0.0.1:\(fixture.port)\(endpointPath)"
         replaceText(in: endpoint, with: endpointURL)
         XCTAssertEqual(endpoint.value as? String, endpointURL)
