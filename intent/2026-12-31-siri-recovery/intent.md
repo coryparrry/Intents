@@ -1,0 +1,3 @@
+# Stabilize hosted Siri Studio recovery
+
+Codex, 2026-12-31 12:36 UTC for the maintainer. Follow up on [release stabilization](../2026-12-31-release-stability/verification.md) at 90121b39e. The owner authorized pushing the feature branch for hosted CI with local UI automation excluded, leaving it unmerged. [Hosted job](https://github.com/coryparrry/Intents/actions/runs/52962289859/job/163983143487) failed at MacIntentTestingUITests.swift:445 after trying to click the second Remove turn outside the viewport. Test the real destructive confirmation, cancellation and relaunch without modifying product behavior. No live Siri, private data or release. [Spec](spec.md) and [plan](plan.md) require combined acceptance.
