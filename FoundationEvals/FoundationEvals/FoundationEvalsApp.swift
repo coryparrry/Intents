@@ -153,7 +153,7 @@ struct FoundationEvalsApp: App {
 
     /// Compose the normal workspace and start its connector only for eligible launches.
     private var workspace: some View {
-        ContentView(store: store, control: appControl, tutorialDefaults: Self.launchDefaults)
+        ContentView(store: store, control: appControl, tutorial: WorkspaceTutorial(defaults: Self.launchDefaults))
             .environment(runnerStore)
             .task { await Self.sizeVerificationWindow() }
             .task(id: mcpSettings.installationState) {
@@ -189,6 +189,7 @@ struct FoundationEvalsApp: App {
         .defaultSize(width: 1_180, height: 780)
         .commands {
             TutorialCommands()
+            PromptToolCommands()
             CommandGroup(replacing: .newItem) { }
             // AppKit's Services scanner blocks accessibility menu inspection on a lower-QoS thread.
             CommandGroup(replacing: .systemServices) { }
@@ -237,8 +238,8 @@ struct FoundationEvalsApp: App {
                     do { try runnerStore.startSelectedRun(for: store) }
                     catch { store.notice = error.localizedDescription }
                 }
-                .keyboardShortcut(.return, modifiers: [.command])
-                .disabled(store.selection == .playground || store.selection == .discovery || !runnerStore.canStartRun(for: store))
+                .keyboardShortcut(store.selection.allowsSuiteRunCommand ? KeyboardShortcut(.return, modifiers: .command) : nil)
+                .disabled(!store.selection.allowsSuiteRunCommand || !runnerStore.canStartRun(for: store))
 
                 Button("Cancel Run") {
                     runnerStore.cancelCurrentRun(for: store)
@@ -267,7 +268,7 @@ private final class FoundationEvalsAppDelegate: NSObject, NSApplicationDelegate 
         guard !isTerminating else { return .terminateLater }
         guard runtime.persistAuthoredDraftsForTermination() else {
             let alert = NSAlert()
-            alert.messageText = "Your draft could not be saved"
+            alert.messageText = "Your \(runtime.unsavedDraftKind ?? "draft") could not be saved"
             alert.informativeText = "Intents will stay open to preserve your edits. Check the draft’s error and storage access, then retry quitting."
             alert.addButton(withTitle: "Keep editing")
             alert.runModal()
@@ -292,5 +293,15 @@ private struct CheckForUpdatesView: View {
             .onReceive(updater.publisher(for: \.canCheckForUpdates)) {
                 canCheckForUpdates = $0
             }
+    }
+}
+
+extension SidebarSelection {
+    /// Overview and its tutorial catalog share a selection. Neither targets the saved suite.
+    var allowsSuiteRunCommand: Bool {
+        switch self {
+        case .overview, .playground, .discovery: false
+        default: true
+        }
     }
 }

@@ -81,6 +81,7 @@ struct PlaygroundResponse: Identifiable {
 final class PlaygroundSession {
     enum Mode { case single, versions, debugger }
     var mode = Mode.single
+    var check = PromptCheck()
     var bench = BenchSession()
     var debugger = DebuggerSession()
     var draft = PlaygroundDraft()
@@ -123,6 +124,8 @@ final class PlaygroundSession {
 
     /// Discard all scratchpads at the project boundary.
     func clear() {
+        check.stop()
+        check = PromptCheck()
         bench.stop()
         bench = BenchSession()
         debugger.stop()

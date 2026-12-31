@@ -9,8 +9,10 @@ final class MacIntentTestingUITests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: storage) }
         let fixture = try makeCatalogFixture(in: storage)
         let app = XCUIApplication()
-        app.launchArguments += ["-appIntentTesting.mode", "direct", "--disable-mcp-autostart", "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1000", "--evaluation-window-height", "700"]
+        app.launchArguments += ["-appIntentTesting.mode", "direct"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1000", "--evaluation-window-height", "700"
+        ]
         app.launch()
         defer { app.terminate() }
         app.activate()
@@ -127,9 +129,9 @@ final class MacIntentTestingUITests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: storage) }
         let fixture = try makeCatalogFixture(in: storage)
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart",
-                                "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         try openWorkspace(in: app, fixture: fixture)
@@ -290,8 +292,9 @@ final class MacIntentTestingUITests: XCTestCase {
         let invalid = Data("invalid fixture document".utf8)
         try invalid.write(to: saved)
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         try openWorkspace(in: app, fixture: fixture)
@@ -337,8 +340,9 @@ final class MacIntentTestingUITests: XCTestCase {
         try corruptDraft.write(to: drafts.appending(path: "\(bundle).json"))
 
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", workspace.path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: workspace) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         try openWorkspace(in: app, fixture: fixture)
@@ -375,8 +379,9 @@ final class MacIntentTestingUITests: XCTestCase {
         try FileManager.default.moveItem(at: fixture, to: older)
         try FileManager.default.removeItem(at: older.appending(path: "Contents/Resources/Metadata.appintents"))
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         try openWorkspace(in: app, fixture: older)
@@ -408,6 +413,46 @@ final class MacIntentTestingUITests: XCTestCase {
         add(attachment)
     }
 
+    /// Reject the two offscreen controls from the hosted failure, including at translated window origins.
+    func testTurnControlsMustBeInsideConversation() {
+        for offset in [-580, 0, 470] {
+            let shift = CGFloat(offset)
+            let page = CGRect(x: 744, y: 577 + shift, width: 692, height: 511)
+            let removal = CGRect(x: 1381, y: 540 + shift, width: 13, height: 13)
+            let turn = CGRect(x: 768, y: 538 + shift, width: 39, height: 16)
+            for button in [removal, turn] {
+                XCTAssertFalse(Self.visibleTurnControl(button, in: page))
+                XCTAssertTrue(Self.visibleTurnControl(button.offsetBy(dx: 0, dy: 180), in: page))
+                XCTAssertFalse(Self.visibleTurnControl(button.offsetBy(dx: 0, dy: 600), in: page))
+                XCTAssertFalse(Self.visibleTurnControl(button.offsetBy(dx: 700, dy: 180), in: page))
+            }
+            XCTAssertFalse(Self.visibleTurnControl(.null, in: page))
+        }
+    }
+
+    /// Conversation controls must be fully visible, including a small margin against the scroll edges.
+    private static func visibleTurnControl(_ frame: CGRect, in viewport: CGRect) -> Bool {
+        !frame.isEmpty && viewport.insetBy(dx: 0, dy: 8).contains(frame)
+    }
+
+    /// Editing an expectation scrolls its turn header out of view. Scroll the outer pane, not the text editor.
+    @MainActor
+    private func revealTurnControl(_ control: XCUIElement, in app: XCUIApplication) {
+        let page = app.scrollViews["App Intent steps"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(control.waitForExistence(timeout: 5), app.debugDescription)
+        let wheel = page.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
+        for _ in 0..<12 {
+            let viewport = page.frame.intersection(app.windows.firstMatch.frame)
+            let target = control.frame
+            if Self.visibleTurnControl(target, in: viewport) { break }
+            wheel.scroll(byDeltaX: 0, deltaY: target.minY < viewport.minY + 8 ? 180 : -180)
+        }
+        let viewport = page.frame.intersection(app.windows.firstMatch.frame)
+        XCTAssertTrue(Self.visibleTurnControl(control.frame, in: viewport) && control.isHittable,
+                      "Turn control: \(control.frame), editor: \(viewport). \(app.debugDescription)")
+    }
+
     /// Recovers unsaved authoring on relaunch and requires a choice before removing a turn's expectations.
     @MainActor
     func testSiriStudioRecoversUnsavedEditsAndConfirmsTurnRemoval() throws {
@@ -416,8 +461,9 @@ final class MacIntentTestingUITests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: storage) }
         let fixture = try makeCatalogFixture(in: storage)
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         try openWorkspace(in: app, fixture: fixture)
@@ -434,7 +480,11 @@ final class MacIntentTestingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["siri-studio-unsaved"].exists)
         let removals = app.buttons.matching(identifier: "Remove turn")
         XCTAssertEqual(removals.count, 2)
-        removals.element(boundBy: 1).click()
+        let page = app.scrollViews["App Intent steps"]
+        let removeSecond = removals.element(boundBy: 1)
+        revealTurnControl(removeSecond, in: app)
+        XCTAssertTrue(Self.visibleTurnControl(removals.element(boundBy: 1).frame, in: page.frame))
+        removeSecond.click()
         let confirmation = app.sheets.containing(.button, identifier: "Remove turn and expectations").firstMatch
         XCTAssertTrue(confirmation.buttons["Remove turn and expectations"].waitForExistence(timeout: 3))
         confirmation.buttons["Cancel"].click()
@@ -448,11 +498,19 @@ final class MacIntentTestingUITests: XCTestCase {
         let second = app.descendants(matching: .any)["siri-studio-utterance-2"].firstMatch
         XCTAssertTrue(second.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertEqual(second.value as? String, "Check its status.")
-        app.buttons["Turn 2"].click()
+        let turnTwo = app.buttons["Turn 2"]
+        revealTurnControl(turnTwo, in: app)
+        turnTwo.click()
         XCTAssertEqual(app.descendants(matching: .any)["siri-studio-reply-check-0"].firstMatch.value as? String, "ready")
-        app.buttons.matching(identifier: "Remove turn").element(boundBy: 1).click()
+        let restoredRemovals = app.buttons.matching(identifier: "Remove turn")
+        XCTAssertEqual(restoredRemovals.count, 2)
+        let restoredSecond = restoredRemovals.element(boundBy: 1)
+        revealTurnControl(restoredSecond, in: app)
+        restoredSecond.click()
+        XCTAssertTrue(confirmation.buttons["Remove turn and expectations"].waitForExistence(timeout: 3))
         confirmation.buttons["Remove turn and expectations"].click()
         XCTAssertFalse(second.exists)
+        XCTAssertEqual(app.textViews["siri-studio-utterance-1"].value as? String, "Open the fixture.")
         let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         attachment.name = "Siri Studio recovered authoring and confirmed turn removal"
         attachment.lifetime = .keepAlways
@@ -467,8 +525,9 @@ final class MacIntentTestingUITests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: storage) }
         let fixture = try makeCatalogFixture(in: storage)
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.appending(path: "Workspace").path,
-                                "--evaluation-window-width", "1250", "--evaluation-window-height", "880"]
+        app.launchArguments += UITestStorage.launchArguments(for: storage.appending(path: "Workspace")) + [
+            "--evaluation-window-width", "1250", "--evaluation-window-height", "880"
+        ]
         app.launch()
         defer { app.terminate() }
         app.activate()

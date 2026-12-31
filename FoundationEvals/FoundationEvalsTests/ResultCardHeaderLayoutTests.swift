@@ -33,6 +33,7 @@ struct ResultCardHeaderLayoutTests {
         #expect(visiblePixels > 20, "The score/status column must actually render")
     }
 
+    /// Render the response header with a fixed subject so the comparison isolates scorer wrapping.
     private func render(width: Double, scorer: String) throws -> NSBitmapImageRep {
         let result = EvaluationSampleResult(caseID: UUID(), caseName: "One case", repetition: 1,
             prompt: "Say apple", effectivePrompt: nil, expected: "apple", response: "apple", status: .passed,
@@ -40,7 +41,7 @@ struct ResultCardHeaderLayoutTests {
             judgeDurationMilliseconds: 1, judgeUsage: nil, errorCategory: nil, errorMessage: nil,
             judgeErrorCategory: nil, judgeErrorMessage: nil, toolCalls: nil)
         let host = NSHostingView(rootView: ResultCardHeader(result: result, repetitions: 1,
-            scorerSummary: scorer, judgedByModel: true)
+            subjectModelName: "On device", scorerSummary: scorer, judgedByModel: true)
             .textSelection(.enabled)
             .frame(width: width, height: 120, alignment: .topLeading)
             .environment(\.colorScheme, .light))

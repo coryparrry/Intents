@@ -11,6 +11,12 @@ struct PromptImprovementSetupView: View {
     private var practiceCount: Int { suite.cases.count - finalCount }
     private var budget: Int? { PromptImprovementPresentation.maximumSamples(suite: suite, heldOutCaseIDs: heldOutCaseIDs) }
 
+    private var practiceSuite: EvaluationSuite {
+        var copy = suite
+        copy.cases.removeAll { heldOutCaseIDs.contains($0.id) }
+        return copy
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             EditorSection("How it works", description: "Improve the shared instructions that guide every response in this suite.") {
@@ -50,6 +56,10 @@ struct PromptImprovementSetupView: View {
                 if let issue {
                     WorkspaceNotice(.warning, message: issue)
                 }
+            }
+            let practice = practiceSuite
+            if !practice.cases.isEmpty && practice.cases.allSatisfy({ $0.documentEvidence == nil }) {
+                PromptToolAction(.suite(practice)).help("Try tools with practice examples")
             }
             DisclosureGroup("Current instructions", isExpanded: $showsInstructions) {
                 Text(suite.instructions.isEmpty ? "No shared instructions yet. Intents will suggest a starting point." : suite.instructions)

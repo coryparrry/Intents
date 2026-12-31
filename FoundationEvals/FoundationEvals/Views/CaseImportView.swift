@@ -73,6 +73,11 @@ struct CaseImportView: View {
                             if preview.rows.isEmpty {
                                 WorkspaceEmptyState(symbol: "tablecells", title: "No importable rows", detail: "Check the column mapping and the issues below.")
                             } else {
+                                PromptToolAction(.prompts(preview.rows.map { row in
+                                    ToolPrompt(row.name, row.prompt, instructions: store.draftSuite.instructions,
+                                        expected: store.draftSuite.scoringMode == .exactMatch ? row.expected : "",
+                                        model: store.draftSuite.modelConfiguration)
+                                }))
                                 Table(preview.rows) {
                                     TableColumn("Line") { Text($0.sourceLine.formatted()) }.width(45)
                                     TableColumn("Name", value: \.name)

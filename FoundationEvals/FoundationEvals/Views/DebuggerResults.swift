@@ -18,6 +18,8 @@ struct DebuggerResults: View {
     private var completed: Bool { report.phase == .finished }
 
     var body: some View {
+        PromptToolAction(.debugCell(report, cell), title: "Selected input tools")
+            .disabled(running)
         if guided {
             inspector
         } else {

@@ -85,7 +85,9 @@ struct SiriStudioInspector: View {
                 } else {
                     Text("\(report.turnsReached) of \(report.turnsAuthored) turns reached")
                         .font(.caption).foregroundStyle(.secondary)
-                    if let turn = observedTurn(report) { turnDetail(turn) }
+                    if let turn = observedTurn(report) {
+                        turnDetail(turn, earlier: report.turns.prefix { $0.id != turn.id }.map(\.utterance))
+                    }
                     else { Text("This repeat didn’t reach the selected turn.").font(.caption) }
                 }
             } else { Text("No report was recorded.").font(.caption) }
@@ -111,7 +113,7 @@ struct SiriStudioInspector: View {
     }
 
     /// Pairs expected calls with observations and lists uncovered calls separately.
-    private func turnDetail(_ observed: SiriStudioReport.Turn) -> some View {
+    private func turnDetail(_ observed: SiriStudioReport.Turn, earlier: [String]) -> some View {
         let turn = authored?.turns.first { $0.id == observed.id }
         let local = turn?.expectations ?? .init()
         let whole = authored?.scenarioExpectations ?? .init()
@@ -121,6 +123,7 @@ struct SiriStudioInspector: View {
         let covered = Set((showsAdvanced ? required + forbidden + whole.calls : required).map(\.actionIdentifier))
         let other = invocations.filter { !belongsToApp($0) || !covered.contains($0.intent) }
         return VStack(alignment: .leading, spacing: 7) {
+            PromptToolAction(.single(observed.utterance, earlier: earlier))
             Text(observed.utterance).font(.callout).textSelection(.enabled)
             if !required.isEmpty || !forbidden.isEmpty || !whole.calls.isEmpty {
                 Text("Expected and observed calls").font(.subheadline.weight(.semibold))

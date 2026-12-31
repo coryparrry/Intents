@@ -163,7 +163,13 @@ struct WorkflowSpanDetail: View {
         } else if node.kind == .tool {
             toolContent
         } else if node.metadata["turnID"] != nil {
-            if let turn = result.featureTrace?.conversation?.turns.first(where: { $0.id.uuidString == node.metadata["turnID"] }) {
+            if let trace = result.featureTrace?.conversation,
+               let index = trace.turns.firstIndex(where: { $0.id.uuidString == node.metadata["turnID"] }) {
+                let turn = trace.turns[index]
+                PromptToolAction(.recorded(turn.prompt, effective: turn.effectivePrompt, instructions: run.instructions,
+                                           scoring: turn.kind == .evaluation ? run.scoringMode : nil, expected: result.expected,
+                                           earlier: trace.toolSetup(before: index),
+                                           model: run.execution?.configuration ?? run.suiteDefinition?.modelConfiguration))
                 TraceEvidenceBlock(title: "Input", text: node.kind == .preparation ? turn.prompt : turn.effectivePrompt ?? turn.prompt)
                 TraceEvidenceBlock(title: "Output", text: node.kind == .preparation ? turn.effectivePrompt ?? "No prepared input recorded" : turn.response ?? "No output recorded")
                 if let error = turn.errorMessage { TraceEvidenceBlock(title: "Error", text: error, color: .red) }
@@ -171,6 +177,7 @@ struct WorkflowSpanDetail: View {
         } else if node.metadata["role"] == "judge" {
             if let index = node.metadata["judgeAttempt"].flatMap(Int.init),
                let attempts = result.judgeTrace?.attempts, attempts.indices.contains(index - 1) {
+                PromptToolAction(.single(attempts[index - 1].prompt, instructions: result.judgeTrace?.instructions ?? ""))
                 TraceEvidenceBlock(title: "Input", text: attempts[index - 1].prompt)
                 TraceEvidenceBlock(title: "Output", text: attempts[index - 1].rawResponse ?? "No output recorded")
                 if let error = attempts[index - 1].validationError {
@@ -179,6 +186,7 @@ struct WorkflowSpanDetail: View {
             } else { unavailableContent }
         } else if node.kind == .judge {
             if let judge = result.judgeTrace {
+                PromptToolAction(.single(judge.prompt, instructions: judge.instructions))
                 TraceEvidenceBlock(title: "Instructions", text: judge.instructions)
                 TraceEvidenceBlock(title: "Input", text: judge.prompt)
                 TraceEvidenceBlock(title: "Output", text: judge.rawResponse ?? "No output recorded")
@@ -194,6 +202,10 @@ struct WorkflowSpanDetail: View {
         } else if node.kind == .preparation {
             preparationContent
         } else {
+            PromptToolAction(.recorded(result.prompt, effective: result.effectivePrompt, instructions: run.instructions,
+                                       scoring: run.scoringMode, expected: result.expected,
+                                       earlier: result.featureTrace?.conversation?.finalToolSetup ?? [],
+                                       model: run.execution?.configuration ?? run.suiteDefinition?.modelConfiguration))
             TraceEvidenceBlock(title: "Input", text: result.effectivePrompt ?? result.prompt)
             TraceEvidenceBlock(title: "Output", text: result.response.isEmpty ? "No output recorded" : result.response)
             if let reasoning = result.reasoningText, !reasoning.isEmpty {
@@ -273,6 +285,10 @@ struct WorkflowSpanDetail: View {
                 .font(.callout).foregroundStyle(.secondary)
         default:
             TraceEvidenceBlock(title: "Instructions", text: run.instructions.isEmpty ? "None" : run.instructions)
+            PromptToolAction(.recorded(result.prompt, effective: result.effectivePrompt, instructions: run.instructions,
+                                       scoring: run.scoringMode, expected: result.expected,
+                                       earlier: result.featureTrace?.conversation?.finalToolSetup ?? [],
+                                       model: run.execution?.configuration ?? run.suiteDefinition?.modelConfiguration))
             TraceEvidenceBlock(title: "Prompt", text: result.prompt)
             TraceEvidenceBlock(title: "Prepared input", text: result.effectivePrompt ?? "No separate prepared input recorded")
         }

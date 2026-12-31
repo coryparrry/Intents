@@ -26,6 +26,7 @@ struct SiriStudioConversation: View {
                             .labelStyle(.iconOnly).buttonStyle(.borderless)
                             .disabled(scenario.turns.count <= 1)
                     }
+                    PromptToolAction(.single(turn.utterance, earlier: scenario.turns.prefix { $0.id != turn.id }.map(\.utterance)))
                     TextEditor(text: $turn.utterance)
                         .workspaceTextWell(minHeight: 84)
                         .accessibilityLabel("What to say in turn \(ordinal(turn.id))")

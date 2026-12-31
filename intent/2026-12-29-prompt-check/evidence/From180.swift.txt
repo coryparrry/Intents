@@ -1,0 +1,139 @@
+import Foundation
+import Testing
+@testable import FoundationEvals
+
+@MainActor struct CompatibilityTests {
+    private struct Evidence: Codable {
+        let projectID: UUID, judgedID: UUID, runID: UUID, assessmentID: UUID, sampleID: UUID
+        let reviewID: UUID, exampleIDs: [UUID], unfinishedID: UUID, attachmentID: UUID, interruption: UUID
+        let key: String
+        let linkedBytes: Data, image: Data
+    }
+
+    private struct Marker: Codable {
+        var summary: EvaluationActiveRun
+        var suite: EvaluationSuite
+        var results: [EvaluationSampleResult] = []
+    }
+
+    private func suiteDir(in root: URL, _ project: UUID, _ suite: UUID) -> URL {
+        EvaluationWorkspacePersistence.suiteDirectory(supportDirectory: root, projectID: project, suiteID: suite)
+    }
+
+    @Test func reopen() async throws {
+        let base = "$SCRATCH/Reopen/"
+        let leaf = try #require(ProcessInfo.processInfo.environment["INTENTS_REOPEN_CASE"])
+        try #require(leaf.range(of: #"^case[0-9]+$"#, options: .regularExpression) != nil)
+        let root = URL(filePath: base + leaf, directoryHint: .isDirectory)
+        let support = root.appending(path: "Support", directoryHint: .isDirectory)
+        let repository = root.appending(path: "Fixture", directoryHint: .isDirectory)
+        let evidenceURL = root.appending(path: "evidence.json")
+        try #require(!FileManager.default.fileExists(atPath: root.path))
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(at: repository.appending(path: ".git"), withIntermediateDirectories: true)
+        let store = EvaluationStore(supportDirectory: support)
+        let projectID = store.selectedProjectID
+        let judgedID = store.selectedSuiteID
+        store.draftSuite.name = "Date fixture"
+        store.draftSuite.cases = [.init(name: "Expiry", prompt: "When does the offer end?", expected: "Wednesday")]
+        store.draftSuite.repetitions = 1
+        store.draftSuite.scoringMode = .modelJudge
+        let valid = store.saveSuite()
+        try #require(valid)
+        try store.linkSelectedProject(toRepository: repository.path)
+        let definition = try #require(EvaluationWorkspacePersistence.repositoryDefinitionURL(project: store.selectedProject, suite: store.selectedSuiteRecord))
+        let linkedBytes = try Data(contentsOf: definition)
+        var source = try CompatReview(suite: store.suite)
+        source.run.projectID = projectID
+        let assessment = try source.addAssessment()
+        source.run.selectedAssessmentID = assessment.id
+        let runID = source.run.id
+        let sampleID = source.run.results[0].id
+        let runFile = suiteDir(in: support, projectID, judgedID).appending(path: "Runs/\(runID.uuidString).json")
+        try CanonicalJSON.data(for: source.run).write(to: runFile, options: .withoutOverwriting)
+        store.runs = [source.run]
+        let review = source.annotation(verdict: .failed)
+        try store.saveReview(review)
+        try store.addReviewToJudgeChecks(reviewID: review.id, partition: .test)
+        try store.markJudgmentIncorrect(runID: runID, assessmentID: assessment.id, sampleID: sampleID, correctedStatus: .failed,
+            correctedScore: 1, reason: "Incorrect expiry", collectAsJudgeCheck: true)
+        try store.approveBaseline(runID: runID, assessmentID: assessment.id, note: "Approved reference")
+        let exampleIDs = store.suiteLocalState.reviewedJudgeExamples.map(\.id)
+        try #require(exampleIDs.count == 2)
+        let key = EvaluationReviewDraftStore.key(for: source.sample)
+        let draft = EvaluationReviewDraftStore.Draft(reviewID: review.id, verdict: .failed, note: "Double-check expiry", tags: "expiry")
+        store.reviewDrafts.update(draft, for: key)
+        store.reviewDrafts.flush(key)
+        try #require(store.reviewDrafts.error == nil)
+        let unfinishedID = try store.createSuite(name: "Pending example")
+        store.draftSuite.cases = [.init(name: "Status", prompt: "Reply READY", expected: "READY")]
+        store.draftSuite.scoringMode = .exactMatch
+        store.draftSuite.repetitions = 1
+        let saved = store.saveSuite()
+        try #require(saved)
+        let image = try #require(Data(base64Encoded:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+        let attached = try await store.importAttachment(id: UUID(), name: "reference.png", mediaType: "image/png", data: image, expectedRevision: store.suiteRevision)
+        let attachmentID = attached.attachment.id
+        let persistedImage = try store.attachmentData(id: attachmentID).data
+        let activeDir = suiteDir(in: support, projectID, unfinishedID)
+        var summary = EvaluationActiveRun(id: UUID(), suiteRevision: store.suiteRevision, startedAt: Date(), completedSamples: 0, totalSamples: 1, cancellationRequested: false)
+        summary.projectID = projectID
+        summary.suiteID = unfinishedID
+        let marker = Marker(summary: summary, suite: store.suite)
+        store.draftSuite.cases[0].prompt = ""
+        store.draftSuite.instructions = "Draft – preserve this line 🪴"
+        let incomplete = store.saveSuite()
+        try #require(!incomplete && !store.draftSaveFailed)
+        try CanonicalJSON.data(for: marker).write(to: activeDir.appending(path: "active-run.json"), options: .withoutOverwriting)
+        let manifest = Evidence(projectID: projectID, judgedID: judgedID, runID: runID, assessmentID: assessment.id, sampleID: sampleID, reviewID: review.id, exampleIDs: exampleIDs,
+            unfinishedID: unfinishedID, attachmentID: attachmentID, interruption: summary.id, key: key, linkedBytes: linkedBytes, image: persistedImage)
+        try #require(try Data(contentsOf: definition) == linkedBytes)
+        try JSONEncoder().encode(manifest).write(to: evidenceURL, options: .withoutOverwriting)
+    }
+}
+
+private struct CompatReview {
+    var suite: EvaluationSuite
+    var run: EvaluationRun
+    var sample: EvaluationReviewSample {
+        EvaluationReviewWorkflow.samples(runs: [run], suiteID: suite.id)[0]
+    }
+    init(suite: EvaluationSuite? = nil) throws {
+        var suite = suite ?? EvaluationSuite()
+        if suite.cases.isEmpty { suite.cases = [.init(name: "Case", prompt: "Question", expected: "correct")] }
+        self.suite = suite
+        let source = suite.cases[0]
+        let result = EvaluationSampleResult(caseID: source.id, caseName: source.name, repetition: 1,
+            prompt: source.prompt, expected: source.expected, response: "incorrect", status: .unscored,
+            score: nil, rationale: nil, durationMilliseconds: 1, usage: .init())
+        run = EvaluationRun(id: UUID(), suiteID: suite.id, suiteName: suite.name, suiteVersion: suite.version,
+            instructions: suite.instructions, criteria: suite.criteria, scoringMode: suite.scoringMode,
+            repetitions: suite.repetitions, startedAt: Date(timeIntervalSince1970: 1), completedAt: Date(timeIntervalSince1970: 2),
+            cancelled: false, environment: .init(operatingSystem: "macOS 27", locale: "en_GB", model: "Apple on-device", modelContextSize: 4096),
+            attachments: [], results: [result])
+        try refresh()
+    }
+    mutating func refresh() throws {
+        run.suiteDefinition = EvaluationSuiteDefinition(suite: suite)
+        run.plannedCases = suite.cases
+        run.subjectEvidence = .init(instructions: suite.instructions, cases: suite.cases, attachments: [],
+            digest: try EvaluationSubjectEvidenceSnapshot.digest(instructions: suite.instructions, cases: suite.cases, attachments: []))
+    }
+    mutating func addAssessment() throws -> EvaluationAssessment {
+        let judge = EvaluationJudgeIdentity(mode: .sameModel, connectionID: nil, connectionName: "Fixture", endpointKind: nil,
+            baseURL: nil, requestedModelID: "fixture", reportedModelID: nil, provider: nil, providerOrder: [])
+        let assessment = EvaluationAssessment(id: UUID(), runID: run.id, createdAt: Date(), origin: .reassessment,
+            judge: judge, promptVersion: EvaluationRunner.judgePromptVersion, rubric: suite.criteria,
+            passingScore: EvaluationSuite.judgePassingScore,
+            samples: run.results.map { .init(id: UUID(), sampleID: $0.id, status: .passed, score: 4, rationale: "Fixture",
+                trace: nil, errorCategory: nil, errorMessage: nil, usage: nil, durationMilliseconds: 1) },
+            totalUsage: nil, durationMilliseconds: 1, cost: .init(availability: .unavailable, usd: nil, explanation: "Fixture"),
+            supersedesAssessmentID: nil, scoringContract: try EvaluationScoringContract(suite: suite), subjectEvidenceDigest: run.subjectEvidence?.digest)
+        run.assessments = [assessment]
+        return assessment
+    }
+    func annotation(verdict: EvaluationReviewVerdict, tags: [String] = []) -> EvaluationReviewAnnotation {
+        .init(id: UUID(), runID: run.id, sampleID: sample.sample.id, sourceDigest: sample.sourceDigest,
+              verdict: verdict, note: "The output selected the wrong date.", tags: tags, updatedAt: Date())
+    }
+}

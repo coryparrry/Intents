@@ -8,9 +8,15 @@ struct ReviewJudgeChecksPane: View {
     @State private var connectionID: UUID?
     @State private var error: String?
     private var examples: [EvaluationReviewedJudgeExample] { store.suiteLocalState.reviewedJudgeExamples }
+    /// Show a warning only on rows sharing contradictory verdicts for one recorded reply.
+    static func warning(for example: EvaluationReviewedJudgeExample, conflicts: Set<RetainedJudgeExamples.Key>) -> String? {
+        conflicts.contains(example.sourceKey) ? "Conflicting verdicts. Remove the outdated example before replay." : nil
+    }
+
     var body: some View {
         let projection = EvaluationReviewWorkflow.projection(runs: store.runs, suiteID: store.selectedSuiteID,
                                                            state: store.suiteLocalState.review)
+        let conflicts = RetainedJudgeExamples.conflicts(in: examples)
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 12) {
                 if store.judgeConnections.isEmpty {
@@ -69,11 +75,25 @@ struct ReviewJudgeChecksPane: View {
                     WorkspacePanelHeader("Reviewed examples", count: examples.count)
                     ForEach(examples) { example in
                         let sample = projection.samplesByID["\(example.sourceRunID)/\(example.sampleID)"]
+                        let source = example.reviewSource == nil ? "Correction" : "Sample review"
+                        let assessment = example.sourceAssessmentID.uuidString.prefix(8)
+                        let name = sample?.sample.caseName ?? "Source unavailable"
+                        let reply = sample.map { "Reply \($0.sample.repetition)" } ?? "Sample \(example.sampleID.uuidString.prefix(8))"
                         HStack(alignment: .top, spacing: 16) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(sample?.sample.caseName ?? "Source unavailable").font(.callout.weight(.medium))
+                                Text(verbatim: name).font(.callout.weight(.medium))
+                                Text("\(reply) · \(source) · Assessment \(assessment)").font(.caption).foregroundStyle(.secondary)
+                                if let warning = Self.warning(for: example, conflicts: conflicts) {
+                                    Label {
+                                        Text(warning)
+                                    } icon: {
+                                        Image(systemName: "exclamationmark.triangle").foregroundStyle(WorkspaceStyle.warning)
+                                    }
+                                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+                                }
                                 Text("Human: \(example.expectedStatus.rawValue) · \(example.reason)")
                                     .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                                    .help(example.reason)
                             }.frame(maxWidth: .infinity, alignment: .leading)
                             Picker("Example group", selection: Binding(
                                 get: { example.partition ?? .development },
@@ -88,6 +108,8 @@ struct ReviewJudgeChecksPane: View {
                                 catch { self.error = error.localizedDescription }
                             }
                             .labelStyle(.iconOnly)
+                            .accessibilityIdentifier("Remove judge example")
+                            .accessibilityLabel("Remove judge example · \(name) · \(reply) · \(source) · \(example.expectedStatus.rawValue) · Assessment \(assessment)")
                             .disabled(store.isRunning || store.isReassessing || store.isProcessingFiles)
                             .help("Remove this judge check. Its human review and other examples keep their existing groups.")
                         }.padding(.horizontal, 18).padding(.vertical, 12)

@@ -192,85 +192,57 @@ struct HomeTrendChart: View {
 /// An offline example demonstrates the actual scoring rule before any model request.
 struct HomeOnboarding: View {
     let disabled: Bool
-    var showingTutorial = false
-    let createExample: (Bool) -> Void
-    let discover: () -> Void
-    let explore: () -> Void
-    let openSiri: () -> Void
     let createStarter: (EvaluationStarterPack) -> Void
     @State private var corrected = false
     private static let example = EvaluationStarterPack.firstCheck.makeSuite().cases[0]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 12) {
-                shortcut("Playground", "Try a prompt", "text.bubble", .blue, action: explore)
-                shortcut("Inspect a project", "Find Swift code", "folder", .indigo, action: discover)
-                shortcut("Test Siri", "Try Siri Studio", "waveform", .teal, action: openSiri)
+        VStack(alignment: .leading, spacing: 10) {
+            WorkspaceSectionTitle("Delivery example") {
+                Menu("More examples") {
+                    Button("Check receipt fields", systemImage: "receipt") { createStarter(.structuredExtraction) }
+                    Button("Test a conversation", systemImage: "bubble.left.and.bubble.right") { createStarter(.conversationBehaviour) }
+                }.fixedSize().help("Create a suite from a different example")
             }
-            VStack(alignment: .leading, spacing: 10) {
-                WorkspaceSectionTitle("Delivery example") {
-                    Menu("More examples") {
-                        Button("Check receipt fields", systemImage: "receipt") { createStarter(.structuredExtraction) }
-                        Button("Test a conversation", systemImage: "bubble.left.and.bubble.right") { createStarter(.conversationBehaviour) }
-                    }.fixedSize().help("Create a suite from a different example")
-                }
-                HStack(alignment: .top, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Prompt").font(.headline)
-                        Text(Self.example.prompt)
-                            .accessibilityIdentifier("Example Prompt")
-                        HStack {
-                            Text("Expected answer").foregroundStyle(.secondary)
-                            Text(Self.example.expected).bold().accessibilityIdentifier("Example Expected answer")
-                        }
-                        let create = Button("Create example suite", systemImage: "plus") { createExample(corrected) }
-                            .help("Open an editable copy without running the model")
-                        if showingTutorial { create } else { create.buttonStyle(.borderedProminent) }
+            HStack(alignment: .top, spacing: 20) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Prompt").font(.headline)
+                    Text(Self.example.prompt)
+                        .accessibilityIdentifier("Example Prompt")
+                    HStack {
+                        Text("Expected answer").foregroundStyle(.secondary)
+                        Text(Self.example.expected).bold().accessibilityIdentifier("Example Expected answer")
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Divider()
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Sample replies · No model run").font(.callout).foregroundStyle(.secondary)
-                        HStack(spacing: 12) {
-                            result("Lyon")
-                            if corrected {
-                                Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
-                                result(Self.example.expected)
-                            }
-                        }
-                        Text(corrected ? EvaluationStarterPack.correction : "The reply missed the change of city. Try adding an instruction.")
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button(corrected ? "Reset example" : "Try the correction") { corrected.toggle() }
+                    PromptToolAction(.single(Self.example.prompt,
+                        instructions: (corrected ? EvaluationStarterPack.correctedDestination : .firstCheck).makeSuite().instructions,
+                        expected: Self.example.expected))
+                    Button("Create example suite", systemImage: "plus") {
+                        createStarter(corrected ? .correctedDestination : .firstCheck)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                        .help("Open an editable copy without running the model")
+                        .buttonStyle(.borderedProminent)
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(20).workspaceSurface()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Divider()
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Sample replies · No model run").font(.callout).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        result("Lyon")
+                        if corrected {
+                            Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                            result(Self.example.expected)
+                        }
+                    }
+                    Text(corrected ? EvaluationStarterPack.correction : "The reply missed the change of city. Try adding an instruction.")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(corrected ? "Reset example" : "Try the correction") { corrected.toggle() }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(20).workspaceSurface()
         }
         .disabled(disabled)
-    }
-
-    /// Keeps navigation separate from actions that create a persistent suite.
-    private func shortcut(_ title: String, _ detail: String, _ symbol: String, _ tint: Color,
-                          action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol).font(.title3.weight(.medium))
-                    .foregroundStyle(tint).frame(width: 34, height: 34)
-                    .background(tint.opacity(0.11), in: .rect(cornerRadius: 9))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline)
-                    Text(detail).font(.callout).foregroundStyle(.secondary)
-                }.lineLimit(1).minimumScaleFactor(0.9)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-            .padding(12).workspaceSurface().contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).accessibilityLabel(title).accessibilityHint(detail)
     }
 
     /// Uses the exact-text scorer used by the editable suite.

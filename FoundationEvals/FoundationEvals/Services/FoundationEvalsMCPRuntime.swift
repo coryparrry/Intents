@@ -28,6 +28,7 @@ final class FoundationEvalsMCPRuntime {
     private var stopping: (id: UUID, task: Task<Void, Never>)?
     private var serverGeneration: UUID?
     private var isClosing = false
+    private(set) var unsavedDraftKind: String?
     weak var settingsController: MCPSettingsController?
 
     /// Connects an evaluation store and shared controls to an injectable server factory. Creates
@@ -107,10 +108,17 @@ final class FoundationEvalsMCPRuntime {
     /// Retries authored draft writes before any shutdown teardown, retaining a usable app on failure.
     /// Each store publishes its local error so the user can correct storage access and retry quitting.
     func persistAuthoredDraftsForTermination() -> Bool {
+        unsavedDraftKind = "Siri conversation"
         do { try control.appIntentTesting.siri.persistForTermination() }
         catch { control.appIntentTesting.siri.report(error); return false }
+        unsavedDraftKind = "batch review"
         do { try control.production.persistForTermination() }
         catch { control.production.error = error.localizedDescription; return false }
+        unsavedDraftKind = "unfinished review"
+        guard store.reviewDrafts.flushPendingDrafts() else { return false }
+        unsavedDraftKind = "suite draft"
+        guard store.saveEditorIfNeeded() else { return false }
+        unsavedDraftKind = nil
         return true
     }
 

@@ -25,7 +25,12 @@ final class EvaluationStore {
     nonisolated static let maximumImageBytes = 10_000_000
 
     private(set) var suite: EvaluationSuite
-    var draftSuite: EvaluationSuite
+    // Swift String equality can hide an edit to the exact bytes supplied to the model.
+    // Observe mutations cheaply and compare persisted content only after the debounce.
+    private(set) var editorGeneration: UInt64 = 0
+    var draftSuite: EvaluationSuite {
+        didSet { editorGeneration &+= 1 }
+    }
     var runs: [EvaluationRun] {
         didSet { cachedReviewProjection = nil; cachedDiverseReviewSamples = nil }
     }
@@ -101,6 +106,8 @@ final class EvaluationStore {
     }
     @ObservationIgnored lazy var reviewDrafts = EvaluationReviewDraftStore(directory: supportDirectory.appending(path: "ReviewDrafts"))
     @ObservationIgnored private var pendingPromptEdits: [UUID: String] = [:]
+    // A revision-bound draft can be the last durable editor state even when it differs from the canonical suite.
+    @ObservationIgnored private var persistedEditorDraft: EvaluationSuite?
     @ObservationIgnored private var draftSaveTask: Task<Void, Never>?
     @ObservationIgnored private var draftSaveGeneration: UInt64 = 0
     @ObservationIgnored private let onDeviceContextSizes = ModelContextSizeCache()
@@ -315,6 +322,7 @@ final class EvaluationStore {
         judgeConnections = loadedJudgeConnections.connections
         suite = initialSuite
         draftSuite = loadedDraft.suite ?? initialSuite
+        persistedEditorDraft = loadedDraft.suite
         runs = loadedRuns.runs
         latestRunHistorySequence = max(restoredHistorySequence, recovery.run?.historySequence ?? 0,
                                        recovery.pending?.completedRun?.historySequence ?? 0)
@@ -759,6 +767,7 @@ final class EvaluationStore {
             try CanonicalJSON.data(for: draft).write(to: draftSuiteURL, options: .atomic)
             suite = renamed
             draftSuite = renamedDraft
+            persistedEditorDraft = renamedDraft
             draftSaveFailed = false
             latestJudgeCheck = nil
         } catch {
@@ -876,6 +885,7 @@ final class EvaluationStore {
         let previousIsRunning = isRunning
         let previousLiveResponse = liveResponse
         let previousDraftSaveFailed = draftSaveFailed
+        let previousPersistedDraft = persistedEditorDraft
         do {
             selectedProjectID = projectID
             selectedSuiteID = suiteID
@@ -895,6 +905,7 @@ final class EvaluationStore {
             selectedSuiteID = previousSuiteID
             suite = previousSuite
             draftSuite = previousDraft
+            persistedEditorDraft = previousPersistedDraft
             runs = previousRuns
             suiteLocalState = previousLocalState
             latestJudgeCheck = previousJudgeCheck
@@ -919,11 +930,9 @@ final class EvaluationStore {
         }
     }
 
-    /// Attempts a canonical save or durable draft save before leaving the current workspace.
-    /// Throws only when the draft could not be preserved, so an incomplete but saved draft may be left safely.
+    /// Preserve changed content before leaving without republishing an unchanged repository definition.
     private func preserveCurrentDraftBeforeWorkspaceChange() throws {
-        _ = saveSuite()
-        guard !draftSaveFailed else {
+        guard saveEditorIfNeeded() else {
             throw EvaluationStoreError.persistence("The current suite draft could not be saved before switching workspaces.")
         }
     }
@@ -1024,6 +1033,7 @@ final class EvaluationStore {
         suite = canonical
         latestJudgeCheck = nil
         draftSuite = draft.suite ?? canonical
+        persistedEditorDraft = draft.suite
         runs = loadedRuns.runs
         latestRunHistorySequence = max(latestRunHistorySequence, recovery.run?.historySequence ?? 0,
                                        recovery.pending?.completedRun?.historySequence ?? 0)
@@ -1203,7 +1213,7 @@ final class EvaluationStore {
     /// Approves only the canonical disclosure inspected by an agent, rejecting pending draft edits before any mutation.
     /// The exact revision, destination digest, and attachment policy are committed together; save failures leave approval unchanged.
     func approveExternalJudgeDisclosure(expectedRevision: String, disclosureDigest: String) throws {
-        guard draftSuite == suite, pendingPromptEdits.isEmpty else {
+        guard Self.sameEditorContent(draftSuite, suite), pendingPromptEdits.isEmpty else {
             throw EvaluationStoreError.resourceConflict("Save or discard pending suite edits, then inspect the current disclosure before approval.")
         }
         guard expectedRevision == (try currentSuiteRevision()) else {
@@ -1347,9 +1357,8 @@ final class EvaluationStore {
         return regression.id
     }
 
-    /// Persists a human correction without rewriting the original assessment.
-    /// When collecting a judge check, requires a complete subject response, pass/fail correction, and current judge prompt.
-    /// A failed local-state write restores the prior corrections and examples.
+    /// Persist a human correction against the selected evidence without rewriting the automated assessment.
+    /// A sheet also supplies the original target so switching projects, runs or sample content cannot redirect its edits.
     func markJudgmentIncorrect(
         runID: UUID,
         assessmentID: UUID,
@@ -1358,36 +1367,31 @@ final class EvaluationStore {
         correctedScore: Int?,
         reason: String,
         reviewer: String? = nil,
-        collectAsJudgeCheck: Bool
+        collectAsJudgeCheck: Bool,
+        reviewed: JudgmentTarget? = nil
     ) throws {
         let trimmed = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw EvaluationStoreError.invalidSuite("Explain why the judgment is incorrect.") }
-        guard let run = runs.first(where: { $0.id == runID }),
-              let assessment = run.assessments?.first(where: { $0.id == assessmentID }),
-              let sample = assessment.samples.first(where: { $0.sampleID == sampleID }) else {
+        guard runs.count(where: { $0.id == runID }) == 1,
+              let run = runs.first(where: { $0.id == runID }), run.suiteID == selectedSuiteID,
+              let assessment = run.selectedAssessment, assessment.id == assessmentID,
+              let target = JudgmentTarget.choices(in: run, projectID: selectedProjectID).first(where: { $0.id == sampleID }) else {
             throw EvaluationStoreError.resourceNotFound("Judgment")
         }
+        if let reviewed, selection != .run(runID) || !reviewed.matches(target) {
+            throw EvaluationStoreError.invalidSuite("This result changed. Reopen the saved reply before correcting it.")
+        }
+        guard correctedStatus != .error,
+              correctedScore.map({ target.scores(for: correctedStatus).contains($0) }) ?? true else {
+            throw EvaluationStoreError.invalidSuite("Choose a score that matches the correction or leave it blank.")
+        }
+        let sample = target.judgment
         if collectAsJudgeCheck {
-            guard let subjectSample = run.results.first(where: { $0.id == sampleID }) else {
-                throw EvaluationStoreError.invalidSuite(
-                    "Only a complete saved subject response can become a known-good judge check."
-                )
+            if let issue = target.collectionIssue(for: correctedStatus, retained: target.retainedExamples(in: suiteLocalState)) {
+                throw EvaluationStoreError.invalidSuite(issue)
             }
-            guard subjectSample.hasCompleteSubjectEvidenceForJudging else {
-                throw EvaluationStoreError.invalidSuite(
-                    "Only a complete saved subject response can become a known-good judge check."
-                )
-            }
-            guard correctedStatus == .passed || correctedStatus == .failed else {
-                throw EvaluationStoreError.invalidSuite(
-                    "A known-good judge check must use a passed or failed corrected status."
-                )
-            }
-            guard assessment.promptVersion == EvaluationRunner.judgePromptVersion else {
-                throw EvaluationStoreError.invalidSuite(
-                    "Only an assessment using the current judge prompt can become a known-good judge check."
-                )
-            }
+            try EvaluationReviewWorkflow.validateJudgeAssessment(assessment, run: run)
+            try validateReviewImageEvidence(run)
         }
         let correction = EvaluationHumanCorrection(
             id: UUID(), runID: runID, assessmentID: assessmentID, sampleID: sampleID,
@@ -1398,15 +1402,12 @@ final class EvaluationStore {
         var candidateState = suiteLocalState
         candidateState.humanCorrections.append(correction)
         if collectAsJudgeCheck {
-            guard let caseID = run.results.first(where: { $0.id == sampleID })?.caseID else {
-                throw EvaluationStoreError.resourceNotFound("Reviewed source sample")
-            }
-            let partition = EvaluationReviewJudgePartitions.existing(caseID: caseID, state: candidateState, runs: runs)
+            let partition = EvaluationReviewJudgePartitions.existing(caseID: target.reply.caseID, state: candidateState, runs: runs)
             candidateState.reviewedJudgeExamples.append(.init(
                 partition: partition, id: UUID(), sourceRunID: runID, sourceAssessmentID: assessmentID,
                 sampleID: sampleID, expectedStatus: correctedStatus, reason: trimmed, createdAt: Date(),
                 scoringContract: assessment.scoringContract,
-                subjectEvidenceDigest: assessment.subjectEvidenceDigest ?? run.subjectEvidence?.digest
+                subjectEvidenceDigest: assessment.subjectEvidenceDigest
             ))
         }
         try commitReviewLocalState(candidateState)
@@ -3206,6 +3207,7 @@ final class EvaluationStore {
             suite = blank
             latestJudgeCheck = nil
             draftSuite = blank
+            persistedEditorDraft = nil
         } catch {
             var rollbackErrors: [String] = []
             do { try restoreFile(previousCatalogFile) }
@@ -3488,7 +3490,7 @@ final class EvaluationStore {
         guard allowWorkspaceMutation() else { return }
         guard !isRunning, !isProcessingFiles,
               draftSuite.cases.contains(where: { $0.id == caseID }) else { return }
-        guard promptText(for: caseID) != text else { return }
+        guard !promptText(for: caseID).utf8.elementsEqual(text.utf8) else { return }
         pendingPromptEdits[caseID] = text
         if draftSuite.cases.first(where: { $0.id == caseID })?.documentEvidence != nil {
             applyPendingPromptEdits() // Source-review status must reflect the visible question immediately.
@@ -3500,13 +3502,16 @@ final class EvaluationStore {
     private func applyPendingPromptEdits() {
         guard !pendingPromptEdits.isEmpty else { return }
         var updated = draftSuite
+        var changed = false
         for index in updated.cases.indices {
-            if let prompt = pendingPromptEdits[updated.cases[index].id] {
+            if let prompt = pendingPromptEdits[updated.cases[index].id],
+               !updated.cases[index].prompt.utf8.elementsEqual(prompt.utf8) {
                 updated.cases[index].prompt = prompt
+                changed = true
             }
         }
         pendingPromptEdits.removeAll()
-        if draftSuite != updated { draftSuite = updated }
+        if changed { draftSuite = updated }
     }
 
     /// Replaces the pending autosave with a 350 ms debounce task and advances its generation.
@@ -3517,8 +3522,35 @@ final class EvaluationStore {
         draftSaveTask = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(350)) }
             catch { return }
-            self?.saveSuite()
+            self?.saveEditorIfNeeded()
         }
+    }
+
+    /// Check the full persisted representation only when normal equality cannot distinguish a byte-only edit.
+    /// If encoding fails, require a real save so an undurable draft cannot pass the quit check.
+    private static func sameEditorContent(_ lhs: EvaluationSuite, _ rhs: EvaluationSuite) -> Bool {
+        guard lhs == rhs else { return false }
+        do {
+            return try CanonicalJSON.data(for: lhs, prettyPrinted: false) == CanonicalJSON.data(for: rhs, prettyPrinted: false)
+        } catch {
+            return false
+        }
+    }
+
+    /// Merge buffered prompts first so a quick Undo also counts as clean. An incomplete draft on disk is durable.
+    /// Keep explicit save and run requests separate because they require canonical validation.
+    @discardableResult
+    func saveEditorIfNeeded() -> Bool {
+        applyPendingPromptEdits()
+        guard !Self.sameEditorContent(draftSuite, persistedEditorDraft ?? suite) else {
+            draftSaveTask?.cancel()
+            draftSaveTask = nil
+            if isDraftSavePending { isDraftSavePending = false }
+            if draftSaveFailed && workspacePersistenceBlocker == nil { draftSaveFailed = false }
+            return true
+        }
+        _ = saveSuite()
+        return !draftSaveFailed
     }
 
     /// Awaits pending autosaves until the captured generation completes without a replacement.
@@ -3598,6 +3630,7 @@ final class EvaluationStore {
                 suite: draftSuite
             )
             try CanonicalJSON.data(for: record).write(to: draftSuiteURL, options: .atomic)
+            persistedEditorDraft = draftSuite
             draftSaveFailed = false
             if let fallbackNotice { notice = fallbackNotice }
         } catch {
@@ -3641,7 +3674,7 @@ final class EvaluationStore {
         await task?.value
         _ = await featureTask?.result
         await judgingTask?.value
-        _ = saveSuite()
+        saveEditorIfNeeded()
     }
 
     /// Closes new execution admission, flushes review drafts, and requests reassessment and run cancellation.
@@ -4649,7 +4682,7 @@ final class EvaluationStore {
                                        includeSubjectModelConfiguration: includeSubjectModelConfiguration) {
             throw EvaluationStoreError.invalidSuite(issue)
         }
-        let canonicalChanged = candidate != suite
+        let canonicalChanged = !Self.sameEditorContent(candidate, suite)
         let previousSuite = suite
         let previousWorkspace = workspace
         let suiteURL = suiteDirectory.appending(path: "suite.json")
@@ -4704,8 +4737,12 @@ final class EvaluationStore {
             throw EvaluationStoreError.persistence(error.localizedDescription)
         }
 
-        guard FileManager.default.fileExists(atPath: draftSuiteURL.path) else { return }
-        if candidate == draftSuite {
+        let hasDraftFile = FileManager.default.fileExists(atPath: draftSuiteURL.path)
+        guard hasDraftFile || persistedEditorDraft != nil else { return }
+        let committedDraft = Self.sameEditorContent(candidate, draftSuite)
+        if committedDraft || canonicalChanged { persistedEditorDraft = nil }
+        guard hasDraftFile else { return }
+        if committedDraft {
             do {
                 try FileManager.default.removeItem(at: draftSuiteURL)
             } catch {
@@ -5084,8 +5121,7 @@ final class EvaluationStore {
     /// Flushes a scheduled suite save and throws when neither canonical content nor a local draft could be preserved.
     private func flushPendingSuiteSave() throws {
         guard isDraftSavePending else { return }
-        _ = saveSuite()
-        if draftSaveFailed {
+        guard saveEditorIfNeeded() else {
             throw EvaluationStoreError.persistence("Save the local draft before applying another change.")
         }
     }
@@ -5215,6 +5251,7 @@ final class EvaluationStore {
         draftSuite = previousDraft
         do {
             try restoreFile(fileSnapshot)
+            persistedEditorDraft = fileSnapshot.data.flatMap { try? CanonicalJSON.decode(SuiteDraftRecord.self, from: $0).suite }
         } catch {
             throw EvaluationStoreError.persistence(
                 "\(failureMessage) Draft rollback also failed: \(error.localizedDescription)"
@@ -5258,6 +5295,7 @@ final class EvaluationStore {
         return CandidateAdoptionSnapshot(
             suite: suite,
             draft: draftSuite,
+            persistedEditorDraft: persistedEditorDraft,
             workspace: workspace,
             notice: notice,
             draftSaveFailed: draftSaveFailed,
@@ -5300,6 +5338,7 @@ final class EvaluationStore {
         }
         suite = snapshot.suite
         draftSuite = snapshot.draft
+        persistedEditorDraft = snapshot.persistedEditorDraft
         workspace = snapshot.workspace
         notice = snapshot.notice
         draftSaveFailed = snapshot.draftSaveFailed
@@ -5440,7 +5479,7 @@ final class EvaluationStore {
                     draft.cases[index].prompt = prompt
                 }
             }
-            return (canonical, draft == canonical ? nil : draft)
+            return (canonical, Self.sameEditorContent(draft, canonical) ? nil : draft)
         }
         let draftURL = directory.appending(path: "suite-draft.json")
         guard FileManager.default.fileExists(atPath: draftURL.path) else { return (canonical, nil) }
@@ -5878,6 +5917,7 @@ private struct PersistedFileSnapshot {
 private struct CandidateAdoptionSnapshot {
     let suite: EvaluationSuite
     let draft: EvaluationSuite
+    let persistedEditorDraft: EvaluationSuite?
     let workspace: EvaluationWorkspaceCatalog
     let notice: String?
     let draftSaveFailed: Bool

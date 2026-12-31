@@ -21,6 +21,7 @@ struct MacCheckSheet: View {
             }
             Text("Does this edit cause the same failure? Check the original input and the smallest miss twice, using \(check.requests) requests on each Mac.")
                 .fixedSize(horizontal: false, vertical: true)
+            PromptToolAction(.mac(check)).disabled(session.busy || runningSuite)
             controls
             if let issue = session.issue {
                 Label(issue, systemImage: "exclamationmark.triangle")

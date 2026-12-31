@@ -876,6 +876,139 @@ struct EvaluationReviewWorkflowTests {
         #expect(drafts.draft(for: key) == draft)
     }
 
+    /// Re-presenting or undoing to a durable draft must never require a write. Different bytes still need one.
+    @MainActor @Test(arguments: [true, false])
+    func reviewUndoReturnsToDurableText(reopen: Bool) throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = EvaluationStore(supportDirectory: root)
+        let a = EvaluationReviewDraftStore.Draft(reviewID: UUID(), verdict: .failed, note: "Caf\u{e9}", tags: "place")
+        original.reviewDrafts.update(a, for: "note")
+        try #require(original.reviewDrafts.flushPendingDrafts())
+        let store = reopen ? EvaluationStore(supportDirectory: root) : original
+        let runtime = FoundationEvalsMCPRuntime(store: store, control: EvaluationAppControl(store: store, isolatedStorage: root))
+        let drafts = store.reviewDrafts
+        try #require(drafts.draft(for: "note") == a)
+        let directory = root.appending(path: "ReviewDrafts")
+        let saved = root.appending(path: "Offline")
+        try FileManager.default.moveItem(at: directory, to: saved)
+        try Data("Unavailable".utf8).write(to: directory)
+
+        var b = a
+        b.note = "New edit"
+        drafts.update(b, for: "note")
+        drafts.update(a, for: "note")
+        #expect(runtime.persistAuthoredDraftsForTermination())
+        drafts.update(b, for: "note")
+        #expect(!runtime.persistAuthoredDraftsForTermination())
+        drafts.update(a, for: "note")
+        #expect(runtime.persistAuthoredDraftsForTermination())
+        #expect(drafts.error == nil)
+
+        b.note = "Cafe\u{301}"
+        drafts.update(b, for: "note")
+        #expect(!runtime.persistAuthoredDraftsForTermination())
+        try FileManager.default.removeItem(at: directory)
+        try FileManager.default.moveItem(at: saved, to: directory)
+        try #require(runtime.persistAuthoredDraftsForTermination())
+        let restored = try #require(EvaluationReviewDraftStore(directory: directory).draft(for: "note"))
+        #expect(restored.note.utf8.elementsEqual(b.note.utf8))
+    }
+
+    /// An unavailable directory cannot turn a failed clear into a successful empty read or a superseded save.
+    @MainActor @Test(arguments: ["clean", "dirty", "new edit", "undo"])
+    func reviewClearRetriesTheLatestIntent(scenario: String) throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EvaluationStore(supportDirectory: root)
+        let runtime = FoundationEvalsMCPRuntime(store: store, control: EvaluationAppControl(store: store, isolatedStorage: root))
+        let drafts = store.reviewDrafts
+        let directory = root.appending(path: "ReviewDrafts")
+        let offline = root.appending(path: "Offline")
+        let a = EvaluationReviewDraftStore.Draft(reviewID: UUID(), verdict: .failed, note: "Saved A", tags: "date")
+        drafts.update(a, for: "pending")
+        try #require(drafts.flushPendingDrafts())
+        var b = a
+        b.note = "Pending B"
+        if scenario != "clean" { drafts.update(b, for: "pending") }
+        try FileManager.default.moveItem(at: directory, to: offline)
+        try Data("Unavailable".utf8).write(to: directory)
+        #expect(throws: (any Error).self) { try drafts.clear("pending") }
+        #expect(!runtime.persistAuthoredDraftsForTermination())
+        #expect(!runtime.persistAuthoredDraftsForTermination())
+        #expect(drafts.draft(for: "pending") == (scenario == "clean" ? a : b))
+        #expect(drafts.draftForEditing("pending") == nil)
+        #expect(drafts.error != nil)
+        var expected: EvaluationReviewDraftStore.Draft?
+        if scenario == "new edit" {
+            b.note = "Latest C"
+            drafts.update(b, for: "pending")
+            expected = b
+            #expect(!runtime.persistAuthoredDraftsForTermination())
+        } else if scenario == "undo" {
+            drafts.update(a, for: "pending")
+            expected = a
+            #expect(runtime.persistAuthoredDraftsForTermination())
+        }
+        try FileManager.default.removeItem(at: directory)
+        try FileManager.default.moveItem(at: offline, to: directory)
+        try #require(runtime.persistAuthoredDraftsForTermination())
+        #expect(drafts.error == nil)
+        #expect(drafts.draft(for: "pending") == expected)
+        #expect(drafts.draftForEditing("pending") == expected)
+        #expect(EvaluationReviewDraftStore(directory: directory).draft(for: "pending") == expected)
+    }
+
+    /// A directory in place of a draft is a storage error. Its contents belong to neither a clear nor a retry.
+    @MainActor @Test func clearingAReviewCannotRemoveADirectory() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let drafts = EvaluationReviewDraftStore(directory: root)
+        let blocked = root.appending(path: "pending.json")
+        let sibling = blocked.appending(path: "unrelated")
+        try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: true)
+        try Data("Retained".utf8).write(to: sibling)
+        #expect(throws: (any Error).self) { try drafts.clear("pending") }
+        #expect(!drafts.flushPendingDrafts())
+        #expect(FileManager.default.fileExists(atPath: sibling.path))
+    }
+
+    /// Failures for one key survive successful sibling writes. Retrying preserves the latest edit, without creating a label.
+    @MainActor @Test func quitRetriesOnlyUnwrittenReviewDrafts() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = EvaluationStore(supportDirectory: directory)
+        let runtime = FoundationEvalsMCPRuntime(store: store, control: EvaluationAppControl(store: store, isolatedStorage: directory))
+        let drafts = directory.appending(path: "ReviewDrafts")
+        let unreadable = drafts.appending(path: "unreadable.json")
+        let blocked = drafts.appending(path: "pending.json")
+        let clean = drafts.appending(path: "saved.json")
+        try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: true)
+        try Data("unreadable".utf8).write(to: unreadable)
+        #expect(store.reviewDrafts.draft(for: "unreadable") == nil)
+        #expect(runtime.persistAuthoredDraftsForTermination())
+        var draft = EvaluationReviewDraftStore.Draft(reviewID: UUID(), verdict: .failed, note: "Test note", tags: "tag")
+        store.reviewDrafts.update(draft, for: "pending")
+        store.reviewDrafts.flush("pending")
+        store.reviewDrafts.update(draft, for: "saved")
+        #expect(!runtime.persistAuthoredDraftsForTermination())
+        #expect(runtime.unsavedDraftKind == "unfinished review")
+        #expect(store.reviewDrafts.error != nil)
+        #expect(EvaluationReviewDraftStore(directory: drafts).draft(for: "saved") == draft)
+        try FileManager.default.removeItem(at: blocked)
+        try FileManager.default.moveItem(at: clean, to: drafts.appending(path: "retained.json"))
+        try FileManager.default.createDirectory(at: clean, withIntermediateDirectories: false)
+        draft.note = "Updated before retry"
+        store.reviewDrafts.update(draft, for: "pending")
+        try #require(runtime.persistAuthoredDraftsForTermination())
+        #expect(store.reviewDrafts.error == nil)
+        #expect(EvaluationReviewDraftStore(directory: drafts).draft(for: "pending") == draft)
+        await runtime.prepareForTermination()
+        #expect(store.reviewDrafts.error == nil)
+        #expect(store.suiteLocalState.review.annotations.isEmpty)
+        #expect(try Data(contentsOf: unreadable) == Data("unreadable".utf8))
+    }
+
     @MainActor @Test func olderJudgmentCorrectionInheritsHeldOutCase() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -936,7 +1069,8 @@ struct EvaluationReviewWorkflowTests {
     }
 }
 
-private struct ReviewFixture {
+/// Shared source and assessment builder for review and judge enrollment tests.
+struct ReviewFixture {
     var suite: EvaluationSuite
     var run: EvaluationRun
     var sample: EvaluationReviewSample {

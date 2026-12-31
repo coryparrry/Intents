@@ -4,21 +4,32 @@ struct ProductionResultDetailView: View {
     @Bindable var model: ProductionWorkspaceStore
     @State private var trace: EvaluationRun?
     @State private var traceSampleID: UUID?
+    /// Selects the saved run that supplies prompt actions and detailed result fields.
+    var detailRun: EvaluationRun? {
+        guard let record = model.selectedRecord, let job = model.selectedJob,
+              case .native = ProductionPromptContext(executionContext: job.configuration.executionContext) else { return nil }
+        return ProductionResultPresentation.nativeRun(record: record, job: job)
+    }
+
     /// Presents validated response details and operator review for the selected batch record.
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let record = model.selectedRecord {
                 Text("Source \(record.sourceID) · \(record.partition.rawValue) · trial \(record.repetition) · \(record.worker.name)")
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                let validatedRun = model.selectedJob.flatMap { ProductionResultPresentation.nativeRun(record: record, job: $0) }
+                let validatedRun = detailRun
                 if let run = validatedRun, let result = run.results.first {
                     EvaluationResultDetail(result: result, scoringMode: run.scoringMode,
                         repetitions: run.repetitions,
                         subjectModelName: run.execution?.modelDisplayName ?? run.environment.model,
-                        modelConfiguration: run.execution?.configuration)
+                        modelConfiguration: run.execution?.configuration ?? run.suiteDefinition?.modelConfiguration, instructions: run.instructions)
                 } else {
                     Text(record.metadata["task"] ?? record.exampleID).font(.title2.weight(.semibold))
                     if let example = model.selectedExample {
+                        let context = model.selectedJob.map {
+                            ProductionPromptContext(executionContext: $0.configuration.executionContext)
+                        } ?? .preview
+                        ProductionPromptAction(examples: [example], context: context)
                         LabeledText(label: "Prompt", text: example.prompt)
                         if let expected = example.expected { LabeledText(label: "Reference answer", text: expected) }
                         if let feedback = example.feedback { LabeledText(label: "Production feedback", text: feedback) }
@@ -27,7 +38,7 @@ struct ProductionResultDetailView: View {
                     if let explanation = record.response.explanation { Text(explanation).font(.callout).foregroundStyle(.secondary).textSelection(.enabled) }
                 }
                 if let output = model.review?.response?.output { LabeledText(label: "Reconciled output", text: output) }
-                if let run = validatedRun {
+                if let run = validatedRun ?? model.selectedJob.flatMap({ ProductionResultPresentation.nativeRun(record: record, job: $0) }) {
                     Button("Inspect trace", systemImage: "point.3.connected.trianglepath.dotted") { trace = run }.buttonStyle(.bordered)
                 }
                 DisclosureGroup("Operator review") {

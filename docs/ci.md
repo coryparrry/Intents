@@ -36,12 +36,19 @@ The maintained app scheme sets the native bound; the portable dispatcher sets
 it for its own process. UI shards use recorded durations with fallback estimates
 for new tests, run on independent desktops, and retain logs and result bundles.
 Targeted UI coverage uses up to three desktops. Full UI coverage can use four
-to give the lifecycle and trace suites separate desktops and more time to finish.
+to spread the slowest groups across runners. The [recorded durations](../script/ci_ui_timings.json)
+come from the [first attempt of run 52979439993](https://github.com/coryparrry/Intents/actions/runs/52979439993/attempts/1).
+Refresh suite and method durations together when the groups become uneven.
+Review and lifecycle together took nearly 25 minutes on that run.
 Selected UI tests must execute and pass; a skipped selected method is a failure.
 Each UI shard has a 25-minute execution limit inside a 30-minute job, leaving
 time for preparation and retained failure evidence. This covers the complete
 Siri Studio workflow, including its native file sheets; test assertions and
 per-test execution limits remain enforced by the maintained runner.
+After a layout change, reveal the specific control within its owning scroll view
+before clicking or typing. Check the whole field against the visible viewport.
+A sliver at the window edge can be hittable while a click grabs the resize handle.
+Keep scroll gestures away from the scrollbar.
 The optional stability worker repeats the settings accessibility check ten times.
 
 The **Compile app and tests** terminal check enforces the complete selected

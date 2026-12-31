@@ -170,7 +170,11 @@ final class EvaluationReviewUITests: XCTestCase {
         sheet.buttons["Create batch"].click()
         XCTAssertTrue(sheet.staticTexts["Batch creation error"].waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertEqual(name.value as? String, oversized)
+        let form = sheet.scrollViews.firstMatch
+        reveal(advanced, in: app, scrollView: form)
+        XCTAssertTrue(form.frame.contains(advanced.frame) && advanced.isHittable)
         advanced.click()
+        XCTAssertTrue(timeout.waitForExistence(timeout: 3))
         XCTAssertEqual(timeout.value as? String, "90")
         advanced.click()
 
@@ -651,10 +655,10 @@ final class EvaluationReviewUITests: XCTestCase {
         launchWorkspace(app, windowWidth: 1_180)
         defer { app.terminate() }
         sidebarDestination("Sidebar overview", in: app).click()
-        tryPlaygroundAction("Compare prompts", in: app)
+        openOverviewTool("Compare prompts", in: app)
         XCTAssertTrue(app.buttons["Run 6 requests"].waitForExistence(timeout: 5))
         sidebarDestination("Sidebar overview", in: app).click()
-        tryPlaygroundAction("Debug input", in: app)
+        openOverviewTool("Debug input", in: app)
         XCTAssertTrue(app.staticTexts["Reduced input"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Pause tutorial"].exists)
         let edit = app.descendants(matching: .any)["Debugger reduced edit"].firstMatch
@@ -670,7 +674,7 @@ final class EvaluationReviewUITests: XCTestCase {
         tryPlaygroundAction("Show results", in: app)
         XCTAssertTrue(app.staticTexts["Input 2 of 8"].waitForExistence(timeout: 5))
         sidebarDestination("Sidebar overview", in: app).click()
-        tryPlaygroundAction("Test Siri", in: app)
+        openOverviewTool("Test Siri", in: app)
         // Fresh storage has no app catalog. Siri Studio must start at the app chooser.
         XCTAssertTrue(app.staticTexts["siri-guide-progress"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["mac-intent-choose-app"].exists)
@@ -708,6 +712,164 @@ final class EvaluationReviewUITests: XCTestCase {
         button.click()
     }
 
+    /// A correction must identify one repetition and keep the calibration set unchanged by default.
+    @MainActor func testCorrectionTargetsOneOfTwoRepeatedReplies() throws {
+        continueAfterFailure = false
+        let storage = try reviewStorage()
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let source = try seedUnavailableJudgeExample(in: storage)
+        let url = storage.appending(path: "Runs/\(source.runID).json")
+        var run = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var results = try XCTUnwrap(run["results"] as? [[String: Any]])
+        var second = try XCTUnwrap(results.first)
+        let sampleID = UUID().uuidString
+        second["id"] = sampleID
+        second["repetition"] = 2
+        second["response"] = "Second meeting reply"
+        results.append(second)
+        run["results"] = results
+        run["repetitions"] = 2
+        run["plannedSampleCount"] = 2
+        var assessments = try XCTUnwrap(run["assessments"] as? [[String: Any]])
+        var scores = try XCTUnwrap(assessments[0]["samples"] as? [[String: Any]])
+        var score = try XCTUnwrap(scores.first)
+        score["id"] = UUID().uuidString
+        score["sampleID"] = sampleID
+        score["status"] = "passed"
+        score["score"] = 4
+        scores.append(score)
+        assessments[0]["samples"] = scores
+        run["assessments"] = assessments
+        try JSONSerialization.data(withJSONObject: run).write(to: url, options: .atomic)
+
+        let app = application(storage: storage)
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        assertReviewFixture(in: app)
+        let latest = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Latest run:")).firstMatch
+        XCTAssertTrue(latest.waitForExistence(timeout: 5))
+        latest.click()
+        let jump = app.buttons["Jump to release checks"]
+        XCTAssertTrue(jump.waitForExistence(timeout: 5))
+        jump.click()
+        let menu = app.descendants(matching: .any)["Correct a judgment"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.click()
+        let item = app.menuItems["2. Meeting date · Reply 2"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.click()
+        XCTAssertTrue(app.sheets.staticTexts["Second meeting reply"].waitForExistence(timeout: 5))
+        let reason = app.sheets.textViews["Correction reason"]
+        reason.click()
+        reason.typeText("Only the second reply.")
+        app.sheets.buttons["Save correction"].click()
+        XCTAssertTrue(reason.waitForNonExistence(timeout: 5))
+        let state = try currentReviewState(in: storage)
+        let corrections = try XCTUnwrap(state["humanCorrections"] as? [[String: Any]])
+        XCTAssertEqual(corrections.count, 1)
+        XCTAssertEqual(corrections.first?["sampleID"] as? String, sampleID)
+        XCTAssertEqual((state["reviewedJudgeExamples"] as? [[String: Any]])?.count, 1)
+        app.terminate()
+        launchWorkspace(app)
+        assertReviewFixture(in: app)
+        XCTAssertTrue(latest.waitForExistence(timeout: 5))
+        latest.click()
+        let title = "Review 1 disputed pass"
+        let warning = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND (label == %@ OR value == %@)", "Evaluation result headline", title, title
+        )).firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        let corrected = app.radioButtons["Corrected"]
+        XCTAssertTrue(corrected.waitForExistence(timeout: 5))
+        let search = app.textFields["Search results"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.scrollViews["Run report scroll"].frame.contains(search.frame))
+        let firstReply = app.staticTexts["Reply 1 · Meeting date"]
+        let secondReply = app.staticTexts["Reply 2 · Meeting date"]
+        XCTAssertTrue(firstReply.waitForExistence(timeout: 5))
+        XCTAssertTrue(secondReply.waitForExistence(timeout: 5))
+        corrected.click()
+        XCTAssertTrue(firstReply.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(secondReply.exists)
+        XCTAssertTrue(app.staticTexts["Only the second reply."].waitForExistence(timeout: 5))
+        app.buttons["Approve as baseline"].click()
+        let confirmation = app.sheets.firstMatch
+        XCTAssertTrue(confirmation.buttons["Use as baseline"].waitForExistence(timeout: 5))
+        let message = "Release checks still use the automated scores."
+        let warningText = confirmation.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", message, message))
+        XCTAssertTrue(warningText.firstMatch.waitForExistence(timeout: 5))
+        confirmation.buttons["Cancel"].click()
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: 5))
+    }
+
+    /// The Tools menu remains available before and after the first saved run.
+    @MainActor private func openOverviewTool(_ action: String, in app: XCUIApplication) {
+        let menu = app.descendants(matching: .any)["Overview tools"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5) && menu.isHittable)
+        menu.click()
+        let item = app.menuItems[action]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.click()
+    }
+
+    /// First use must present Overview without a shortcut, menu selection or other request to open a window.
+    @MainActor func testFirstLaunchPresentsOverview() throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "first-window")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        app.launch()
+        defer { app.terminate() }
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.buttons["Use an example"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(app.windows.count, 1, app.debugDescription)
+        XCTAssertTrue(window.buttons["Use an example"].isHittable)
+        XCTAssertTrue(window.textFields["Check Prompt"].exists)
+        XCTAssertTrue(window.textFields["Check Expected answer"].exists)
+        let run = window.buttons["Run 3 checks"]
+        XCTAssertTrue(run.exists && !run.isEnabled && window.frame.contains(run.frame))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: storage.appending(path: "workspace-v1.json").path))
+    }
+
+    /// Use a synthetic fixture without a local model. Neither the check nor the catalog runs the selected suite.
+    @MainActor func testOverviewCheckExportsAndSavesWithoutRunning() throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "prompt-check")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        app.launchArguments += ["--evaluation-window-height", "700"]
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        let overview = sidebarDestination("Sidebar overview", in: app)
+        overview.click()
+        let run = app.buttons["Run 3 checks"]
+        XCTAssertTrue(run.waitForExistence(timeout: 5) && !run.isEnabled)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(run.frame))
+        tryPlaygroundAction("Use an example", in: app)
+        tryPlaygroundAction("Swift test", in: app)
+        XCTAssertTrue(app.buttons["Copy Swift test"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Save Swift file…"].isEnabled)
+        app.buttons["Done"].click()
+        for action in ["Overview", "Tutorials"] {
+            if action == "Tutorials" { tryPlaygroundAction(action, in: app) }
+            app.menuBars.menuBarItems["Evaluation"].click()
+            XCTAssertFalse(app.menuItems["Run Evaluation"].isEnabled)
+            app.typeKey(.escape, modifierFlags: [])
+        }
+        tryPlaygroundAction("Return to work", in: app)
+        tryPlaygroundAction("Save as suite…", in: app)
+        let name = app.sheets.textFields["Suite name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.click()
+        name.typeText("Destination")
+        app.sheets.buttons["Create suite"].click()
+        let expected = app.textViews["Scoring expected text"]
+        XCTAssertTrue(expected.waitForExistence(timeout: 5))
+        XCTAssertEqual(expected.value as? String, "Paris")
+        XCTAssertFalse(app.buttons["Export Run as JSON"].exists)
+    }
+
     /// First-use shortcuts should open the source picker page without invoking a model or a build.
     @MainActor
     func testProjectDiscoveryFromOverview() throws {
@@ -717,9 +879,7 @@ final class EvaluationReviewUITests: XCTestCase {
         launchWorkspace(app, windowWidth: 1_000)
         defer { app.terminate() }
         sidebarDestination("Sidebar overview", in: app).click()
-        let shortcut = app.buttons["Inspect a project"]
-        XCTAssertTrue(shortcut.waitForExistence(timeout: 5) && shortcut.isHittable)
-        shortcut.click()
+        openOverviewTool("Inspect a project", in: app)
         XCTAssertTrue(app.buttons["Choose project or folder"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Run evaluation"].exists)
     }
@@ -769,6 +929,7 @@ final class EvaluationReviewUITests: XCTestCase {
         launchWorkspace(app, windowWidth: 1_000)
         defer { app.terminate() }
         sidebarDestination("Sidebar overview", in: app).click()
+        openOverviewTool("Delivery example", in: app)
         let example = app.buttons["Create example suite"]
         XCTAssertTrue(example.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(example.isHittable)
@@ -808,7 +969,7 @@ final class EvaluationReviewUITests: XCTestCase {
             app.launchArguments += ["--evaluation-window-width", String(windowWidth)]
         }
         app.launch()
-        // Hosted XCTest can launch only the menu bar until the editor command runs.
+        // Navigate explicitly to the editor for review tests. First launch has its own test.
         app.activate()
         app.menuBars.menuBarItems["Evaluation"].click()
         app.menuItems["Show Suite Editor"].click()
@@ -872,29 +1033,31 @@ final class EvaluationReviewUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", title)).firstMatch
     }
 
-    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+    /// Scrolls the suite editor or the supplied batch form until the control is visible and hittable.
+    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication, scrollView: XCUIElement? = nil) {
         XCTAssertTrue(element.waitForExistence(timeout: 5), app.debugDescription)
-        let page = app.scrollViews["Suite editor scroll"]
+        let page = scrollView ?? app.scrollViews["Suite editor scroll"]
         XCTAssertTrue(page.exists)
+        // Avoid nested controls in the editor and the vertical scrollbar on the batch form.
+        let padding = CGVector(dx: scrollView == nil ? 0.98 : 0.03, dy: 0.5)
         let initialFrame = element.frame
         for _ in 0..<16 {
             let viewport = page.frame.intersection(app.windows.firstMatch.frame).insetBy(dx: 0, dy: 12)
             let target = element.frame
             if element.isHittable && viewport.contains(target) { return }
             let delta: CGFloat = target.minY < viewport.minY ? 180 : -180
-            // The page center overlaps nested sample-list and text-editor scroll views.
-            // Send the wheel through its outer padding so only the page receives it.
-            page.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
-                .scroll(byDeltaX: 0, deltaY: delta)
+            page.coordinate(withNormalizedOffset: padding).scroll(byDeltaX: 0, deltaY: delta)
         }
         XCTAssertTrue(element.isHittable && page.frame.intersection(app.windows.firstMatch.frame).contains(element.frame),
-                      "The review control must be visible inside the outer editor scroll view: \(element); initial: \(initialFrame), final: \(element.frame), page: \(page.frame)")
+                      "The review control must be visible inside its scroll view: \(element); initial: \(initialFrame), final: \(element.frame), page: \(page.frame)")
     }
 
+    /// Prepares an isolated review workspace with automatic update checks off.
     @MainActor private func application(storage: URL) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--disable-mcp-autostart", "--evaluation-storage", storage.path,
-                               "-SUEnableAutomaticChecks", "NO", "-SUAutomaticallyUpdate", "NO"]
+        app.launchArguments = UITestStorage.launchArguments(for: storage) + [
+            "-SUEnableAutomaticChecks", "NO", "-SUAutomaticallyUpdate", "NO"
+        ]
         return app
     }
 
@@ -1005,7 +1168,7 @@ extension EvaluationReviewUITests {
         let storage = try UITestStorage.makeDirectory(prefix: "review-controls")
         defer { try? FileManager.default.removeItem(at: storage) }
         let app = XCUIApplication()
-        app.launchArguments += ["--disable-mcp-autostart", "--evaluation-storage", storage.path]
+        app.launchArguments += UITestStorage.launchArguments(for: storage)
         app.launchEnvironment["INTENTS_REVIEW_FIXTURE"] = scenario
         app.launch()
         defer { app.terminate() }

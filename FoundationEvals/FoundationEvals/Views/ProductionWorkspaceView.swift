@@ -118,7 +118,7 @@ struct ProductionWorkspaceView: View {
             ProductionJobSheet(model: model, store: store, initialDatasetRevision: jobDatasetRevision)
         }
         .sheet(item: $detailsDataset) { dataset in
-            ProductionDatasetDetailsSheet(dataset: dataset)
+            ProductionDatasetDetailsSheet(dataset: dataset, model: model)
         }
         .alert("Batch runs", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK") { model.error = nil }
@@ -142,6 +142,7 @@ struct ProductionWorkspaceView: View {
                          : suite.cases.isEmpty ? "Add prompts in Cases to create a dataset."
                          : "\(suite.cases.count) \(suite.cases.count == 1 ? "case" : "cases") · Later suite edits won’t change this copy.")
                         .font(.callout).foregroundStyle(.secondary)
+                    PromptToolAction(.editor(store))
                     Button("Freeze current suite", systemImage: "snowflake") { model.snapshotDataset(store: store) }
                         .guideControl(.freeze)
                         .buttonStyle(.bordered).disabled(suite.hasDocumentCases || suite.cases.isEmpty).padding(.top, 5)
@@ -231,6 +232,9 @@ struct ProductionWorkspaceView: View {
                         Button("View report") { pane = .reports }
                     }
                     if let data = model.datasets.first(where: { $0.revision == job.datasetRevision }) {
+                        DatasetPromptTools(model: model, dataset: data, jobID: job.id,
+                                           context: .init(executionContext: job.configuration.executionContext))
+                            .id(job.id)
                         Text("\(data.name) · \(data.version) · \(job.plannedCount) planned responses").foregroundStyle(.secondary)
                     }
                     let phase = model.progress?.phase ?? model.report?.phase

@@ -103,6 +103,11 @@ import Testing
             attachments: [], results: [result])
         record.response.artifact = try ProductionCodec.encode(run)
         #expect(ProductionResultPresentation.nativeRun(record: record, job: job) != nil)
+        // A matched artifact still belongs to a captured job. Its input must not override the dataset.
+        let selected = try #require(model.selectRecord(record))
+        await selected.value
+        #expect(model.selectedExample?.prompt == "Question")
+        #expect(ProductionResultDetailView(model: model).detailRun == nil)
         #expect(ProductionResultPresentation.latency(record.response) == "Unavailable")
         run.results[0].response = "Unrelated output"
         record.response.artifact = try ProductionCodec.encode(run)

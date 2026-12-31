@@ -178,6 +178,16 @@ import Testing
     store.draftSuite.judgeConfiguration.connectionID = connection.id
     #expect(store.saveSuite())
     let canonical = store.suite
+    store.draftSuite.instructions = "Café"
+    try #require(store.saveSuite())
+    store.draftSuite.instructions = "Cafe\u{301}"
+    #expect(throws: EvaluationStoreError.self) {
+      try store.approveExternalJudgeDisclosure(expectedRevision: store.suiteRevision,
+        disclosureDigest: connection.disclosureDigest)
+    }
+    #expect(store.draftSuite.instructions.utf8.elementsEqual("Cafe\u{301}".utf8))
+    store.draftSuite = canonical
+    try #require(store.saveSuite())
     store.editPrompt("Buffered edit", for: canonical.cases[0].id)
     #expect(throws: EvaluationStoreError.self) {
       try store.approveExternalJudgeDisclosure(expectedRevision: store.suiteRevision,

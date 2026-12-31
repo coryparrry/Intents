@@ -121,9 +121,19 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         if !app.windows.firstMatch.waitForExistence(timeout: 3) {
             app.typeKey("1", modifierFlags: .command)
         }
-        let start = app.buttons["Create example suite"]
-        try UITestStorage.waitFor(start, in: app, timeout: 5)
+        let tools = app.descendants(matching: .any)["Overview tools"].firstMatch
+        try UITestStorage.waitFor(tools, in: app, timeout: 5)
+        tools.click()
+        let delivery = app.menuItems["Delivery example"]
+        XCTAssertTrue(delivery.waitForExistence(timeout: 5) && delivery.isHittable, app.debugDescription)
+        delivery.click()
+        // The normal wait helper rejects sheets. Scope this step to the requested example.
+        let sheet = app.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), app.debugDescription)
+        let start = sheet.buttons["Create example suite"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5) && start.isHittable, app.debugDescription)
         start.click()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), app.debugDescription)
         let expected = app.textViews["Scoring expected text"]
         try UITestStorage.waitFor(expected, in: app, timeout: 5)
         XCTAssertEqual(expected.value as? String, "Paris")
@@ -216,10 +226,11 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         fixture.finishResponse()
     }
 
+    /// Reopens an active comparison and verifies cancellation stays available.
     @MainActor
     func testPromptImprovementKeepsCancellationEnabled() throws {
         app.terminate()
-        app.launchArguments.append("--prompt-improvement-test-suggestions")
+        app.launchArguments += UITestStorage.testSuggestions
         app.launch()
         try openSuiteEditor()
         configureSuite(name: "Instruction cancellation fixture", endpointPath: "/success")
@@ -281,10 +292,11 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         XCTAssertTrue(app.radioButtons["Collect only"].waitForExistence(timeout: 3))
     }
 
+    /// Exercises example selection, comparison and applying the validated instructions in dark mode.
     @MainActor
     func testPromptImprovementGuidesSetupReviewAndApply() throws {
         app.terminate()
-        app.launchArguments += ["--prompt-improvement-test-suggestions", "-AppleInterfaceStyle", "Dark"]
+        app.launchArguments += UITestStorage.testSuggestions + ["-AppleInterfaceStyle", "Dark"]
         app.launch()
         try openSuiteEditor()
         configureSuite(name: "Instruction comparison fixture", endpointPath: "/improve")
@@ -361,9 +373,7 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
     @MainActor
     private static func launchApp(storage: URL) throws -> XCUIApplication {
         let launchedApp = XCUIApplication()
-        launchedApp.launchArguments += [
-            "--disable-mcp-autostart",
-            "--evaluation-storage", storage.path,
+        launchedApp.launchArguments += UITestStorage.launchArguments(for: storage) + [
             "--evaluation-window-width", "1000", "--evaluation-window-height", "700",
             "-SUEnableAutomaticChecks", "NO", "-SUAutomaticallyUpdate", "NO"
         ]
@@ -446,11 +456,22 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
 
         let endpoint = app.textFields["Custom provider endpoint"]
         XCTAssertTrue(endpoint.waitForExistence(timeout: 3))
+        XCTAssertTrue(custom.waitForNonExistence(timeout: 3), app.debugDescription)
+        XCTAssertNoThrow(try UITestStorage.requireNoAlert(in: app))
+        XCTAssertTrue(endpoint.wait(for: \.isEnabled, toEqual: true, timeout: 3), app.debugDescription)
+        scrollIntoView(endpoint)
+        let viewport = app.scrollViews["Suite editor scroll"].frame.intersection(app.windows.firstMatch.frame)
+        guard endpoint.isEnabled, endpoint.isHittable, viewport.insetBy(dx: 0, dy: 12).contains(endpoint.frame) else {
+            XCTFail("The provider endpoint must be fully visible before typing. " + app.debugDescription)
+            return
+        }
         let endpointURL = "http://127.0.0.1:\(fixture.port)\(endpointPath)"
         replaceText(in: endpoint, with: endpointURL)
         XCTAssertEqual(endpoint.value as? String, endpointURL)
         // End endpoint editing and bring the run controls back into view.
-        app.textFields["Suite name"].click()
+        let name = app.textFields["Suite name"]
+        scrollIntoView(name)
+        name.click()
         XCTAssertTrue(app.buttons["Run evaluation"].isEnabled, app.debugDescription)
     }
 
@@ -469,7 +490,8 @@ final class FoundationEvalsRunLifecycleUITests: XCTestCase {
         for _ in 0..<16 {
             if element.isHittable && viewport.contains(element.frame) { return }
             let delta: CGFloat = element.frame.minY < viewport.minY ? 180 : -180
-            page.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
+            // Stay inside the content margin, clear of the vertical scrollbar.
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5))
                 .scroll(byDeltaX: 0, deltaY: delta)
         }
         XCTAssertTrue(element.isHittable && viewport.contains(element.frame), app.debugDescription)

@@ -641,8 +641,7 @@ final class WorkflowTraceUITests: XCTestCase {
         )
 
         let app = XCUIApplication()
-        app.launchArguments += [
-            "--disable-mcp-autostart", "--evaluation-storage", storage.path,
+        app.launchArguments += UITestStorage.launchArguments(for: storage) + [
             "--evaluation-window-width", String(windowWidth), "--evaluation-window-height", "780",
             "-SUEnableAutomaticChecks", "NO", "-SUAutomaticallyUpdate", "NO"
         ]

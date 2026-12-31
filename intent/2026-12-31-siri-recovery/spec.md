@@ -1,0 +1,3 @@
+# Siri Studio confirmation regression
+
+Codex, same revision as [intent](intent.md) and [plan](plan.md). Apply AGENTS.md, REVIEW.md, docs/contributing.md and CI at 90121b39e. Reproduce the recorded scrolling failure. Ensure the second turn selection and both removal clicks target an existing, hittable control with its center in the conversation viewport. Use bounded native scrolling and fail with evidence when unreachable. Preserve window size, both turn checks, entered text, unsaved state, cancel and relaunch behavior, and explicit destructive confirmation. Check on the hosted runner only. No open design questions.

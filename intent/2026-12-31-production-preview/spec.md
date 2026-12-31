@@ -1,0 +1,5 @@
+# Scope and proof
+
+Follow [intent](intent.md) and [plan](plan.md). The production guide permits optional developer-owned bytes. In import previews, dataset browsing and non-native results, an external row must retain the explicit prompt and answer without injecting opaque data into the request. Explain when checks only use text. One such row must not hide a mixed preview. Honor valid native context, including setup policy, sampling and scoring. Show an accurate native context or case error for malformed native data. Keep verified read failures distinct. Preserve storage, permissions and worker formats.
+
+Use the observed durations of all ordinary UI cases from the same run, retain fallback behavior and at most four full and three targeted desktops. Test identical selected cases, no duplicates, reduced longest estimated group and separation of the review and run lifecycle suites for the observed inputs. Keep the existing time limits and all assertions. Verify native tests and build locally, use the owner's hosted-only UI exception and check current-head CI and review comments. Disclose any further resource limits separately.

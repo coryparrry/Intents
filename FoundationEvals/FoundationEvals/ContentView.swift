@@ -13,12 +13,13 @@ struct ContentView: View {
     @State private var playground = PlaygroundSession()
     @Environment(\.openSettings) private var openSettings
     @State private var tutorial: WorkspaceTutorial
+    @State private var promptTools: PromptToolWorkflow?
     @State private var traceRunID: UUID?
 
     /// Creates the workspace view with shared app control and production state, constructing control when none is supplied.
-    init(store: EvaluationStore, control: EvaluationAppControl? = nil, tutorialDefaults: UserDefaults? = nil) {
+    init(store: EvaluationStore, control: EvaluationAppControl? = nil, tutorial: WorkspaceTutorial = WorkspaceTutorial()) {
         self.store = store
-        _tutorial = State(initialValue: WorkspaceTutorial(defaults: tutorialDefaults))
+        _tutorial = State(initialValue: tutorial)
         let control = control ?? EvaluationAppControl(store: store)
         _appControl = State(initialValue: control)
         _productionWorkspace = State(initialValue: control.production)
@@ -35,12 +36,18 @@ struct ContentView: View {
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .background { SuiteAutosaveObserver(store: store) }
         .focusedSceneValue(tutorial)
+        .environment(\.promptToolProject, store.selectedProjectID)
+        .environment(\.promptToolSuite, store.selectedSuiteID)
+        .focusedSceneValue(\.openPromptTools, $promptTools)
+        .sheet(item: $promptTools) { PromptToolSheet(flow: $0) }
         .environment(\.guideControl, tutorial.active?.step.target)
         .onChange(of: discovery.scanning || !playground.canLeaveForTutorialAction) { _, busy in
             if !busy { tutorial.blocked = false }
         }
         .onChange(of: tutorial.pending) { openTutorialChoice() }
         .onChange(of: store.selectedProjectID) {
+            promptTools?.stop()
+            promptTools = nil
             tutorial.changedProject()
             playground.clear()
             discovery.clear()
@@ -169,16 +176,8 @@ struct ContentView: View {
             if tutorial.showingTools {
                 WorkspaceTutorialView(tutorial: tutorial, canNavigate: playground.canLeaveForTutorialAction)
             } else {
-                WorkspaceOverviewView(store: store, tutorial: tutorial, singlePrompt: {
-                    playground.mode = .single
-                    store.selection = .playground
-                }, comparePrompts: {
-                    playground.mode = .versions
-                    store.selection = .playground
-                }, debugInput: {
-                    playground.mode = .debugger
-                    store.selection = .playground
-                })
+                WorkspaceOverviewView(store: store, tutorial: tutorial, playground: playground)
+                    .id(store.selectedProjectID)
             }
         case .discovery:
             ProjectDiscoveryView(model: discovery, store: store, playground: playground).id(store.selectedProjectID)
@@ -201,6 +200,7 @@ struct ContentView: View {
                 RunDetailView(
                     run: run,
                     store: store,
+                    check: playground.check,
                     opensTrace: traceRunID == id,
                     baselineRuns: store.runs.filter {
                         $0.id != run.id

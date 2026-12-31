@@ -73,6 +73,51 @@ struct RepositoryLinkIntegrityTests {
         #expect(try Data(contentsOf: aliasedDefinition) == original)
     }
 
+    /// Quitting a clean editor must not recreate a repository definition deleted outside the app.
+    @Test func cleanShutdownLeavesExternalDefinitionAlone() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(at: root.appending(path: "repository"))
+        let store = EvaluationStore(supportDirectory: root.appending(path: "support"))
+        try store.linkSelectedProject(toRepository: repository.path)
+        let definition = try #require(EvaluationWorkspacePersistence.repositoryDefinitionURL(
+            project: store.selectedProject, suite: store.selectedSuiteRecord))
+        try FileManager.default.removeItem(at: definition)
+        let runtime = FoundationEvalsMCPRuntime(store: store, control: EvaluationAppControl(store: store, isolatedStorage: root))
+        store.scheduleSuiteSave()
+        await store.waitForScheduledSuiteSave()
+        #expect(store.saveEditorIfNeeded())
+        #expect(!FileManager.default.fileExists(atPath: definition.path))
+        #expect(runtime.persistAuthoredDraftsForTermination())
+        await runtime.prepareForTermination()
+        #expect(!FileManager.default.fileExists(atPath: definition.path))
+    }
+
+    /// A buffered edit followed by Undo, or saving another suite, leaves the old definition untouched.
+    @Test(arguments: [true, false])
+    func cleanEditorDoesNotRepublishWhenLeaving(undo: Bool) throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(at: root.appending(path: "repository"))
+        let store = EvaluationStore(supportDirectory: root.appending(path: "support"))
+        try store.linkSelectedProject(toRepository: repository.path)
+        let definition = try #require(EvaluationWorkspacePersistence.repositoryDefinitionURL(
+            project: store.selectedProject, suite: store.selectedSuiteRecord))
+        try FileManager.default.removeItem(at: definition)
+        if undo {
+            let original = try #require(store.suite.cases.first)
+            store.editPrompt("Temporary edit", for: original.id)
+            store.editPrompt(original.prompt, for: original.id)
+            #expect(store.saveEditorIfNeeded())
+            #expect(!store.isDraftSavePending)
+        } else {
+            let input = PromptCheckInput(example: .init(input: "Reply with Paris", expected: "Paris"))
+            try PromptCheckInput.Save(project: store.selectedProjectID, input: input).create(name: "City", in: store)
+            #expect(store.suite.name == "City")
+        }
+        #expect(!FileManager.default.fileExists(atPath: definition.path))
+    }
+
     private func temporaryDirectory() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appending(path: "RepositoryLinkIntegrity-\(UUID())")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

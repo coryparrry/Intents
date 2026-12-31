@@ -3,13 +3,11 @@ import SwiftUI
 struct RunWorkflowPanel: View {
     @Bindable var store: EvaluationStore
     let run: EvaluationRun
-    @State private var correctionSample: EvaluationSampleAssessment?
+    let corrections: RunCorrections
+    @State private var correctionSample: JudgmentTarget?
     @State private var releaseReportRunID: UUID?
 
-    private var selectedAssessment: EvaluationAssessment? {
-        guard let selected = run.selectedAssessmentID else { return run.assessments?.last }
-        return run.assessments?.first { $0.id == selected }
-    }
+    private var selectedAssessment: EvaluationAssessment? { run.selectedAssessment }
 
     private var isApprovedAssessment: Bool {
         store.activeBaselineApproval?.runID == run.id
@@ -55,13 +53,14 @@ struct RunWorkflowPanel: View {
                           .padding(.top, 8)
                         }
 
-                        if !assessment.samples.isEmpty {
+                        let targets = JudgmentTarget.choices(in: run, projectID: store.selectedProjectID)
+                        if !targets.isEmpty {
                             Menu("Correct a judgment") {
-                                ForEach(assessment.samples) { sample in
-                                    let name = run.results.first { $0.id == sample.sampleID }?.caseName ?? "Saved sample"
-                                    Button(name) { correctionSample = sample }
+                                ForEach(targets) { target in
+                                    Button(target.title) { correctionSample = target }
                                 }
                             }
+                            .accessibilityIdentifier("Correct a judgment")
                         }
                     }
                 } else {
@@ -92,8 +91,9 @@ struct RunWorkflowPanel: View {
 
                 if releaseReportRunID == run.id {
                     let report = store.releaseCheckReport(runID: run.id)
-                    WorkspaceNotice(report.outcome == .passed ? .success : .warning,
-                                    title: report.summary, message: releaseGuidance(report.outcome))
+                    let presentation = RunReportPresentation(run: run, corrections: corrections)
+                    WorkspaceNotice(report.outcome == .passed && corrections.disputedPasses == 0 ? .success : .warning,
+                                    title: report.summary, message: presentation.decisionMessage(releaseGuidance(report.outcome)))
                     Text(EvaluationReleaseCheckEvaluator.markdown(report))
                         .font(.caption.monospaced())
                         .textSelection(.enabled)
@@ -106,7 +106,7 @@ struct RunWorkflowPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .workspaceSurface()
         .sheet(item: $correctionSample) { sample in
-            JudgmentCorrectionView(store: store, run: run, assessment: selectedAssessment, sample: sample)
+            JudgmentCorrectionView(store: store, target: sample)
         }
     }
     /// Interprets the stored policy result without changing the evidence or the approved reference.
@@ -116,92 +116,6 @@ struct RunWorkflowPanel: View {
         case .regression: "Inspect the failed requirements below. If a baseline is available, compare the affected cases."
         case .incompleteOrIncompatibleEvidence: "Check what’s missing below before making a release decision."
         case .executionError: "Inspect the workflow trace for errors and rerun after correcting them."
-        }
-    }
-}
-
-private struct JudgmentCorrectionView: View {
-    @Environment(\.dismiss) private var dismiss
-    @Bindable var store: EvaluationStore
-    let run: EvaluationRun
-    let assessment: EvaluationAssessment?
-    let sample: EvaluationSampleAssessment
-    @State private var correctedStatus = EvaluationResultStatus.failed
-    @State private var correctedScore: Int? = 2
-    @State private var reason = ""
-    @State private var reviewer = ""
-    @State private var collectAsCheck = true
-    @State private var errorMessage: String?
-
-    private var canCollectAsCheck: Bool {
-        guard run.results.first(where: { $0.id == sample.sampleID })?
-                .hasCompleteSubjectEvidenceForJudging == true,
-              correctedStatus == .passed || correctedStatus == .failed,
-              assessment?.promptVersion == EvaluationRunner.judgePromptVersion else {
-            return false
-        }
-        return true
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Correct judgment").font(.title2.bold())
-            Text("The original \(sample.status.rawValue) judgment and score remain preserved in the run.")
-                .foregroundStyle(.secondary)
-            Picker("Correct status", selection: $correctedStatus) {
-                Text("Passed").tag(EvaluationResultStatus.passed)
-                Text("Failed").tag(EvaluationResultStatus.failed)
-                Text("Unscored").tag(EvaluationResultStatus.unscored)
-            }
-            Picker("Correct score", selection: $correctedScore) {
-                Text("None").tag(Int?.none)
-                ForEach(1...4, id: \.self) { Text($0.formatted()).tag(Optional($0)) }
-            }
-            TextField("Reviewer (optional)", text: $reviewer)
-            Text("Why is this judgment incorrect?").font(.headline)
-            TextEditor(text: $reason)
-                .frame(minHeight: 100)
-                .padding(6)
-                .overlay { RoundedRectangle(cornerRadius: 7).stroke(.separator) }
-                .accessibilityLabel("Correction reason")
-            Toggle("Keep as a known-good judge check", isOn: $collectAsCheck)
-                .disabled(!canCollectAsCheck)
-                .help(canCollectAsCheck
-                    ? "Replay this complete saved response when checking a judge connection."
-                    : "Only complete subject responses, passed or failed corrections, and the current judge prompt can be used as known-good judge checks.")
-            if let errorMessage { Text(errorMessage).font(.callout).foregroundStyle(.red) }
-            HStack {
-                Button("Cancel", role: .cancel) { dismiss() }
-                Spacer()
-                Button("Save correction") {
-                    guard let assessment else { return }
-                    do {
-                        try store.markJudgmentIncorrect(
-                            runID: run.id,
-                            assessmentID: assessment.id,
-                            sampleID: sample.sampleID,
-                            correctedStatus: correctedStatus,
-                            correctedScore: correctedScore,
-                            reason: reason,
-                            reviewer: reviewer.isEmpty ? nil : reviewer,
-                            collectAsJudgeCheck: collectAsCheck
-                        )
-                        dismiss()
-                    } catch { errorMessage = error.localizedDescription }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }
-        .padding(22)
-        .frame(width: 500, height: 480)
-        .onAppear {
-            correctedStatus = sample.status == .passed ? .failed : .passed
-            correctedScore = correctedStatus == .passed ? 4 : 2
-            if !canCollectAsCheck { collectAsCheck = false }
-        }
-        .onChange(of: correctedStatus) { _, _ in
-            if !canCollectAsCheck { collectAsCheck = false }
         }
     }
 }

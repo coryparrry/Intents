@@ -686,6 +686,8 @@ private struct ModelInstructionsSection: View {
                 .font(.body)
                 .workspaceTextWell(minHeight: 140)
                 .disabled(store.isRunning || store.isProcessingFiles || store.isReassessing)
+            PromptToolAction(.editor(store), features: $store.draftSuite.features)
+                .disabled(store.isRunning || store.isProcessingFiles || store.isReassessing)
             Button(store.activePromptImprovementID == nil ? "Improve instructions" : "View comparison", systemImage: "sparkles", action: showPromptImprovement)
                 .accessibilityIdentifier("Improve instructions")
         }

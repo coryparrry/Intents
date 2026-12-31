@@ -30,7 +30,16 @@ struct JudgeEvidenceSection: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if !trace.instructions.isEmpty { evidence("Judge instructions", text: trace.instructions) }
-                if !trace.prompt.isEmpty { evidence("Exact judge input", text: trace.prompt) }
+                if !trace.prompt.isEmpty {
+                    let input = PromptCheckInput(instructions: trace.instructions, example: .init(input: trace.prompt))
+                    if input.withinFieldLimits {
+                        PromptToolAction(.single(trace.prompt, instructions: trace.instructions))
+                    } else {
+                        Text("Prompt tools supports up to 8 KiB each for judge instructions and input.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    evidence("Exact judge input", text: trace.prompt)
+                }
                 if let response = trace.rawResponse {
                     evidence("Raw judge verdict", text: response)
                 }
@@ -42,6 +51,7 @@ struct JudgeEvidenceSection: View {
                                 if let error = attempt.validationError {
                                     Text(error).foregroundStyle(.orange)
                                 }
+                                PromptToolAction(.single(attempt.prompt, instructions: trace.instructions))
                                 evidence("Input", text: attempt.prompt)
                                 if let raw = attempt.rawResponse { evidence("Raw verdict", text: raw) }
                             }

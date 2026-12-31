@@ -34,6 +34,7 @@ struct SuiteCasesView: View {
                         let caseID = store.draftSuite.cases[index].id
                         ScrollView {
                             EvaluationCaseEditor(
+                                store: store,
                                 evaluationCase: $store.draftSuite.cases[index],
                                 prompt: Binding(get: { store.promptText(for: caseID) }, set: { store.editPrompt($0, for: caseID) }),
                                 scoringMode: store.draftSuite.scoringMode,
@@ -220,6 +221,7 @@ struct CaseVerdict {
 /// A case laid out as the exchange it tests: what you ask, what you expect,
 /// and what the model actually said in the latest run.
 private struct EvaluationCaseEditor: View {
+    @Bindable var store: EvaluationStore
     @Binding var evaluationCase: EvaluationCase
     @Binding var prompt: String
     let scoringMode: ScoringMode
@@ -262,6 +264,9 @@ private struct EvaluationCaseEditor: View {
                 .workspaceTextWell(minHeight: 82)
             }
 
+            PromptToolAction(.editor(store, caseID: evaluationCase.id), features: $store.draftSuite.features)
+                .disabled(isDisabled)
+
             if scoringMode != .review {
                 CaseField(scoringMode.expectedLabel, symbol: "equal.square") {
                     TextEditor(text: $evaluationCase.expected)
@@ -279,14 +284,17 @@ private struct EvaluationCaseEditor: View {
 
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 14) {
-                    PromptQuickActionsSection(prompt: $prompt, isDisabled: isDisabled)
+                    PromptQuickActionsSection(prompt: $prompt, previewSource: {
+                        .editor(store, caseID: evaluationCase.id, revisedPrompt: $0)
+                    }, isDisabled: isDisabled)
                         .id(evaluationCase.id)
                     SuiteOptionalSection(title: "Field checks", detail: "\(evaluationCase.fieldAssertions?.count ?? 0) checks for structured responses") {
                         FieldAssertionsEditor(assertions: $evaluationCase.fieldAssertions, scoringMode: scoringMode)
                     }
                     ConversationConfigurationEditor(
                         configuration: $evaluationCase.conversation,
-                        isDisabled: isDisabled
+                        isDisabled: isDisabled, instructions: store.draftSuite.instructions,
+                        model: store.draftSuite.modelConfiguration
                     )
                 }
                 .padding(.top, 12)

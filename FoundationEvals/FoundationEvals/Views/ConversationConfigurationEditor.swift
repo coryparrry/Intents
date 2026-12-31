@@ -3,12 +3,14 @@ import SwiftUI
 struct ConversationConfigurationEditor: View {
     @Binding var configuration: EvaluationConversationConfiguration
     let isDisabled: Bool
+    let instructions: String
+    let model: EvaluationModelConfiguration
     @State private var isExpanded = false
 
     var body: some View {
         DisclosureGroup(isExpanded: $isExpanded) {
             VStack(alignment: .leading, spacing: 16) {
-                SetupTurnsEditor(configuration: $configuration, isDisabled: isDisabled)
+                SetupTurnsEditor(configuration: $configuration, isDisabled: isDisabled, instructions: instructions, model: model)
                 RestoredTranscriptEditor(configuration: $configuration)
                 HistoryPolicyEditor(configuration: $configuration)
             }
@@ -41,6 +43,8 @@ struct ConversationConfigurationEditor: View {
 private struct SetupTurnsEditor: View {
     @Binding var configuration: EvaluationConversationConfiguration
     let isDisabled: Bool
+    let instructions: String
+    let model: EvaluationModelConfiguration
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -60,6 +64,7 @@ private struct SetupTurnsEditor: View {
             }
 
             ForEach(configuration.setupTurns.enumerated(), id: \.element.id) { index, turn in
+                PromptToolAction(.setupTurn(turn, in: configuration, instructions: instructions, model: model))
                 SetupTurnRow(
                     number: index + 1,
                     prompt: binding(for: turn.id),

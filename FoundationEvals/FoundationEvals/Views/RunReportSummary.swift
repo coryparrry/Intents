@@ -2,6 +2,18 @@ import SwiftUI
 
 struct RunReportPresentation {
     let run: EvaluationRun
+    var corrections: RunCorrections? = nil
+
+    private var rubricAdvice: String? {
+        guard run.reportScoringMode == .modelJudge else { return nil }
+        return "AI rubric scores are advisory. Check each requirement against the reply for missing or incorrect details."
+    }
+
+    /// Keep rubric limitations and human disputes visible when acting on the displayed assessment.
+    func decisionMessage(_ original: String) -> String {
+        let guidance = rubricAdvice.map { "\($0)\n\n\(original)" } ?? original
+        return corrections?.decisionMessage(guidance) ?? guidance
+    }
 
     var attentionCount: Int {
         run.effectiveResults.count {
@@ -15,20 +27,30 @@ struct RunReportPresentation {
         if run.cancelled { return "This run was cancelled" }
         if run.results.isEmpty { return "No responses were collected" }
         if run.results.count < run.plannedResultCount { return "This run is incomplete" }
+        if let dispute = corrections?.disputeHeadline { return dispute }
         if run.failedCount > 0 {
             return run.results.count == 1 ? "The response failed its check" : "Some responses failed their checks"
         }
         if attentionCount > 0 { return "Some responses need attention" }
+        if rubricAdvice != nil { return "All responses passed the AI rubric" }
         return "All responses passed their checks"
     }
 
     var nextStep: String {
+        if let corrections, !corrections.byReply.isEmpty {
+            let instruction = "Choose Corrected below to see the human review. Counts use automated scores."
+            if run.cancelled || run.results.count < run.plannedResultCount {
+                let dispute = corrections.disputeHeadline.map { "\($0). " } ?? ""
+                return "\(dispute)\(instruction) Then start a new run to complete the check."
+            }
+            return rubricAdvice.map { "\(instruction) \($0)" } ?? instruction
+        }
         if run.cancelled || run.results.count < run.plannedResultCount || run.results.isEmpty {
             return "Review any collected responses below, then start a new run to complete the check."
         }
         if run.failedCount > 0 { return "Select a failed response below to see what did not match." }
         if attentionCount > 0 { return "Select a response with an issue below to see what needs attention." }
-        return "Select a response below to read it and see why it passed."
+        return rubricAdvice ?? "Select a response below to read it and see why it passed."
     }
 
     /// Returns one completed response whose verdict is explained by its text check alone.
@@ -61,7 +83,8 @@ struct RunReportPresentation {
 }
 
 struct RunReportSummary: View {
-    let run: EvaluationRun
+    let presentation: RunReportPresentation
+    private var run: EvaluationRun { presentation.run }
     let editCase: (() -> Void)?
     @State private var shown = false
 
@@ -70,7 +93,6 @@ struct RunReportSummary: View {
     }
 
     var body: some View {
-        let presentation = RunReportPresentation(run: run)
         let shortCheck = presentation.shortTextCheck
         VStack(alignment: .leading, spacing: 12) {
             overview(presentation, showsNextStep: shortCheck == nil)
@@ -111,7 +133,7 @@ struct RunReportSummary: View {
     /// Shows the run outcome and counts alongside the evidence the reader can inspect.
     private func overview(_ presentation: RunReportPresentation, showsNextStep: Bool) -> some View {
         let mark: WorkspaceStatusMark.State = run.failedCount > 0 ? .failed
-            : isIncomplete || presentation.attentionCount > 0 ? .attention : .passed
+            : isIncomplete || presentation.attentionCount > 0 || presentation.corrections?.disputeHeadline != nil ? .attention : .passed
         return HStack(alignment: .center, spacing: 24) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 WorkspaceStatusMark(state: shown ? mark : .running, size: 30)
@@ -119,6 +141,7 @@ struct RunReportSummary: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(presentation.headline)
                         .font(.title3.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("Evaluation result headline")
                     if showsNextStep {
                         Text(presentation.nextStep).font(.callout).foregroundStyle(WorkspaceStyle.secondaryText)

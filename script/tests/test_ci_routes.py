@@ -279,12 +279,23 @@ class CoverageTests(unittest.TestCase):
 
     def test_tutorial_stays_in_the_native_workspace(self):
         """Guide controls and local step storage belong to the app, outside portable libraries."""
-        for source in ("Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift"):
+        for source in ("Stores/PromptCheck.swift", "Views/PromptCheckView.swift",
+                       "Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift"):
             self.assert_selection([routes.APP + source], native=True, ui=True)
 
             matrix = routes.coverage([routes.APP + source])["ui_matrix"]
             self.assertIn("FoundationEvalsUITests/EvaluationReviewUITests",
                           [test for group in matrix for test in group["tests"]])
+
+    def test_judgment_edits_retain_report_and_review_ui(self):
+        """Keep the report, selected reply, temporary check and correction menu covered together."""
+        for source in ("Views/RunWorkflowPanel.swift", "Views/JudgmentCorrectionView.swift", "Views/RunReportSummary.swift",
+                       "Models/SavedPromptCheck.swift", "Views/RecheckPromptButton.swift",
+                       "Views/RunDetailView.swift", "Models/JudgmentTarget.swift"):
+            matrix = routes.coverage([routes.APP + source])["ui_matrix"]
+            tests = [test for group in matrix for test in group["tests"]]
+            self.assertIn("FoundationEvalsUITests/EvaluationReviewUITests", tests)
+            self.assertTrue(any("FoundationEvalsRunLifecycleUITests" in test for test in tests))
 
     def test_settings_controllers_still_compile_ui_test_bundle(self):
         for source in (
@@ -440,6 +451,15 @@ class MatrixTests(unittest.TestCase):
             resource = ROOT / routes.UI_TESTS / (name + ".json")
             self.assertTrue(resource.is_file(), resource)
             json.loads(resource.read_text())
+
+    def test_full_ui_separates_review_from_lifecycle(self):
+        """Keep the two suites that exhausted one hosted desktop on separate full-coverage jobs."""
+        jobs = routes.full_coverage("UI timing regression")["ui_matrix"]
+        self.assertLessEqual(len(jobs), 4)
+        owners = {test: job["name"] for job in jobs for test in job["tests"]}
+        self.assertEqual(len(owners), sum(len(job["tests"]) for job in jobs))
+        self.assertNotEqual(owners[routes.UI_TARGET + "EvaluationReviewUITests"],
+                            owners[routes.UI_TARGET + "FoundationEvalsRunLifecycleUITests"])
 
     def test_recorded_durations_keep_the_slowest_groups_on_separate_desktops(self):
         """Balance measured groups while accounting for fallback time on new feature methods."""

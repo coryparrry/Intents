@@ -79,13 +79,17 @@ UI_VIEW_GROUPS.update({
         "SpotlightSearchToolEditor", "PromptTextEditor",
     )},
     **{"Views/" + name + ".swift": {"runs"} for name in (
-        "SuiteResultsView", "RunReportSummary", "RunSummaryDashboard", "SuiteDashboardCards",
+        "SuiteResultsView", "RunSummaryDashboard", "SuiteDashboardCards",
         "SuiteExperimentsView", "DeveloperRunPresentation", "DeveloperDevicesView",
     )},
-    "Views/RunDetailView.swift": {"runs", "traces", "review"},
+    **{path: {"runs", "traces", "review"} for path in (
+        "Views/RunDetailView.swift", "Views/RunWorkflowPanel.swift", "Views/RunReportSummary.swift",
+        "Models/JudgmentTarget.swift", "Views/JudgmentCorrectionView.swift",
+        "Models/SavedPromptCheck.swift", "Views/RecheckPromptButton.swift",
+    )},
     "Views/RunAnalysisSection.swift": {"runs", "traces"},
     **{"Views/" + name + ".swift": {"traces"} for name in (
-        "RunWorkflowPanel", "SampleTraceSection", "FeatureTraceSection", "ConversationTraceSection",
+        "SampleTraceSection", "FeatureTraceSection", "ConversationTraceSection",
         "SpotlightSearchTraceView", "JudgeEvidenceSection", "RefusalExplanationView",
         "LiveResponseSection", "ProductionReviewPane",
     )},
@@ -107,6 +111,7 @@ UI_APP_GROUPS = {
         "Views/MacCheckSheet.swift", "Stores/MacCheckSession.swift",
         "Views/InputDebuggerView.swift", "Views/DebuggerEditor.swift", "Views/DebuggerResults.swift", "Stores/DebuggerSession.swift",
         "Stores/PlaygroundSession.swift",
+        "Stores/PromptCheck.swift", "Views/PromptCheckView.swift",
         "Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift",
     )},
     "Views/DiscoveredPromptSheet.swift": {"review"},

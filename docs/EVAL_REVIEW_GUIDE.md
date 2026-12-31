@@ -38,6 +38,10 @@ Use **Compare instruction changes** to open the existing comparison workflow aft
 
 ## Check a judge against human decisions
 
+For one incorrect AI judgment, you can also [save a correction on the individual reply](wiki/Runs-and-results.md#correct-an-ai-judgment) in the development build. A correction alone annotates the saved score. Only select **Keep as a known-good judge check** if you intend to reuse the sample for judge checks. Choosing it does not run a judge.
+
+Look at the **Corrected** filter in the saved run before approving a baseline. Resolve disputed passes against the source and original requirements. A correction can alert someone reading the Mac report while the automatic release check still passes. Automated consumers need their own review procedure.
+
 1. Save human reviews of both successes and failures.
 2. On each reviewed sample, select **Use as judge check → Development** or **Held-out test**.
 3. Open **Review → Judge checks** and select a configured **Judge connection**.
@@ -45,6 +49,10 @@ Use **Compare instruction changes** to open the existing comparison workflow aft
 5. Read the Development and Held-out summaries, including incorrectly accepted failures, incorrectly rejected successes, and unavailable or error examples.
 
 Development examples can help tune a rubric. Reserve Held-out test for examples you have not used to tune it. Moving an example moves every repetition and run of the same case together, preventing a case from appearing in both groups.
+
+In the development build, a retained judge example keeps the verdict and reason you chose when you added it. Changing a note in the report or a human review leaves the example intact. Find it under **Review → Judge checks** by case, reply number, source and assessment. If the verdict or reason needs to change, remove the old example and then add the replacement. Removing an example preserves the underlying correction or review.
+
+Intents checks both enrollment routes for conflicting expectations on the same reply and assessment. An identical sample review can move groups without adding another copy. You can keep a matching sample review and a correction as two separate examples. They count separately when replayed. Account for this when interpreting sample counts. If older data already has conflicting verdicts, both rows carry warnings. Resolve them before replay. They remain eligible until you remove them.
 
 Checks replay recorded outputs; they do not execute the app feature again. Summaries are grouped by scoring contract. A missing class has no estimated error rate, and unavailable evidence remains visible. Small held-out sets provide limited evidence. Calibration does not approve a baseline or certify a release.
 

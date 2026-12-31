@@ -1,0 +1,3 @@
+# Restore the hosted review scenarios
+
+Codex for the maintainer, 2026-12-31. Follow up on [branch stabilization](../2026-12-31-release-stability/verification.md) and [Siri recovery](../2026-12-31-siri-recovery/verification.md). Two EvaluationReviewUITests failures in [hosted CI](https://github.com/coryparrry/Intents/actions/runs/52962289859/job/163983143463) block the branch. Preserve the rejected batch draft and disputed reply scenarios. Fix the observed test targeting errors. No product changes, local UI automation, approval of a baseline, merge or release. Review [spec](spec.md) and [plan](plan.md) together.

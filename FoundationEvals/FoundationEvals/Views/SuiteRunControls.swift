@@ -17,6 +17,11 @@ struct SuiteRunToolbar: ToolbarContent {
         }
         ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
+            PromptToolAction(.editor(store), features: $store.draftSuite.features)
+                .labelStyle(.iconOnly)
+                .disabled(runners.isBusy(for: store))
+        }
+        ToolbarItem(placement: .primaryAction) {
             SuiteRunDestinationButton(
                 store: store,
                 runners: runners,

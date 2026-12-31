@@ -10,14 +10,14 @@ struct SuiteAutosaveObserver: View {
         Color.clear
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .onChange(of: store.draftSuite) { store.scheduleSuiteSave() }
+            .onChange(of: store.editorGeneration) { store.scheduleSuiteSave() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     store.refreshModelMetadata()
                 } else {
-                    store.saveSuite()
+                    store.saveEditorIfNeeded()
                 }
             }
-            .onDisappear { store.saveSuite() }
+            .onDisappear { store.saveEditorIfNeeded() }
     }
 }

@@ -157,13 +157,12 @@ struct EvaluationReassessmentIntegrityTests {
             if rejectWrite { throw CocoaError(.fileWriteNoPermission) }
             try data.write(to: url, options: .atomic)
         })
-        store.draftSuite.scoringMode = .exactMatch
+        store.draftSuite.scoringMode = .modelJudge
         store.draftSuite.cases = [.init(name: "Case", prompt: "Answer", expected: "READY")]
         #expect(store.saveSuite())
-        var original = run(suite: store.suite, responses: ["READY"])
-        let assessment = try await EvaluationReassessmentService().reassess(
-            run: original, suite: store.suite, images: [], resolved: nil)
-        original.assessments = [assessment]
+        var fixture = try ReviewFixture(suite: store.suite)
+        let assessment = try fixture.addAssessment()
+        let original = fixture.run
         store.runs = [original]
         let connection = EvaluationJudgeConnection(id: UUID(), name: "Fixture", kind: .localCompatible,
             baseURL: "http://127.0.0.1:1234", modelID: "unused")

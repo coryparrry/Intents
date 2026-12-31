@@ -44,6 +44,11 @@ struct ReviewSampleEditor: View {
                 }
                 Text("\(sample.run.startedAt.formatted()) · Repetition \(sample.sample.repetition)")
                     .font(.caption).foregroundStyle(.secondary)
+                PromptToolAction(.recorded(sample.sample.prompt, effective: sample.sample.effectivePrompt,
+                                           instructions: sample.run.instructions, scoring: sample.run.scoringMode,
+                                           expected: sample.sample.expected,
+                                           earlier: sample.sample.featureTrace?.conversation?.finalToolSetup ?? [],
+                                           model: sample.run.execution?.configuration ?? sample.run.suiteDefinition?.modelConfiguration))
                 ReviewEvidenceBlock(title: "User input", text: sample.sample.prompt)
                 if let effective = sample.sample.effectivePrompt, effective != sample.sample.prompt {
                     DisclosureGroup("Effective model input") { Text(effective).font(.callout).textSelection(.enabled) }
@@ -60,7 +65,9 @@ struct ReviewSampleEditor: View {
                    let text = String(data: value, encoding: .utf8), text != sample.sample.response {
                     DisclosureGroup("Captured app value") { ReviewOutputView(text: text) }
                 }
-                if let conversation = sample.sample.featureTrace?.conversation { ConversationTraceSection(trace: conversation) }
+                if let conversation = sample.sample.featureTrace?.conversation { ConversationTraceSection(trace: conversation, instructions: sample.run.instructions,
+                    model: sample.run.execution?.configuration ?? sample.run.suiteDefinition?.modelConfiguration,
+                    scoring: sample.run.scoringMode, expected: sample.sample.expected) }
                 DisclosureGroup("Captured setup and execution") {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Model: \(sample.run.environment.model)")
@@ -133,7 +140,7 @@ struct ReviewSampleEditor: View {
         .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             loadAnnotation()
-            if let draft = store.reviewDrafts.draft(for: draftKey) {
+            if let draft = store.reviewDrafts.draftForEditing(draftKey) {
                 reviewID = draft.reviewID; verdict = draft.verdict; note = draft.note; tags = draft.tags
             }
             hasLoaded = true

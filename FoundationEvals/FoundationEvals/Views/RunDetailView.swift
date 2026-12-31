@@ -2,11 +2,12 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-private enum ResultFilter: String, CaseIterable, Identifiable {
+enum ResultFilter: String, CaseIterable, Identifiable {
     case all
     case passed
     case failed
     case issues
+    case corrected
 
     var id: Self { self }
 
@@ -16,11 +17,17 @@ private enum ResultFilter: String, CaseIterable, Identifiable {
         case .passed: "Passed"
         case .failed: "Failed"
         case .issues: "Issues"
+        case .corrected: "Corrected"
         }
     }
 
+    /// Keep ordinary reports compact and never leave a picker pointing at a missing choice.
+    static func available(for corrections: RunCorrections) -> [Self] {
+        allCases.filter { $0 != .corrected || !corrections.byReply.isEmpty }
+    }
+
     /// Tests a result against this filter, treating errors, unscored results, and judge failures as issues.
-    func includes(_ result: EvaluationSampleResult) -> Bool {
+    func includes(_ result: EvaluationSampleResult, corrections: RunCorrections) -> Bool {
         switch self {
         case .all:
             true
@@ -30,6 +37,8 @@ private enum ResultFilter: String, CaseIterable, Identifiable {
             result.status == .failed
         case .issues:
             result.status == .error || result.status == .unscored || result.judgeErrorMessage != nil
+        case .corrected:
+            corrections.byReply[result.id] != nil
         }
     }
 }
@@ -51,6 +60,7 @@ private enum RunPage: CaseIterable, Hashable, Identifiable, Sendable {
 struct RunDetailView: View {
     let run: EvaluationRun
     @Bindable var store: EvaluationStore
+    let check: PromptCheck
     let baselineRuns: [EvaluationRun]
     let openCase: (UUID) -> Void
     @State private var exportDocument = JSONDocument()
@@ -58,14 +68,16 @@ struct RunDetailView: View {
     @State private var isExporting = false
     @State private var exportError: String?
     @State private var selectedSampleID: UUID?
-    @State private var confirmingApproval = false
+    @State private var pendingApproval: RunCorrections?
     @State private var selectedPage = RunPage.report
     @State private var selectedBaselineID: UUID?
 
     /// Seeds the comparison baseline and accepts a route back to the current case editor.
-    init(run: EvaluationRun, store: EvaluationStore, opensTrace: Bool = false, baselineRuns: [EvaluationRun], openCase: @escaping (UUID) -> Void) {
+    init(run: EvaluationRun, store: EvaluationStore, check: PromptCheck, opensTrace: Bool = false,
+         baselineRuns: [EvaluationRun], openCase: @escaping (UUID) -> Void) {
         self.run = run
         self.store = store
+        self.check = check
         self.baselineRuns = baselineRuns
         self.openCase = openCase
         _selectedPage = State(initialValue: opensTrace ? .workflow : .report)
@@ -73,11 +85,12 @@ struct RunDetailView: View {
     }
 
     var body: some View {
+        let corrections = review(for: run)
         ZStack(alignment: .topLeading) {
             Group {
                 switch selectedPage {
                 case .report:
-                    report
+                    report(corrections)
                 case .workflow:
                     WorkflowTraceView(run: run, sampleID: $selectedSampleID)
                         .id(run.id)
@@ -90,9 +103,11 @@ struct RunDetailView: View {
         // Keep AppKit-backed report/trace controls out of an outgoing layout pass.
         .workspacePageTransition(value: selectedPage)
         .navigationTitle(run.suiteName)
+        .onChange(of: corrections) { previous, current in
+            pendingApproval = nil
+            if previous.scope != current.scope { selectedSampleID = run.results.first?.id }
+        }
         .onChange(of: run.id) { _, _ in
-            selectedSampleID = nil
-            confirmingApproval = false
             selectedBaselineID = RunBaselineSelection.defaultID(for: run, candidates: baselineRuns)
         }
         .toolbar {
@@ -112,7 +127,7 @@ struct RunDetailView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 if selectedPage == .report {
-                    Button("Approve as baseline", systemImage: "checkmark.seal") { confirmingApproval = true }
+                    Button("Approve as baseline", systemImage: "checkmark.seal") { pendingApproval = corrections }
                         .help("Choose this run as the reference for future release checks")
                         .disabled(store.isRunning || store.isReassessing || store.isProcessingFiles || isApprovedAssessment)
                         .accessibilityIdentifier("Approve as baseline")
@@ -130,11 +145,14 @@ struct RunDetailView: View {
                 .help("Export run data, including prompts and responses. Check for sensitive content before sharing.")
             }
         }
-        .alert("Use this run as the suite baseline?", isPresented: $confirmingApproval) {
+        .alert("Use this run as the suite baseline?", isPresented: Binding(
+            get: { pendingApproval != nil }, set: { if !$0 { pendingApproval = nil } }
+        ), presenting: pendingApproval) { reviewed in
             Button("Cancel", role: .cancel) {}
-            Button("Use as baseline", action: approveAsBaseline)
-        } message: {
-            Text("\(run.suiteName) · \(run.startedAt.formatted()) · \(run.passedCount) of \(run.scoredCount) scored responses passed. This replaces the current reference for release checks. Approval alone does not mean the release checks passed.")
+            Button("Use as baseline") { approveAsBaseline(reviewed) }
+        } message: { reviewed in
+            let report = RunReportPresentation(run: run, corrections: reviewed)
+            Text(report.decisionMessage("\(run.suiteName) · \(run.startedAt.formatted()) · \(run.passedCount) of \(run.scoredCount) scored responses passed. This replaces the current reference for release checks. Approval alone does not mean the release checks passed."))
         }
         .fileExporter(
             isPresented: $isExporting,
@@ -154,8 +172,16 @@ struct RunDetailView: View {
         } message: { Text(exportError ?? "") }
     }
 
-    private var report: some View {
-        let caseID = RunReportPresentation(run: run).editableFailedCase(in: store.draftSuite)
+    /// Read only the human annotations that still belong to this workspace and assessment.
+    private func review(for value: EvaluationRun) -> RunCorrections {
+        RunCorrections(run: value, projectID: store.selectedProjectID,
+                       suiteID: store.selectedSuiteID, state: store.suiteLocalState)
+    }
+
+    /// Use one snapshot of the selected assessment for the headline, reply filter and release guidance.
+    private func report(_ corrections: RunCorrections) -> some View {
+        let presentation = RunReportPresentation(run: run, corrections: corrections)
+        let caseID = presentation.editableFailedCase(in: store.draftSuite)
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
@@ -163,7 +189,7 @@ struct RunDetailView: View {
                     if let execution = run.developerExecution {
                         DeveloperExecutionSummary(execution: execution)
                     }
-                    RunReportSummary(run: run, editCase: caseID.map { id in { openCase(id) } })
+                    RunReportSummary(presentation: presentation, editCase: caseID.map { id in { openCase(id) } })
                     WorkspaceFlowLayout(spacing: 16, lineSpacing: 8) {
                         Button("Review and release", systemImage: "checkmark.seal") {
                             proxy.scrollTo("release", anchor: .top)
@@ -171,15 +197,15 @@ struct RunDetailView: View {
                         Button("Inspect trace", systemImage: "point.3.connected.trianglepath.dotted") { selectedPage = .workflow }
                         Button("Compare performance", systemImage: "chart.xyaxis.line") { selectedPage = .performance }
                     }.buttonStyle(.borderless).foregroundStyle(Color.accentColor)
-                    ResultsSection(run: run, selectedResultID: $selectedSampleID)
-                        .id(run.id)
+                    ResultsSection(run: run, store: store, check: check, corrections: corrections, selectedResultID: $selectedSampleID)
+                        .id(corrections.scope)
                     RunConfigurationSection(run: run)
                         .padding(.top, 6)
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Review and release")
                             .font(.headline)
                             .accessibilityAddTraits(.isHeader)
-                        RunWorkflowPanel(store: store, run: run)
+                        RunWorkflowPanel(store: store, run: run, corrections: corrections)
                     }
                     .accessibilityIdentifier("Run review and release section")
                     .id("release")
@@ -214,9 +240,14 @@ struct RunDetailView: View {
     }
 
     /// Approves the assessment selected for this run as its baseline.
-    private func approveAsBaseline() {
+    private func approveAsBaseline(_ reviewed: RunCorrections) {
+        guard store.selection == .run(reviewed.scope.runID),
+              let current = store.run(with: reviewed.scope.runID), review(for: current) == reviewed else {
+            store.notice = "The run or its review changed. Check it again before approving."
+            return
+        }
         do {
-            try store.approveBaseline(runID: run.id, assessmentID: selectedAssessmentID)
+            try store.approveBaseline(runID: reviewed.scope.runID, assessmentID: reviewed.scope.assessmentID)
         } catch {
             store.notice = error.localizedDescription
         }
@@ -247,7 +278,7 @@ private struct RunOverviewHeader: View {
             }
             WorkspaceFlowLayout(spacing: 16, lineSpacing: 6) {
                 WorkspaceMetaLabel(run.suiteVersion, symbol: "tag")
-                WorkspaceMetaLabel(run.scoringMode.title, symbol: "checkmark.seal")
+                WorkspaceMetaLabel(run.reportScoringMode.title, symbol: "checkmark.seal")
                 WorkspaceMetaLabel(run.execution?.modelDisplayName ?? run.environment.model, symbol: "cpu")
                 WorkspaceMetaLabel(scorerSummary, symbol: "person.badge.shield.checkmark")
                 WorkspaceMetaLabel(
@@ -262,14 +293,14 @@ private struct RunOverviewHeader: View {
     }
 
     private var scorerSummary: String {
-        let names = Set(run.effectiveResults.map { $0.scorerSummary(scoringMode: run.scoringMode) })
+        let names = Set(run.effectiveResults.map { $0.scorerSummary(scoringMode: run.reportScoringMode) })
         if names.count == 1, let name = names.first {
-            return run.scoringMode == .modelJudge ? "Judged by \(name)" : "Scored by \(name)"
+            return run.reportScoringMode == .modelJudge ? "Judged by \(name)" : "Scored by \(name)"
         }
         if names.count > 1 {
-            return run.scoringMode == .modelJudge ? "Judged by multiple models" : "Scored by multiple scorers"
+            return run.reportScoringMode == .modelJudge ? "Judged by multiple models" : "Scored by multiple scorers"
         }
-        return run.scoringMode == .modelJudge ? "AI rubric" : run.scoringMode.title
+        return run.reportScoringMode == .modelJudge ? "AI rubric" : run.reportScoringMode.title
     }
 }
 
@@ -410,6 +441,9 @@ private struct RunConfigurationSection: View {
 
 private struct ResultsSection: View {
     let run: EvaluationRun
+    let store: EvaluationStore
+    let check: PromptCheck
+    let corrections: RunCorrections
     @State private var filter = ResultFilter.all
     @State private var searchText = ""
     @Binding var selectedResultID: UUID?
@@ -418,7 +452,7 @@ private struct ResultsSection: View {
     private var results: [EvaluationSampleResult] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return run.effectiveResults.filter { result in
-            filter.includes(result)
+            filter.includes(result, corrections: corrections)
                 && (query.isEmpty
                     || result.caseName.localizedCaseInsensitiveContains(query)
                     || result.prompt.localizedCaseInsensitiveContains(query)
@@ -426,7 +460,7 @@ private struct ResultsSection: View {
                     || result.reasoningText?.localizedCaseInsensitiveContains(query) == true
                     || result.judgeReasoningText?.localizedCaseInsensitiveContains(query) == true
                     || result.errorMessage?.localizedCaseInsensitiveContains(query) == true
-                    || result.scorerSummary(scoringMode: run.scoringMode).localizedCaseInsensitiveContains(query))
+                    || result.scorerSummary(scoringMode: run.reportScoringMode).localizedCaseInsensitiveContains(query))
         }
     }
 
@@ -439,19 +473,42 @@ private struct ResultsSection: View {
         return results.first(where: { $0.id == selectedResultID }) ?? results.first
     }
 
+    /// Build the selected reply's correction view only for an eligible saved response.
+    private func judgment(for result: EvaluationSampleResult) -> ReplyJudgmentView? {
+        guard let target = JudgmentTarget.savedReply(in: run, id: result.id, store: store) else { return nil }
+        return ReplyJudgmentView(store: store, target: target)
+    }
+
+    /// Carry a supported historical failure to the window's existing temporary check.
+    private func recheck(for result: EvaluationSampleResult) -> RecheckPromptButton? {
+        guard run.suiteID == store.selectedSuiteID, run.projectID == store.selectedProjectID,
+              store.runs.contains(where: { $0.id == run.id }),
+              let source = SavedPromptCheck(run: run, sampleID: result.id) else { return nil }
+        return RecheckPromptButton(source: source, store: store, check: check, selected: $selectedResultID)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) {
                     resultsHeading
                     Spacer(minLength: 0)
-                    resultControls
+                    if !run.results.isEmpty {
+                        resultPicker.pickerStyle(.segmented).fixedSize()
+                        resultSearch
+                    }
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    resultsHeading
                     HStack(spacing: 12) {
-                        resultControls
+                        resultsHeading
                         Spacer(minLength: 0)
+                        if !run.results.isEmpty { resultSearch }
+                    }
+                    if !run.results.isEmpty {
+                        ViewThatFits(in: .horizontal) {
+                            resultPicker.pickerStyle(.segmented).fixedSize()
+                            resultPicker.pickerStyle(.menu)
+                        }
                     }
                 }
             }
@@ -475,10 +532,16 @@ private struct ResultsSection: View {
                 )
                 .frame(maxWidth: .infinity, minHeight: 220)
             } else {
-                Table(results, selection: $selectedResultID) {
+                Table(results, selection: Binding(
+                    get: { selectedResultID },
+                    set: { selectedResultID = $0 ?? results.first?.id }
+                )) {
                     TableColumn("Case") { result in
-                        Text(result.caseName)
+                        Text(run.repetitions > 1 && !showsExtraColumns
+                             ? "Reply \(result.repetition) · \(result.caseName)" : result.caseName)
                             .font(.system(size: 12, weight: .medium))
+                            .lineLimit(1)
+                            .help(result.caseName)
                     }
                     .width(min: 160, ideal: 210)
                     TableColumn("Outcome") { result in
@@ -487,9 +550,9 @@ private struct ResultsSection: View {
                     .width(min: 90, ideal: 110)
                     if showsExtraColumns {
                         TableColumn("Scorer") { result in
-                            Text(result.scorerSummary(scoringMode: run.scoringMode))
+                            Text(result.scorerSummary(scoringMode: run.reportScoringMode))
                                 .lineLimit(1)
-                                .help(result.scorerSummary(scoringMode: run.scoringMode))
+                                .help(result.scorerSummary(scoringMode: run.reportScoringMode))
                         }
                         .width(min: 140, ideal: 160)
                     }
@@ -531,10 +594,13 @@ private struct ResultsSection: View {
                     Divider()
                     EvaluationResultDetail(
                         result: selectedResult,
-                        scoringMode: run.scoringMode,
+                        scoringMode: run.reportScoringMode,
                         repetitions: run.repetitions,
                         subjectModelName: run.execution?.modelDisplayName ?? run.environment.model,
-                        modelConfiguration: run.execution?.configuration
+                        modelConfiguration: run.execution?.configuration ?? run.suiteDefinition?.modelConfiguration,
+                        instructions: run.instructions,
+                        judgment: judgment(for: selectedResult),
+                        recheck: recheck(for: selectedResult)
                     )
                     .id(selectedResult.id)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -548,6 +614,9 @@ private struct ResultsSection: View {
         }
         .onChange(of: results.map(\.id)) { _, _ in
             repairEditorSelection(selectedResultID, ids: results.map(\.id)) { selectedResultID = $0 }
+        }
+        .onChange(of: corrections.byReply.isEmpty) { _, empty in
+            if empty, filter == .corrected { clearFilters() }
         }
     }
 
@@ -566,32 +635,31 @@ private struct ResultsSection: View {
         .fixedSize()
     }
 
-    @ViewBuilder
-    private var resultControls: some View {
-        if !run.results.isEmpty {
-            Picker("Result filter", selection: $filter) {
-                ForEach(ResultFilter.allCases) { filter in Text(filter.title).tag(filter) }
-            }
-            .labelsHidden().pickerStyle(.segmented).fixedSize()
-
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.tertiary)
-                TextField("Search results", text: $searchText)
-                    .textFieldStyle(.plain)
-                    .accessibilityLabel("Search case, prompt, or response")
-                    .accessibilityIdentifier("Search results")
-                if isFiltering {
-                    Button("Clear filters", systemImage: "xmark.circle.fill") { clearFilters() }
-                        .labelStyle(.iconOnly).buttonStyle(.plain)
-                        .foregroundStyle(.tertiary)
-                        .accessibilityIdentifier("Clear result filters")
-                }
-            }
-            .font(.callout)
-            .padding(.horizontal, 9).padding(.vertical, 6)
-            .frame(width: 210)
-            .workspaceInset(radius: 7)
+    private var resultPicker: some View {
+        Picker("Result filter", selection: $filter) {
+            ForEach(ResultFilter.available(for: corrections)) { filter in Text(filter.title).tag(filter) }
         }
+        .labelsHidden()
+    }
+
+    private var resultSearch: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.tertiary)
+            TextField("Search results", text: $searchText)
+                .textFieldStyle(.plain)
+                .accessibilityLabel("Search case, prompt, or response")
+                .accessibilityIdentifier("Search results")
+            if isFiltering {
+                Button("Clear filters", systemImage: "xmark.circle.fill") { clearFilters() }
+                    .labelStyle(.iconOnly).buttonStyle(.plain)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityIdentifier("Clear result filters")
+            }
+        }
+        .font(.callout)
+        .padding(.horizontal, 9).padding(.vertical, 6)
+        .frame(minWidth: 128, idealWidth: 210, maxWidth: 210)
+        .workspaceInset(radius: 7)
     }
 
     /// Restores the all-results filter and clears the search query.
@@ -649,6 +717,9 @@ struct EvaluationResultDetail: View {
     let repetitions: Int
     let subjectModelName: String
     let modelConfiguration: EvaluationModelConfiguration?
+    var instructions: String = ""
+    var judgment: ReplyJudgmentView? = nil
+    var recheck: RecheckPromptButton? = nil
     @State private var hasCopiedResponse = false
 
     var body: some View {
@@ -656,19 +727,12 @@ struct EvaluationResultDetail: View {
             ResultCardHeader(
                 result: result,
                 repetitions: repetitions,
+                subjectModelName: subjectModelName,
                 scorerSummary: result.scorerSummary(scoringMode: scoringMode),
                 judgedByModel: scoringMode == .modelJudge && result.judgeIdentity?.requestedModelID != "none"
             )
 
             Divider()
-
-            LabeledText(label: "Generated by", text: subjectModelName)
-            LabeledText(
-                label: scoringMode == .modelJudge && result.judgeIdentity?.requestedModelID != "none"
-                    ? "Judged by"
-                    : "Scored by",
-                text: result.scorerSummary(scoringMode: scoringMode)
-            )
 
             if let errorMessage = result.errorMessage {
                 ErrorBanner(
@@ -681,6 +745,9 @@ struct EvaluationResultDetail: View {
                 RefusalExplanationView(trace: refusal)
             }
 
+            PromptToolAction(.recorded(result.prompt, effective: result.effectivePrompt, instructions: instructions,
+                                       scoring: scoringMode, expected: result.expected,
+                                       earlier: result.featureTrace?.conversation?.finalToolSetup ?? [], model: modelConfiguration))
             LabeledText(label: "Prompt", text: result.prompt)
 
             if let effectivePrompt = result.effectivePrompt, effectivePrompt != result.prompt {
@@ -705,7 +772,11 @@ struct EvaluationResultDetail: View {
                 )
             }
 
-            if let rationale = result.rationale {
+            if let judgment {
+                judgment
+            } else if let recheck {
+                recheck
+            } else if let rationale = result.rationale {
                 LabeledText(
                     label: "Scoring rationale",
                     text: rationale
@@ -749,7 +820,8 @@ struct EvaluationResultDetail: View {
                 if let assertions = result.fieldAssertionResults, !assertions.isEmpty {
                     FieldAssertionEvidenceSection(results: assertions)
                 }
-                if let trace = result.featureTrace { FeatureTraceSection(trace: trace) }
+                if let trace = result.featureTrace { FeatureTraceSection(trace: trace, instructions: instructions,
+                    model: modelConfiguration, scoring: scoringMode, expected: result.expected) }
                 if let transcript = result.featureTrace?.transcript {
                     TranscriptFeedbackSection(
                         trace: transcript,
@@ -792,6 +864,7 @@ private struct ReasoningTraceSection: View {
 struct ResultCardHeader: View {
     let result: EvaluationSampleResult
     let repetitions: Int
+    let subjectModelName: String
     let scorerSummary: String
     let judgedByModel: Bool
 
@@ -807,6 +880,12 @@ struct ResultCardHeader: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
+                Text("Generated by \(subjectModelName)")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(subjectModelName)
                 Text(judgedByModel ? "Judged by \(scorerSummary)" : "Scored by \(scorerSummary)")
                     .font(.callout)
                     .foregroundStyle(.secondary)

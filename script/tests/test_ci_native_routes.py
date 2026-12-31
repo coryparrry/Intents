@@ -12,14 +12,33 @@ from ci_native_routes import APP, TESTS, UI_TESTS, TARGET, select_native_tests
 
 class NativeRoutingTests(unittest.TestCase):
 
+    def test_judgment_editor_keeps_storage_and_reassessment_coverage(self):
+        """Replaying or correcting a sample depends on both its original judgment and suite state."""
+        for source in ("Views/JudgmentCorrectionView.swift", "Models/JudgmentTarget.swift"):
+            tests = select_native_tests([APP + source], True, ROOT)
+            self.assertIn(TARGET + "/JudgmentCorrectionPersistenceTests", tests)
+            self.assertIn(TARGET + "/JudgeExampleEnrollmentTests", tests)
+            self.assertIn(TARGET + "/EvaluationReviewWorkflowTests", tests)
+            self.assertIn(TARGET + "/EvaluationReassessmentIntegrityTests", tests)
+            self.assertIn(TARGET + "/EvaluationDevelopmentWorkflowTests", tests)
+
 
     def test_comparison_resources_and_editor_retain_playground_tests(self):
         """Changes to shared recipes, views and stores exercise the native bridge too."""
         for source in ("PromptBench/Recipes/bench-routing.json", "Views/BenchEditor.swift", "Stores/PlaygroundSession.swift",
                        "Views/MacCheckSheet.swift", "Stores/MacCheckSession.swift",
+                       "Stores/PromptToolWorkflow.swift", "Views/PromptToolAction.swift",
+                       "Stores/PromptTools.swift", "Services/PromptToolRunner.swift", "Services/LivePromptTools.swift",
+                       "Services/PromptToolNetwork.swift", "Views/PromptToolsView.swift",
+                       "Stores/PromptCheck.swift", "Views/PromptCheckView.swift",
+                       "Models/SavedPromptCheck.swift", "Views/RecheckPromptButton.swift",
                        "Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift",
                        "Views/InputDebuggerView.swift", "Views/DebuggerEditor.swift", "Views/DebuggerResults.swift", "Stores/DebuggerSession.swift"):
             tests = select_native_tests([APP + source], True, ROOT)
+            self.assertIn(TARGET + "/PromptCheckTests", tests)
+            self.assertIn(TARGET + "/PromptToolsTests", tests)
+            self.assertIn(TARGET + "/PromptToolWorkflowTests", tests)
+            self.assertIn(TARGET + "/SavedPromptCheckTests", tests)
             self.assertIn(TARGET + "/BenchSessionTests", tests)
             self.assertIn(TARGET + "/DebuggerSessionTests", tests)
             self.assertIn(TARGET + "/TutorialTests", tests)

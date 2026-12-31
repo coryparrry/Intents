@@ -57,30 +57,32 @@ extension EvaluationStore {
     }
 
     /// Adds a current human pass/fail review as a judge-check example for its selected AI rubric assessment.
-    /// Requires current prompt/scoring/evidence integrity, replaces any example for that sample, and assigns the partition to every example of its case.
+    /// Requires current evidence, preserves retained examples and assigns the partition to every example of its case.
     func addReviewToJudgeChecks(reviewID: UUID, partition: EvaluationJudgeCheckPartition) throws {
         guard let annotation = suiteLocalState.review.annotations.first(where: { $0.id == reviewID }),
               let status = annotation.verdict.resultStatus else { throw EvaluationReviewError.invalid("A judge check needs a human pass or fail.") }
         let sample = try reviewSample(runID: annotation.runID, sampleID: annotation.sampleID)
-        guard EvaluationReviewWorkflow.isCurrent(annotation, sample: sample), sample.sample.hasCompleteSubjectEvidenceForJudging,
+        guard EvaluationReviewWorkflow.isCurrent(annotation, sample: sample),
               let assessment = sample.run.selectedAssessment,
-              assessment.promptVersion == EvaluationRunner.judgePromptVersion,
               let contract = assessment.scoringContract,
-              contract.scoringMode == .modelJudge,
-              assessment.subjectEvidenceDigest == sample.run.subjectEvidence?.digest,
-              sample.run.subjectEvidence?.hasValidDigest == true else {
+              let target = JudgmentTarget.choices(in: sample.run, projectID: selectedProjectID)
+                  .first(where: { $0.id == annotation.sampleID }),
+              target.collectionIssue(for: status) == nil else {
             throw EvaluationReviewError.invalid("Choose a current AI rubric assessment in the run report before adding this judge check.")
         }
         try EvaluationReviewWorkflow.validateJudgeAssessment(assessment, run: sample.run)
         try validateReviewImageEvidence(sample.run)
-        var state = suiteLocalState
-        state.reviewedJudgeExamples.removeAll { $0.sourceRunID == annotation.runID && $0.sampleID == annotation.sampleID }
-        state.reviewedJudgeExamples.append(.init(
+        let example = EvaluationReviewedJudgeExample(
             partition: partition, reviewSource: .init(reviewID: annotation.id, runID: annotation.runID,
                 sampleID: annotation.sampleID, sourceDigest: annotation.sourceDigest), id: UUID(), sourceRunID: annotation.runID, sourceAssessmentID: assessment.id,
             sampleID: annotation.sampleID, expectedStatus: status, reason: annotation.note, createdAt: Date(),
             scoringContract: contract, subjectEvidenceDigest: sample.run.subjectEvidence?.digest
-        ))
+        )
+        var state = suiteLocalState
+        let retained = RetainedJudgeExamples(key: example.sourceKey, in: state)
+        if try retained.needsEnrollment(of: example) {
+            state.reviewedJudgeExamples.append(example)
+        }
         try EvaluationReviewJudgePartitions.assign(partition, caseID: sample.sample.caseID, state: &state, runs: runs)
         try commitReviewLocalState(state)
     }

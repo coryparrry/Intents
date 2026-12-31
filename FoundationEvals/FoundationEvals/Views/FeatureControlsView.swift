@@ -34,6 +34,16 @@ struct FeatureControlsView: View {
             showsHeader: showsSectionHeader
         ) {
             VStack(alignment: .leading, spacing: 16) {
+                if selectedPage == .tools {
+                    PromptToolAction(.editor(store), features: $store.draftSuite.features)
+                }
+                if selectedPage == .profile,
+                   !store.draftSuite.features.profile.afterToolInstructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    PromptToolAction(.editor(store, candidate: [store.draftSuite.instructions,
+                        store.draftSuite.features.profile.afterToolInstructions].filter { !$0.isEmpty }.joined(separator: "\n\n")))
+                    Text("Compare shared instructions with the after-tool instructions included from the start. This preview skips the profile transition.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 FeaturePageContent(
                     selectedPage: selectedPage,
                     configuration: $store.draftSuite.features,
