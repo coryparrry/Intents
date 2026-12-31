@@ -174,6 +174,41 @@ struct EvaluationDocumentJudgeIsolationTests {
         #expect(outcome.score == (repaired ? 4 : nil))
     }
 
+    /// A rejected pass followed by a failing grade is conflicting evidence, not a verified failure.
+    @Test func conflictingQuoteRepairStaysUnscored() async throws {
+        var suite = DocumentTestFixture.suite()
+        suite.cases[0].criteriaOverride = ["States that members cannot export."]
+        let value = suite.cases[0]
+        let model = DocumentJudgeFixtureModel(executorConfiguration: .init(id: UUID(), failSecond: false,
+            rationale: "“Members cannot export a workspace.”", secondScore: 2, secondRationale: "Missing permission."))
+        let outcome = await EvaluationRunner().score(response: "Owners can export a workspace. Members cannot.",
+            evaluationCase: value, effectivePrompt: value.prompt + DocumentTestFixture.passage.text, suite: suite,
+            runID: UUID(), images: [], model: model, contextSize: 32_768, modelName: "Fixture",
+            externalJudge: nil, toolEvidence: nil, tokenCounter: DocumentJudgeFixtureTokenCounter())
+        let attempts = try #require(outcome.trace?.attempts)
+        #expect(attempts.count == 2)
+        #expect(attempts.allSatisfy { $0.rawResponse != nil && $0.usage != nil })
+        #expect(outcome.score == nil && outcome.status == .unscored)
+        #expect(outcome.trace?.validationError?.contains("disagree") == true)
+    }
+
+    /// A malformed first assessment uses the same correction allowance as an unsupported quotation.
+    @Test func invalidAssessmentAndQuoteShareCorrectionBudget() async throws {
+        var suite = DocumentTestFixture.suite()
+        suite.cases[0].criteriaOverride = ["States that members cannot export."]
+        let value = suite.cases[0]
+        let model = DocumentJudgeFixtureModel(executorConfiguration: .init(id: UUID(), failSecond: false,
+            rationale: "   ", secondScore: 4, secondRationale: "“Members cannot export.”"))
+        let outcome = await EvaluationRunner().score(response: "Only owners may export.", evaluationCase: value,
+            effectivePrompt: value.prompt + DocumentTestFixture.passage.text, suite: suite, runID: UUID(),
+            images: [], model: model, contextSize: 32_768, modelName: "Fixture", externalJudge: nil,
+            toolEvidence: nil, tokenCounter: DocumentJudgeFixtureTokenCounter())
+        let attempts = try #require(outcome.trace?.attempts)
+        #expect(attempts.count == 2)
+        #expect(attempts.allSatisfy { $0.validationError != nil })
+        #expect(outcome.status == .unscored && outcome.errorCategory == "documentEvidence")
+    }
+
     /// Combine local literal checks with semantic scoring without replacing the retained external verdict.
     @Test func mixedLiteralAndSemanticChecksKeepTheSingleRawVerdict() async throws {
         var suite = DocumentTestFixture.suite()
