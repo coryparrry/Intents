@@ -170,7 +170,10 @@ final class EvaluationReviewUITests: XCTestCase {
         sheet.buttons["Create batch"].click()
         XCTAssertTrue(sheet.staticTexts["Batch creation error"].waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertEqual(name.value as? String, oversized)
+        let form = sheet.scrollViews.firstMatch
+        XCTAssertTrue(form.frame.contains(advanced.frame) && advanced.isHittable)
         advanced.click()
+        XCTAssertTrue(timeout.waitForExistence(timeout: 3))
         XCTAssertEqual(timeout.value as? String, "90")
         advanced.click()
 
@@ -789,10 +792,13 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(secondReply.exists)
         XCTAssertTrue(app.staticTexts["Only the second reply."].waitForExistence(timeout: 5))
         app.buttons["Approve as baseline"].click()
+        let confirmation = app.sheets.firstMatch
+        XCTAssertTrue(confirmation.buttons["Use as baseline"].waitForExistence(timeout: 5))
         let message = "Release checks still use the automated scores."
         let warningText = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", message, message))
         XCTAssertTrue(warningText.firstMatch.waitForExistence(timeout: 5))
         app.buttons["Cancel"].firstMatch.click()
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: 5))
     }
 
     /// The Tools menu remains available before and after the first saved run.
