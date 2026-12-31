@@ -1,0 +1,9 @@
+# Review controls plan
+
+Pin [intent](intent.md), [spec](spec.md) and this plan together against a184d0d357641f1d336cc060ed575810723fbcb4. Job 163983143463 at 90121b39e checkpoints both failing tests. ProductionWorkspaceSheets.swift places the error outside the grouped form. Snapshot F639DCB7 shows the collapsed disclosure at y=788…804, below the viewport ending at 781, with the error visible. The timeout field lookup failed. RunDetailView.swift presents a warning with Cancel and Use as baseline. Snapshot 48FB6A7A has matching buttons in both a sheet and the Touch Bar. The global lookup selected the latter and XCTest rejected the click.
+
+1. Record both failures and checkpoint stronger assertions in FoundationEvals/FoundationEvalsUITests/EvaluationReviewUITests.swift. Replay the counterexamples from the diagnostic trees. Do not run local UI automation.
+2. Reuse the bounded reveal logic with an explicit batch scroll view for the clipped disclosure, keeping the suite editor default unchanged. Verify the timeout field appears before reading it after rejection. Confine warning and cancellation to the baseline sheet and check it closes. Retain coverage of both scenarios without adding retries of destructive actions. Revert test-only edits if needed.
+3. Recheck the two recorded targeting failures, build the UI tests, verify aggregate route, documentation, proposed metadata, whitespace and unchanged evidence. Record separate adversarial review of the stable diff. Push only the authorized branch and run hosted CI. Verify both methods by name, Siri recovery and remaining jobs at the pushed revision. Distinguish hosted results from release qualification.
+
+Repeated offscreen targets in these two jobs suggest a small future addition to the UI testing guidance. Require checking the owning scroll viewport before clicking controls after layout changes.
