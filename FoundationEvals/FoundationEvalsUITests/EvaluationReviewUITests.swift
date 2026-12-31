@@ -171,6 +171,7 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertTrue(sheet.staticTexts["Batch creation error"].waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertEqual(name.value as? String, oversized)
         let form = sheet.scrollViews.firstMatch
+        reveal(advanced, in: app, scrollView: form)
         XCTAssertTrue(form.frame.contains(advanced.frame) && advanced.isHittable)
         advanced.click()
         XCTAssertTrue(timeout.waitForExistence(timeout: 3))
@@ -795,9 +796,9 @@ final class EvaluationReviewUITests: XCTestCase {
         let confirmation = app.sheets.firstMatch
         XCTAssertTrue(confirmation.buttons["Use as baseline"].waitForExistence(timeout: 5))
         let message = "Release checks still use the automated scores."
-        let warningText = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", message, message))
+        let warningText = confirmation.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", message, message))
         XCTAssertTrue(warningText.firstMatch.waitForExistence(timeout: 5))
-        app.buttons["Cancel"].firstMatch.click()
+        confirmation.buttons["Cancel"].click()
         XCTAssertTrue(confirmation.waitForNonExistence(timeout: 5))
     }
 
@@ -1032,23 +1033,23 @@ final class EvaluationReviewUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH %@", title)).firstMatch
     }
 
-    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+    /// Scrolls the suite editor or the supplied batch form until the control is visible and hittable.
+    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication, scrollView: XCUIElement? = nil) {
         XCTAssertTrue(element.waitForExistence(timeout: 5), app.debugDescription)
-        let page = app.scrollViews["Suite editor scroll"]
+        let page = scrollView ?? app.scrollViews["Suite editor scroll"]
         XCTAssertTrue(page.exists)
+        // Avoid nested controls in the editor and the vertical scrollbar on the batch form.
+        let padding = CGVector(dx: scrollView == nil ? 0.98 : 0.03, dy: 0.5)
         let initialFrame = element.frame
         for _ in 0..<16 {
             let viewport = page.frame.intersection(app.windows.firstMatch.frame).insetBy(dx: 0, dy: 12)
             let target = element.frame
             if element.isHittable && viewport.contains(target) { return }
             let delta: CGFloat = target.minY < viewport.minY ? 180 : -180
-            // The page center overlaps nested sample-list and text-editor scroll views.
-            // Send the wheel through its outer padding so only the page receives it.
-            page.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
-                .scroll(byDeltaX: 0, deltaY: delta)
+            page.coordinate(withNormalizedOffset: padding).scroll(byDeltaX: 0, deltaY: delta)
         }
         XCTAssertTrue(element.isHittable && page.frame.intersection(app.windows.firstMatch.frame).contains(element.frame),
-                      "The review control must be visible inside the outer editor scroll view: \(element); initial: \(initialFrame), final: \(element.frame), page: \(page.frame)")
+                      "The review control must be visible inside its scroll view: \(element); initial: \(initialFrame), final: \(element.frame), page: \(page.frame)")
     }
 
     /// Prepares an isolated review workspace with automatic update checks off.

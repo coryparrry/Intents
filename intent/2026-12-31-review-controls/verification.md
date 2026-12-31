@@ -29,3 +29,21 @@ print('reveals before click', 'reveal(advanced,' in click,'sheet-only cancel','c
 assert 'reveal(advanced,' in click and 'confirmation.buttons["Cancel"]' in cancel and 'app.buttons["Cancel"]' not in cancel
 PY
 ```
+
+After the repair both targeting checks passed on the recorded trees. The existing bounded reveal helper defaults to the same suite editor geometry. The explicit sheet wheel target x≈541 sits inside x=524…1076 to the left of the control group and scrollbar. The warning and both actions now resolve in the sheet. No app behavior changed.
+
+The UI build-for-testing command in [Siri verification](../2026-12-31-siri-recovery/verification.md) passed again. No local interaction. The following passed with 68 routing tests, 789/789 changed and 3,189/3,189 production functions documented.
+
+```sh
+python3 -m unittest script.tests.test_ci_routes
+set -e
+python3 script/changed_function_docs.py --base 5cdc34742
+python3 script/docstring_coverage.py --minimum 81
+git diff --check "$(git merge-base origin/main HEAD)" HEAD --
+git diff --cached --check
+git diff --check
+```
+
+Fetched origin/main at 5cdc347422fa59453bcf1635b3a7669d96813713 and origin/codex/overview-tools at 90121b39e1c05f0c69031ca19b203428c7052ff7. The full committed, staged, unstaged and untracked union via script.ci_routes.coverage is byte-identical to [the recorded route](../2026-12-31-release-stability/coverage.json). The proposed local PR draft with title `feat(workspace): test prompts with tools and review failures` passed script.release_notes.validate_pull_request with 33 entries. It discloses the maintainer's UI exception. No PR requested.
+
+Reuse the [first push](../2026-12-31-release-stability/verification.md) native, macOS script, Swift, production, consumer, plugin and optimized build results and [Siri rerun](../2026-12-31-siri-recovery/verification.md) Python, script and website checks. Only two existing UI test files and the change records differ since the first push. All other test inputs, implementation, dependencies, workflows, build settings and environment remain unchanged. Hosted UI execution is pending under the maintainer's exception.
