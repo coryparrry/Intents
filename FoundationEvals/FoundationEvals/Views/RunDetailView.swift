@@ -151,7 +151,8 @@ struct RunDetailView: View {
             Button("Cancel", role: .cancel) {}
             Button("Use as baseline") { approveAsBaseline(reviewed) }
         } message: { reviewed in
-            Text(reviewed.decisionMessage("\(run.suiteName) · \(run.startedAt.formatted()) · \(run.passedCount) of \(run.scoredCount) scored responses passed. This replaces the current reference for release checks. Approval alone does not mean the release checks passed."))
+            let report = RunReportPresentation(run: run, corrections: reviewed)
+            Text(report.decisionMessage("\(run.suiteName) · \(run.startedAt.formatted()) · \(run.passedCount) of \(run.scoredCount) scored responses passed. This replaces the current reference for release checks. Approval alone does not mean the release checks passed."))
         }
         .fileExporter(
             isPresented: $isExporting,

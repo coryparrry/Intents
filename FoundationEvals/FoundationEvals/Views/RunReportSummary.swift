@@ -4,6 +4,17 @@ struct RunReportPresentation {
     let run: EvaluationRun
     var corrections: RunCorrections? = nil
 
+    private var rubricAdvice: String? {
+        guard run.reportScoringMode == .modelJudge else { return nil }
+        return "AI rubric scores are advisory. Check each requirement against the reply for missing or incorrect details."
+    }
+
+    /// Keep rubric limitations and human disputes visible when acting on the displayed assessment.
+    func decisionMessage(_ original: String) -> String {
+        let guidance = rubricAdvice.map { "\($0)\n\n\(original)" } ?? original
+        return corrections?.decisionMessage(guidance) ?? guidance
+    }
+
     var attentionCount: Int {
         run.effectiveResults.count {
             $0.status == .error || $0.status == .unscored
@@ -21,6 +32,7 @@ struct RunReportPresentation {
             return run.results.count == 1 ? "The response failed its check" : "Some responses failed their checks"
         }
         if attentionCount > 0 { return "Some responses need attention" }
+        if rubricAdvice != nil { return "All responses passed the AI rubric" }
         return "All responses passed their checks"
     }
 
@@ -30,14 +42,14 @@ struct RunReportPresentation {
             if (run.cancelled || run.results.count < run.plannedResultCount), let dispute = corrections.disputeHeadline {
                 return "\(dispute). \(instruction)"
             }
-            return instruction
+            return rubricAdvice.map { "\(instruction) \($0)" } ?? instruction
         }
         if run.cancelled || run.results.count < run.plannedResultCount || run.results.isEmpty {
             return "Review any collected responses below, then start a new run to complete the check."
         }
         if run.failedCount > 0 { return "Select a failed response below to see what did not match." }
         if attentionCount > 0 { return "Select a response with an issue below to see what needs attention." }
-        return "Select a response below to read it and see why it passed."
+        return rubricAdvice ?? "Select a response below to read it and see why it passed."
     }
 
     /// Returns one completed response whose verdict is explained by its text check alone.

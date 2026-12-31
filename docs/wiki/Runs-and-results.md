@@ -29,6 +29,8 @@ Select a response in **Report** and choose **Inspect trace** to follow that same
 
 **Report** shows counts, saved responses, scores, explanations, analysis, and the run's settings. Select **All**, **Passed**, **Failed**, or **Issues** to filter samples. Read the response and tool output before you rely on a score.
 
+**AI rubric scores are advisory.** A judge can pass an answer that omits a requirement. Compare the reply with each requirement before approving a baseline or relying on a release report. The reminder follows the selected assessment, including after reassessment. The release policy still uses the automated scores.
+
 Select **Export Run as JSON** in the toolbar to save a copy of the run. If a span has a transcript export, that export contains the complete saved transcript. The preview in the app can be shorter. Review prompts, references, responses, tool arguments, and outputs before you share an export.
 
 ## Work from one failed reply

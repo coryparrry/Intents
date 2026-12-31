@@ -91,8 +91,9 @@ struct RunWorkflowPanel: View {
 
                 if releaseReportRunID == run.id {
                     let report = store.releaseCheckReport(runID: run.id)
+                    let presentation = RunReportPresentation(run: run, corrections: corrections)
                     WorkspaceNotice(report.outcome == .passed && corrections.disputedPasses == 0 ? .success : .warning,
-                                    title: report.summary, message: corrections.decisionMessage(releaseGuidance(report.outcome)))
+                                    title: report.summary, message: presentation.decisionMessage(releaseGuidance(report.outcome)))
                     Text(EvaluationReleaseCheckEvaluator.markdown(report))
                         .font(.caption.monospaced())
                         .textSelection(.enabled)

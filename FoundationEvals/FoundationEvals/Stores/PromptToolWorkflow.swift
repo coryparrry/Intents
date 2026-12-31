@@ -3,6 +3,7 @@ import Observation
 
 /// Freeze just the text and generation settings. A tool run has no link back to the originating report.
 struct ToolPrompt: Sendable, Equatable {
+    static let requestLimit = 500
     var title: String
     var input: PromptCheckInput
     var earlier: [String]
@@ -27,6 +28,9 @@ struct ToolPrompt: Sendable, Equatable {
 
     /// A conversation uses the same session and one shared call budget across all turns.
     func issue(_ settings: PromptToolSettings) -> String? {
+        guard earlier.count < Self.requestLimit else {
+            return "Reduce the conversation to \(Self.requestLimit) requests including setup turns."
+        }
         if let problem = settings.issue(input) { return problem }
         for text in earlier {
             if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Fill in every earlier prompt." }
@@ -155,7 +159,9 @@ enum PromptToolSource: Sendable {
             }
         } catch { return error.localizedDescription }
         guard maximumRequests > 0 else { return "Add a prompt." }
-        if maximumRequests > 500 { return "Select an individual prompt or reduce the run to 500 requests." }
+        if maximumRequests > ToolPrompt.requestLimit {
+            return "Select an individual prompt or reduce the run to \(ToolPrompt.requestLimit) requests."
+        }
         return prompts.lazy.compactMap { $0.issue(settings) }.first
     }
 }
@@ -189,7 +195,9 @@ extension PromptToolSettings {
     struct Row: Identifiable {
         let id = UUID()
         var prompt: ToolPrompt
-        let result: PromptToolResult
+        var result: PromptToolResult
+        var comparisonSide: BenchRecipe.Side?
+        var comparisonOutcome: BenchTrial.Outcome?
     }
 
     let source: PromptToolSource
@@ -275,20 +283,16 @@ extension PromptToolSettings {
                 for prompt in prompts { _ = try await performOne(prompt, runner, id, execute) }
                 message = nil
             case .compare(let recipe):
-                let report = try await BenchRunner.run(recipe, generate: generate) { [weak self] trial in
+                _ = try await BenchRunner.run(recipe, generate: generate) { [weak self] trial in
                     await self?.label(trial, id: id)
                 }
-                message = [BenchRecipe.Side.a, .b].map { side in
-                    let totals = report.summary(side)
-                    let checks = totals.review > 0 ? "\(totals.review) for review" : "\(totals.passed) passed · \(totals.failed) failed"
-                    return "\(side.rawValue) · \(checks) · \(totals.errors) errors"
-                }.joined(separator: "\n")
+                message = BenchRecipe.Side.allCases.map(comparisonSummary).joined(separator: "\n")
             case .debug(let draft):
                 let report = try await InputDebugger.run(draft.plan(), generate: generate) { _ in }
-                message = report.outcome.title
+                message = searchSummary(report.outcome.title, settings: runner.settings)
             case .mac(let pair):
                 let result = try await pair.run(generate: generate)
-                message = result.verdicts.map(\.title).joined(separator: " · ")
+                message = searchSummary(result.verdicts.map(\.title).joined(separator: " · "), settings: runner.settings)
             }
             if id == token { summary = message }
         } catch {
@@ -297,10 +301,32 @@ extension PromptToolSettings {
         return id == token ? rows.last?.result : nil
     }
 
-    /// A comparison trial is delivered immediately after its generation, including failed requests.
+    /// BenchRunner awaits this callback before starting the next generation. Combine both checks on that row.
     private func label(_ trial: BenchTrial, id: UUID) {
         guard token == id, !rows.isEmpty else { return }
-        rows[rows.count - 1].prompt.title = "\(trial.side.rawValue) · Example \(trial.example) · Attempt \(trial.repetition) · \(trial.outcome.rawValue)"
+        let index = rows.count - 1
+        let missedTool = rows[index].result.passed == false && trial.outcome != .error
+        let outcome: BenchTrial.Outcome = missedTool ? .failed : trial.outcome
+        rows[index].comparisonSide = trial.side
+        rows[index].comparisonOutcome = outcome
+        rows[index].result.passed = outcome == .review ? nil : outcome == .passed
+        rows[index].prompt.title = "\(trial.side.rawValue) · Example \(trial.example) · Attempt \(trial.repetition) · \(outcome.rawValue)"
+    }
+
+    /// Use the same combined verdict for the visible row and totals, including mixed review and missed calls.
+    private func comparisonSummary(_ side: BenchRecipe.Side) -> String {
+        let outcomes = rows.filter { $0.comparisonSide == side }.compactMap(\.comparisonOutcome)
+        let reviews = outcomes.count { $0 == .review }
+        let scored = reviews > 0 ? "\(reviews) for review" : "\(outcomes.count { $0 == .passed }) passed"
+        return "\(side.rawValue) · \(scored) · \(outcomes.count { $0 == .failed }) failed · \(outcomes.count { $0 == .error }) errors"
+    }
+
+    /// Preserve the debugger's answer-based search and show tool checks separately from generation errors.
+    private func searchSummary(_ answers: String, settings: PromptToolSettings) -> String {
+        guard settings.fixtures.required != nil else { return answers }
+        let replies = rows.filter { $0.result.error == nil && $0.result.reply != nil }
+        let misses = replies.count { $0.result.passed == false }
+        return "Answers · \(answers)\nRequired tool missed on \(misses) of \(replies.count) replies · \(rows.count - replies.count) errors"
     }
 
     /// Create a fresh session and call budget for each request, preserving turns within a conversation.

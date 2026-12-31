@@ -39,6 +39,27 @@ struct JudgmentCorrectionPersistenceTests {
         #expect(RunReportPresentation(run: run).headline.contains("cancelled"))
     }
 
+    /// The baseline and release prompts keep their original guidance alongside the current rubric limitation.
+    @Test(arguments: [ScoringMode.exactMatch, .modelJudge])
+    func rubricDecisionGuidance(_ mode: ScoringMode) throws {
+        let root = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = EvaluationStore(supportDirectory: root)
+        var (run, assessment) = makeFixture(store: store, promptVersion: EvaluationRunner.judgePromptVersion)
+        var suite = store.suite
+        suite.scoringMode = mode
+        assessment.scoringContract = try EvaluationScoringContract(suite: suite)
+        run.assessments = [assessment]
+        let notes = RunCorrections(run: run, projectID: store.selectedProjectID,
+                                   suiteID: run.suiteID, state: store.suiteLocalState)
+        let presentation = RunReportPresentation(run: run, corrections: notes)
+        for action in ["Use as baseline", "This run meets the configured checks."] {
+            let guidance = presentation.decisionMessage(action)
+            #expect(guidance.hasSuffix(action))
+            #expect(guidance.contains("advisory") == (mode == .modelJudge))
+        }
+    }
+
     /// Contradictory human scores must stay out of both local corrections and calibration examples.
     @Test func correctionScoresFollowRecordedThreshold() throws {
         let directory = temporaryDirectory()
