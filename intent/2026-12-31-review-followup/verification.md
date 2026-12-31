@@ -69,3 +69,25 @@ At 2026-12-31 13:48:50 UTC /root/linked_review independently held c4d448edd..bf1
 The first intermediate rebuild and an attempted focused run ran out of space. These yielded no valid results. After cleanup, the focused command above with route-red.xcresult reported 55 passes, four opt-in skips and one failing test. All three arguments to reviewCannotEnrollAlteredEvidence failed before the fix. Checkpoint f81d37770 retains the test. EvaluationStore.addReviewToJudgeChecks in Stores/EvaluationStore+Review.swift now selects the correct JudgmentTarget and shares collectionIssue with the correction route. It preserves the annotation, image checks, retained verdict handling and identical review re-enrollment. There is no change to saved formats or retrospective review of existing examples.
 
 The same build-for-testing command built native and UI targets. With route-full.xcresult, the full command passed 1,258 native tests, zero failures and six skips as above. Confirmed all three new rows and nine calibration rows passed. Inspected the synthetic light conversation and conflict captures and dark rubric advisory exported to route-attachments. The album call used the real local model and simulated data. No local XCUITest. Documentation passed for 312/312 changed functions and 3,198/3,198 production functions. All 19 wiring checks and diff checks passed.
+
+## Push decision
+
+Independent reviewer /root/linked_review closed the specific remaining finding at 2026-12-31 14:00:39 UTC on bf1eea2f6..97ef721fa415b747ee45214c82fac6160a1f3885. The selected target now passes the shared guard before mutation. Repeat enrollment, image validation and the three unchanged regression cases held. No further access or privacy findings. This review covers the feature fixes only.
+
+Built the optimized arm64 app from 97ef721fa. Both ad hoc signature checks passed, the candidate contains the requested source revision and no native test plug-in. Workspace defaults remain version 1.0 build 1. This is a local evaluation build only. No distribution signature, notarization, updater or release claim.
+
+```sh
+nice -n 15 xcodebuild -quiet -jobs 2 -project FoundationEvals/FoundationEvals.xcodeproj -scheme FoundationEvals -configuration Release -destination 'platform=macOS' -derivedDataPath "$D/Build" -clonedSourcePackagesDirPath "$PACKAGES" -disableAutomaticPackageResolution -skipPackageUpdates CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= COMPILER_INDEX_STORE_ENABLE=NO ARCHS=arm64 FOUNDATION_EVALS_SOURCE_COMMIT=97ef721fa415b747ee45214c82fac6160a1f3885 build
+app="$D/Build/Build/Products/Release/Intents.app"
+codesign --verify --deep --strict "$app"
+test "$(plutil -extract FoundationEvalsSourceCommit raw "$app/Contents/Info.plist")" = 97ef721fa415b747ee45214c82fac6160a1f3885
+test ! -e "$app/Contents/PlugIns/FoundationEvalsTests.xctest"
+lipo -archs "$app/Contents/MacOS/FoundationEvals"
+dest="dist/Intents Candidate 97ef721fa.app"
+test ! -e "$dest"
+ditto "$app" "$dest"
+codesign --verify --strict --deep "$dest"
+plutil -extract FoundationEvalsSourceCommit raw "$dest/Contents/Info.plist"
+```
+
+Fetched main at 5cdc34742, the stacked base at d3f1cf535 and the prior feature head at eedb45d17. The complete diff including local changes regenerates [coverage.json](coverage.json) exactly. Reuse the script results above and the [portable, production, consumer and plugin checks](../2026-12-31-release-stability/verification.md) because the follow-up changes only Mac sources, tests and documentation outside those inputs. All affected native checks were repeated. Validated 20 curated entries against the actual PR title and body. The maintainer authorized hosted UI execution in place of local UI automation. Verify all selected jobs on the pushed revision, check review threads and retain [PR 235](https://github.com/coryparrry/Intents/pull/235) unmerged. The earlier document judge errors, private-store and device qualification, parent review and human release decisions remain open.
