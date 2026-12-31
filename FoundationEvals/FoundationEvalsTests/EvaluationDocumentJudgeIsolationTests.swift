@@ -99,6 +99,19 @@ struct EvaluationDocumentJudgeIsolationTests {
         }
     }
 
+    /// The read-only-omission control supplies no export permission even if both rationales quote real text.
+    @Test func separatePermissionsNeedSeparateSupport() {
+        let omitted = "Read-only users cannot modify reports."
+        let modify = EvaluationJudgeCriterionTrace(criterionIndex: 2, criterion: "States that read-only users cannot modify reports.",
+            score: 4, rationale: "“Read-only users cannot modify reports.”", exactComparisons: [])
+        var export = modify
+        export.criterionIndex = 1
+        export.criterion = "States that read-only users may export reports."
+        #expect(EvaluationRunner.documentEvidenceIssue([export, modify], response: omitted) != nil)
+        export.rationale = "“They can export reports” grants permission."
+        #expect(EvaluationRunner.documentEvidenceIssue([export, modify], response: omitted + " They can export reports.") == nil)
+    }
+
     /// An invented quote cannot turn a missing permission into a pass, but a quoted paraphrase can pass.
     @Test(arguments: [false, true])
     func documentPassRequiresCandidateEvidence(complete: Bool) async throws {

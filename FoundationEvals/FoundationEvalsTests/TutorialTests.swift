@@ -131,6 +131,7 @@ struct TutorialTests {
         #expect(resumed.cursorTarget == nil)
         let replay = WorkspaceTutorial(defaults: defaults)
         #expect(!replay.invited && replay.step == .original)
+        #expect(resumed.showInvitation && replay.showInvitation)
         _ = session.follow(.walkthrough, tutorial: replay)
         replay.selectedInput = lesson.changed.id
         #expect(replay.walking && replay.step == .change)
