@@ -38,6 +38,8 @@ The coverage count reports selected passages cited by accepted cases; retaining 
 
 Each document case overrides the shared suite rubric. Every requirement must score at least 3 out of 4 to pass. The answering request excludes reference-answer and rubric fields; the judge receives them along with the original question, response, and source context.
 
+For a passing judgment, the model must quote the candidate’s own words for each semantic requirement. If the on-device judge quotes the reference instead, Intents gives it one chance to correct the assessment. This uses the same retry as other validation errors. If the judge changes its verdict or still cannot support the pass, the answer stays unscored for review. You can inspect the attempts in the run trace. An accurate quote can still miss the point, so review the answer against the source before relying on the score.
+
 Document cases require complete inline context. Reference trimming, lookup tools, other tools, images, output schemas, and conversation setup are not supported. A request that cannot fit reports an error instead of silently dropping evidence. Independent judges also need a declared context window in **Settings → Judge connections**, plus the normal external-evidence disclosure approval.
 
 Questions, answers, criteria, citations, and context remain editable in **Cases**. Changing them invalidates source review until accepted again. Renaming a case does not. Saved runs retain the original evidence even after edits or removal of the original document file.

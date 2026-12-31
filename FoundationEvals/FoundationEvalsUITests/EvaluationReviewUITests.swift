@@ -1086,7 +1086,7 @@ final class EvaluationReviewUITests: XCTestCase {
         ]
         let casesDigest = SHA256.hash(data: try JSONSerialization.data(withJSONObject: [scoringCase], options: .sortedKeys))
             .map { String(format: "%02x", $0) }.joined()
-        let promptVersion = "rubric-v14-document-candidate-quotes"
+        let promptVersion = "rubric-v15-document-quote-repair"
         let assessmentID = UUID().uuidString
         let judge: [String: Any] = ["mode": "sameModel", "connectionName": "Synthetic UI judge",
                                   "requestedModelID": "fixture", "reportedModelID": "fixture", "providerOrder": []]
