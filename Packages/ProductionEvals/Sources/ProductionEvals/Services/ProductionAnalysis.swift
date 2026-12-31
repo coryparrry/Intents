@@ -75,12 +75,16 @@ extension ProductionStorage {
         var total = RateAccumulator(), groups: [CohortIdentity: RateAccumulator] = [:], histogram: [Int: Int] = [:]
         var unavailableLatency = 0
         var latencyMean = 0.0, costOverflow = false
-        var cost = 0.0, missingCost = 0, completed = 0, reviewed = 0, latencyCount = 0
+        var cost = 0.0, estimatedCount = 0, missingCost = 0, completed = 0, reviewed = 0, latencyCount = 0
         var critical: [String: Bool] = [:], required = Set<CohortIdentity>()
         var evidenceHash = SHA256()
         evidenceHash.update(data: Data(job.revision.utf8))
         evidenceHash.update(data: try ProductionCodec.encode(control))
         var hasActiveLease = false
+        // Reserve space for every gate even when it first appears on the last row.
+        let gate = job.configuration.gate
+        let displayLimit = max(0, 2_000 - gate.requiredCohorts.count - gate.cohortMinimumPassRates.count)
+        var optionalGroups = 0, omittedGroups = false
         for i in 0..<chunkCount(job) {
             let chunk = try chunk(job, index: i)
             hasActiveLease = hasActiveLease || (chunk.lease.map { $0.expiresAt > Date() } ?? false)
@@ -106,18 +110,31 @@ extension ProductionStorage {
                 dimensions["platform"] = record.worker.platform; dimensions["os"] = record.worker.operatingSystem
                 dimensions["model"] = record.worker.model; dimensions["deviceLocale"] = record.worker.locale; dimensions["hardware"] = record.worker.hardware; dimensions["target"] = String(record.targetIndex)
                 dimensions["partition"] = record.partition.rawValue
-                for (key, value) in dimensions {
+                for (key, value) in dimensions.sorted(by: { $0.key < $1.key }) {
                     let identity = CohortIdentity(key: key, value: value)
+                    if groups[identity] == nil, gate.requiredCohorts[key] != value,
+                       gate.cohortMinimumPassRates[identity.displayName] == nil {
+                        guard optionalGroups < displayLimit else { omittedGroups = true; continue }
+                        optionalGroups += 1
+                    }
                     var group = groups[identity] ?? RateAccumulator(); group.add(record, outcome: outcome); groups[identity] = group
                 }
-                guard groups.count <= 2_000 else { throw ProductionFailure.invalid("Cohort cardinality exceeds 2,000. Use bounded metadata dimensions.") }
-                if let amount = response.cost {
+                if record.response.estimatedCost != nil { estimatedCount += 1 }
+                let knownAttempts = chunk.attempts[record.slot]?.reportedCost ?? 0
+                if let amount = record.response.cost ?? review.verifiedCost.map({ knownAttempts + $0 }) {
                     let subtotal = cost + amount
                     if subtotal.isFinite { cost = subtotal }
                     else { cost = .greatestFiniteMagnitude; costOverflow = true }
                 } else { missingCost += 1 }
-                if response.latencyAvailable == false { unavailableLatency += 1 }
-                if response.latencyAvailable != false, ![.error, .needsEvidence].contains(outcome) {
+                // Older interrupted actions used the default zero without a measurement flag.
+                // A reconciled verdict alone cannot turn that placeholder into timing evidence.
+                let original = record.response
+                let legacyUnknown = original.outcome == .needsEvidence && original.latencyMilliseconds == 0
+                    && original.latencyAvailable == nil
+                let measured = response.latencyAvailable ?? (response.latencyMilliseconds > 0
+                    || (original.latencyAvailable != false && !legacyUnknown))
+                if !measured { unavailableLatency += 1 }
+                if measured, ![.error, .needsEvidence].contains(outcome) {
                     let bucket = Int(ceil(log2(max(1, response.latencyMilliseconds))*32))
                     histogram[bucket, default: 0] += 1; latencyCount += 1
                     latencyMean += (response.latencyMilliseconds - latencyMean) / Double(latencyCount)
@@ -189,11 +206,12 @@ extension ProductionStorage {
                 }
             }
         } else if includeBaseline && job.configuration.gate.requireBaseline { issues.append("An approved compatible baseline is required."); exit = 20 }
-        let phase = control.cancelled ? "cancelled" : control.paused ? "paused" : completed == job.plannedCount ? "completed" : "pending"
-        let notice = dataset.sampling == .random ? "Random-source sampling; representativeness depends on the supplied sampling frame."
+        let phase = control.phase(completed: completed, planned: job.plannedCount, activeLease: hasActiveLease)
+        var notice = dataset.sampling == .random ? "Random-source sampling; representativeness depends on the supplied sampling frame."
             : "Curated/targeted examples measure this dataset, not the production failure rate."
+        if omittedGroups { notice += " Optional cohorts were limited to keep the report bounded. All trials and configured gates are included." }
         return .init(job: job, dataset: dataset, completed: completed, planned: job.plannedCount, counts: counts, cohorts: cohorts,
-                     averageMilliseconds: average, baselineCohortPassRates: baselineCohorts, p95UpperMilliseconds: p95, reportedCost: cost, missingCostCount: missingCost, phase: phase, exitCode: exit,
+                     averageMilliseconds: average, baselineCohortPassRates: baselineCohorts, p95UpperMilliseconds: p95, reportedCost: cost, missingCostCount: missingCost, estimatedCostCount: estimatedCount, phase: phase, exitCode: exit,
                      issues: issues, baselinePassRate: baselineRate, reviewedCount: reviewed, samplingNotice: notice,
                      evidenceRevision: evidenceRevision, baselineEligible: eligible, baselineApproval: currentApproval)
     }

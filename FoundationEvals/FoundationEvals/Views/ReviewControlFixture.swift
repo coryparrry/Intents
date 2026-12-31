@@ -12,7 +12,9 @@ struct ReviewControlFixture: View {
 
     var body: some View {
         Group {
-            if scenario == "cloud" {
+            if scenario == "comparison" {
+                ComparisonReviewFixture()
+            } else if scenario == "cloud" {
                 VStack {
                     CloudStatusCard(status: ModelStatus(isAvailable: ready,
                         label: refreshing ? "Checking cloud model" : ready ? "Cloud model ready" : "Cloud metadata needed",
@@ -87,6 +89,53 @@ struct ReviewControlFixture: View {
         model.updateReviewDraft(.init(reviewer: "Reviewer", note: "Verified", verifiedOutput: "Confirmed output",
                                       verifiedCost: "0"), jobID: job.id, requestID: request)
         return model
+    }
+}
+
+/// Run the real comparison controls with one unchanged pair and one regression.
+private struct ComparisonReviewFixture: View {
+    @State private var copied = false
+    @State private var saved = false
+    private let report: BenchReport = {
+        var recipe = BenchRecipe()
+        recipe.name = "Synthetic comparison"
+        recipe.b.instructions = "Keep the currency symbol"
+        recipe.examples = [.init(input: "Refund one", expected: "$1"), .init(input: "Refund two", expected: "$2")]
+        var report = BenchReport(recipe: recipe)
+        for (index, row) in recipe.examples.enumerated() {
+            for side in BenchRecipe.Side.allCases {
+                let misses = index == 1 && side == .b
+                report.append(.init(example: index + 1, repetition: 1, side: side,
+                                    outcome: misses ? .failed : .passed, milliseconds: 1,
+                                    reply: misses ? "2" : row.expected, error: nil))
+            }
+        }
+        return report
+    }()
+
+    var body: some View {
+        VStack {
+            HStack {
+                Button("Verify clipboard") {
+                    let text = NSPasteboard.general.string(forType: .string)
+                    copied = text == report.markdown && text?.contains("4/4 requests") == true
+                        && text?.contains("Refund") == false && text?.contains("$2") == false
+                }
+                if copied { Text("Summary matches") }
+                if saved { Text("Saved second example only") }
+            }
+            ScrollView {
+                BenchResults(report: report, running: false) { number in
+                    do {
+                        let document = try BenchExport(report: report, example: number)
+                        let recipe = try BenchRecipe.decode(document.data)
+                        saved = document.filename == "example-2.json" && recipe.examples == [report.recipe.examples[1]]
+                            && recipe.a == report.recipe.a && recipe.b == report.recipe.b
+                    } catch { saved = false }
+                }
+            }
+        }
+        .frame(minWidth: 780, minHeight: 580)
     }
 }
 #endif

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing draft or published release tag (vMAJOR.MINOR.PATCH)
+        description: Published release tag (vMAJOR.MINOR.PATCH). Use installer preflight for drafts.
         required: true
         type: string
 

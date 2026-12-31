@@ -1,0 +1,48 @@
+name: Report a prompt failure
+description: Share two synthetic inputs with the same expected answer and different outcomes.
+title: "[Input example] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Start with [Pair.json](https://github.com/coryparrry/Intents/blob/main/examples/OneLetter/Pair.json) or use **Save original and smallest miss** in the input debugger.
+        Issues are public. Use only synthetic data. Leave out personal information, private instructions, customer data, credentials and full replay attachments.
+  - type: textarea
+    id: pair
+    attributes:
+      label: Two inputs
+      description: Paste the complete two-row JSON recipe with the same expected answer for both inputs.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: expectation
+    attributes:
+      label: Why should both inputs give the same answer?
+      description: Describe what changed and which rule should still hold.
+      placeholder: The added subject describes a previous purchase. The current message still requests the same amount.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Model and OS version
+      description: Include the provider and version of macOS, iOS or iPadOS. Omit device names and identifiers.
+      placeholder: On-device system model, macOS 27.4
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: What happened on repeated attempts?
+      description: Include the verdicts or a reviewed count summary. Mention any custom app code needed to reproduce the behavior.
+      placeholder: The control passed twice. The edit produced the same incorrect reply twice.
+    validations:
+      required: true
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Public example
+      options:
+        - label: I used synthetic data and checked the entire report for private information.
+          required: true

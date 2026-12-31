@@ -8,6 +8,54 @@ struct SiriStudioTests {
     private static let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     private static let fixture = root.appending(path: "Tests/Fixtures/SiriStudio")
 
+    /// Execute the generated evidence predicates against synthetic recordings without launching Siri.
+    @Test func offlineRecordingGates() throws {
+        let source = SiriStudioGeneratedSupport.source
+        let start = try #require(source.range(of: "#expect(Set(recorded.keys)")?.lowerBound)
+        let end = try #require(source.range(of: "let means =", range: start..<source.endIndex)?.lowerBound)
+        let gates = source[start..<end].replacingOccurrences(of: "#expect(", with: "check(")
+            .replacingOccurrences(of: "Issue.record(", with: "reject(")
+        let program = """
+        import Foundation
+        struct Errors { var inferenceFailureCount: Int; var evaluatorFailureCount: Int }
+        struct Result { var errors: Errors }
+        func accepts(_ recorded: [Int: Data], inference: Int = 0, evaluator: Int = 0) -> Bool {
+            let samples = [0, 1], turnIDs = ["one", "two"]
+            let result = Result(errors: Errors(inferenceFailureCount: inference, evaluatorFailureCount: evaluator))
+            var valid = true
+            func check(_ value: Bool) { valid = valid && value }
+            func reject(_ message: String) { valid = false }
+            func attach(_ body: [String: Any], kind: String, suffix: String) {}
+            \(gates)
+            return valid
+        }
+        let good = Data(#"{"status":"ran","turns":[{"turnID":"one"},{"turnID":"two"}]}"#.utf8)
+        let both = [0: good, 1: good]
+        precondition(accepts(both))
+        precondition(!accepts([0: good]))
+        precondition(!accepts([0: good, 2: good]))
+        precondition(!accepts(both, inference: 1))
+        precondition(!accepts(both, evaluator: 1))
+        precondition(!accepts([0: good, 1: Data()]))
+        for bad in ["blocked", "reordered", "missing"] {
+            var payload = try JSONSerialization.jsonObject(with: good) as! [String: Any]
+            if bad == "blocked" { payload["status"] = bad }
+            else { payload["turns"] = (bad == "missing" ? ["one"] : ["two", "one"]).map { ["turnID": $0] } }
+            let data = try JSONSerialization.data(withJSONObject: payload)
+            precondition(!accepts([0: good, 1: data]))
+        }
+        """
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).swift")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try program.write(to: file, atomically: true, encoding: .utf8)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/swift")
+        process.arguments = [file.path]
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+    }
+
     /// Runs and exports a complete selection while preserving unfinished drafts and document-wide safety checks.
     @Test func selectedConversationIgnoresUnfinishedContentButPreservesGlobalChecks() throws {
         let catalog = try fixtureCatalog()
@@ -101,6 +149,10 @@ struct SiriStudioTests {
         #expect(swift.contains(String(reflecting: argument)))
         #expect(!swift.contains(argument))
         #expect(swift.contains("0..<2"))
+        #expect(swift.contains("#expect(Set(recorded.keys) == Set(samples.indices))"))
+        #expect(swift.contains("#expect(reached == turnIDs)"))
+        #expect(swift.contains("#expect(result.errors.inferenceFailureCount == 0)"))
+        #expect(swift.contains("#expect(result.errors.evaluatorFailureCount == 0)"))
         #expect(swift.contains("Metric.intentsAllPass"))
         #expect(!swift.contains("Metric.siriResponseAllPass"))
         #expect(!swift.contains(other.id.uuidString))

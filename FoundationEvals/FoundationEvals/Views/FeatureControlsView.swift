@@ -513,7 +513,7 @@ private struct ProfileGenerationOverrides: View {
     }
 }
 
-private struct StructuredOutputEditor: View {
+struct StructuredOutputEditor: View {
     @Binding var fields: [EvaluationSchemaField]
     @Binding var definitions: [EvaluationSchemaField]
     @Binding var representNilExplicitlyInGeneratedContent: Bool

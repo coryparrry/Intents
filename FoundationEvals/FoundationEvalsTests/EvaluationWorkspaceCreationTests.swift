@@ -4,6 +4,20 @@ import Testing
 
 @MainActor
 struct EvaluationWorkspaceCreationTests {
+    /// The correction changes only the instruction, so both attempts can use the same expectation.
+    @Test(arguments: ["Paris", " Paris\n", "Lyon", "Paris.", "", "Lyon or Paris"])
+    func deliveryExample(response: String) {
+        let before = EvaluationStarterPack.firstCheck.makeSuite()
+        let after = EvaluationStarterPack.correctedDestination.makeSuite()
+        #expect(before.instructions.isEmpty)
+        #expect(after.instructions == EvaluationStarterPack.correction)
+        #expect(before.cases[0].prompt == after.cases[0].prompt)
+        for suite in [before, after] {
+            let verdict = MetricScorer.evaluate(mode: suite.scoringMode, expected: suite.cases[0].expected, response: response)
+            #expect((verdict.status == .passed) == (response.trimmingCharacters(in: .whitespacesAndNewlines) == "Paris"))
+        }
+    }
+
     /// Verifies the first-check example is a separate, editable suite and its result uses an exact text check.
     @Test func firstModelCheckPersistsAndExplainsPassAndFail() async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

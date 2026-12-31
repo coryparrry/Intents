@@ -2,6 +2,8 @@ import SwiftUI
 
 private enum WorkspaceDestination: Hashable {
     case overview
+    case playground
+    case discovery
     case evaluations
     case batchRuns
     case traces
@@ -12,6 +14,7 @@ private enum WorkspaceDestination: Hashable {
 
 struct WorkspaceSidebar: View {
     @Bindable var store: EvaluationStore
+    var tutorial: WorkspaceTutorial?
     @State private var isManagingWorkspace = false
     @State private var isCreatingSuite = false
     @State private var isCreatingProject = false
@@ -44,6 +47,8 @@ struct WorkspaceSidebar: View {
             get: {
                 switch store.selection {
                 case .overview: .overview
+                case .playground: .playground
+                case .discovery: .discovery
                 case .evaluations: .evaluations
                 case .batchRuns: .batchRuns
                 case .traces: .traces
@@ -56,7 +61,11 @@ struct WorkspaceSidebar: View {
                 guard let selection else { return }
                 do {
                     switch selection {
-                    case .overview: store.selection = .overview
+                    case .overview:
+                        if tutorial?.showingTools == true { tutorial?.pause() }
+                        store.selection = .overview
+                    case .playground: store.selection = .playground
+                    case .discovery: store.selection = .discovery
                     case .evaluations: store.selection = .evaluations
                     case .batchRuns: store.selection = .batchRuns
                     case .traces: store.selection = .traces
@@ -78,6 +87,15 @@ struct WorkspaceSidebar: View {
                 Label("Overview", systemImage: "square.grid.2x2")
                     .accessibilityIdentifier("Sidebar overview")
                     .tag(WorkspaceDestination.overview)
+                Label("Playground", systemImage: "text.bubble")
+                    .accessibilityIdentifier("Sidebar playground")
+                    .tag(WorkspaceDestination.playground)
+                Label("Project discovery", systemImage: ProjectDiscovery.symbol)
+                    .accessibilityIdentifier("Sidebar discovery")
+                    .tag(WorkspaceDestination.discovery)
+                Label("App Intents", systemImage: "app.badge.checkmark")
+                    .accessibilityIdentifier("Sidebar app intents")
+                    .tag(WorkspaceDestination.appIntentTesting)
                 Label("Review outputs", systemImage: "checklist")
                     .accessibilityIdentifier("Sidebar evaluations")
                     .tag(WorkspaceDestination.evaluations)
@@ -87,9 +105,6 @@ struct WorkspaceSidebar: View {
                 Label("Traces", systemImage: "point.3.connected.trianglepath.dotted")
                     .accessibilityIdentifier("Sidebar traces")
                     .tag(WorkspaceDestination.traces)
-                Label("App Intents", systemImage: "app.badge.checkmark")
-                    .accessibilityIdentifier("Sidebar app intents")
-                    .tag(WorkspaceDestination.appIntentTesting)
             }
 
             Section("Suites") {
@@ -170,10 +185,15 @@ struct WorkspaceSidebar: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Create a new evaluation suite in this project")
+                .disabled(isBusy)
                 Spacer()
+                if let tutorial {
+                    Button("Tutorials", systemImage: "book") { tutorial.open(.tools) }
+                        .buttonStyle(.borderless).font(.body.weight(.medium))
+                        .help("Search step-by-step tutorials")
+                }
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
-            .disabled(isBusy)
         }
         .sheet(isPresented: $isCreatingSuite) { NewSuiteView(store: store) }
         .sheet(isPresented: $isCreatingProject) { WorkspaceCreationView(store: store, isProject: true) }

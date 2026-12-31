@@ -86,7 +86,7 @@ struct TelemetrySpan: Sendable {
 }
 
 enum TelemetryScreen: String, Sendable, CaseIterable {
-    case overview, evaluations, batchRuns = "batch_runs", traces, appIntentTesting = "app_intent_testing", suite, run
+    case overview, playground, discovery, evaluations, batchRuns = "batch_runs", traces, appIntentTesting = "app_intent_testing", suite, run
     case mcpSettings = "mcp_settings", judgeSettings = "judge_settings", privacySettings = "privacy_settings"
 
     /// Maps navigation destinations to fixed screen categories without including selected run IDs.
@@ -96,6 +96,8 @@ enum TelemetryScreen: String, Sendable, CaseIterable {
         case .evaluations: self = .evaluations
         case .batchRuns: self = .batchRuns
         case .traces: self = .traces
+        case .discovery: self = .discovery
+        case .playground: self = .playground
         case .appIntentTesting: self = .appIntentTesting
         case .suite: self = .suite
         case .run: self = .run

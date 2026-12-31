@@ -80,6 +80,30 @@ with open(os.environ['FAKE_UPLOAD_RECORD'], 'w') as f:
         self.assertEqual(self.run_helper('--verify-only').returncode, 0)
         self.assertFalse(self.record.exists())
 
+    def test_verify_accepts_valid_authority_in_long_signature_output(self):
+        """A successful match must survive verbose output larger than the shell pipe buffer."""
+        self.tool('codesign', '''#!/bin/bash
+if [[ "$1" == -dvvv ]]; then
+  echo 'Authority=Developer ID Application: fixture' >&2
+  printf '%1048576s\\n' 'verbose fixture' >&2
+fi
+''')
+        result = self.run_helper('--verify-only')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.record.exists())
+
+    def test_verify_requires_developer_id_authority(self):
+        """Reject a different signing identity even when signature verification succeeded."""
+        self.tool('codesign', '''#!/bin/bash
+if [[ "$1" == -dvvv ]]; then
+  echo 'Authority=Apple Development: fixture' >&2
+fi
+''')
+        result = self.run_helper('--verify-only')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Developer ID signed Release archive', result.stderr)
+        self.assertFalse(self.record.exists())
+
     def test_mismatched_uuid_blocks_upload(self):
         self.env['FAKE_UUID_MISMATCH'] = '1'
         self.assertNotEqual(self.run_helper().returncode, 0)

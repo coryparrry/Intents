@@ -120,6 +120,14 @@ struct DeveloperSessionDelegateTests {
             client.disconnect(runnerID)
             try client.connect(to: runnerID)
             try await waitUntil("rediscovered standby reconnect") { client.runners.first?.state == .connected }
+            let rejected = try request(String(repeating: "x", count: 10 * 1_024 * 1_024))
+            do {
+                _ = try await client.execute(rejected, on: runnerID)
+                Issue.record("Expected an oversized dispatch to close the connection")
+            } catch let failure as DeveloperExecutionFailure {
+                #expect(failure.code == .disconnected)
+                #expect(client.activeRuns[rejected.runID]?.phase == .disconnected)
+            }
             client.shutdown()
             // Pairing rotates the listener's keys; connect to its current port with reloaded trust.
             try await waitUntil("trusted listener ready") { service.isAdvertising }

@@ -1,0 +1,3 @@
+# Keep the page heading first
+
+Use the screenshot described in layout-intent.md and AGENTS.md, REVIEW.md, docs/sdlc/workflow.md and docs/contributing.md at e8308edc1. Show active task guidance in a compact, neutral, inset footer below the workspace content. Keep it visible while scrolling without covering the editor or the run status. Separate the progress menu from collapse, remove the disabled first Back control and suppress repeated Playground help during guided prompts. Preserve ordinary screens, menu navigation, pause, back, next, completion, accessibility, recording and editor state. No storage or telemetry changes.

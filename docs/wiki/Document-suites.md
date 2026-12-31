@@ -34,7 +34,7 @@ The coverage count reports selected passages cited by accepted cases; retaining 
 
 ## Create and run
 
-**Create suite with N cases** saves accepted cases and their source evidence together. It does not start a run. Use the normal run controls after checking model readiness.
+**Create suite with N cases** saves accepted cases and their source evidence together. When restoring a document archive, only accepted cases keep their critical release requirements. Check the number of omitted critical cases before creating the suite. Creation does not start a run. Use the normal run controls after checking model readiness.
 
 Each document case overrides the shared suite rubric. Every requirement must score at least 3 out of 4 to pass. The answering request excludes reference-answer and rubric fields; the judge receives them along with the original question, response, and source context.
 

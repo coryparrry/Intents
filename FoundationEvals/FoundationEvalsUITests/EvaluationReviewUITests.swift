@@ -470,6 +470,294 @@ final class EvaluationReviewUITests: XCTestCase {
         XCTAssertEqual(name.value as? String, "Case 2")
     }
 
+    /// Follow the live controls across the save sheet without requiring a model on the hosted Mac.
+    @MainActor
+    func testGuideFollowsPromptIntoSuite() async throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "first-guide")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        app.launchArguments += ["--evaluation-window-height", "700"]
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar overview", in: app).click()
+        tryPlaygroundAction("Start tutorial", in: app)
+        XCTAssertTrue(app.staticTexts["Write a question"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.sheets.count, 0)
+        let mode = app.radioButtons["Single prompt"]
+        let next = app.buttons["Next"]
+        XCTAssertTrue(mode.waitForExistence(timeout: 5) && next.isHittable)
+        XCTAssertGreaterThan(next.frame.minY, mode.frame.maxY, "Guidance belongs below the workspace, outside the title bar")
+        XCTAssertFalse(app.buttons["Back"].exists)
+        let field = app.descendants(matching: .any)["Playground prompt"].firstMatch
+        let instructions = app.descendants(matching: .any)["Tutorial directions"].firstMatch
+        XCTAssertTrue(instructions.waitForExistence(timeout: 5) && field.isHittable)
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.frame.contains(instructions.frame) && window.frame.contains(field.frame))
+        XCTAssertLessThanOrEqual(instructions.frame.maxY, field.frame.minY)
+        XCTAssertLessThan(field.frame.minY - instructions.frame.maxY, 50)
+        XCTAssertTrue(app.buttons["Try a prompt"].isHittable)
+        try await captureTutorial("First prompt", in: app)
+        tryPlaygroundAction("Hide instructions", in: app)
+        XCTAssertTrue(app.buttons["Show instructions"].waitForExistence(timeout: 5))
+        XCTAssertTrue(next.isHittable)
+        tryPlaygroundAction("Show instructions", in: app)
+        tryPlaygroundAction("Try a prompt", in: app)
+        XCTAssertTrue((field.value as? String)?.contains("Paris") == true)
+        try await captureTutorial("Prompt ready", in: app)
+        tryPlaygroundAction("Next", in: app)
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Run prompt"].isHittable)
+        try await captureTutorial("Run prompt directions", in: app)
+        tryPlaygroundAction("Next", in: app)
+        tryPlaygroundAction("Turn into a test", in: app)
+        XCTAssertTrue(app.buttons["Create test"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Enter Paris in Verified answer, then click Create test."].waitForExistence(timeout: 5))
+        try await captureTutorial("Verified answer directions", in: app)
+        app.buttons["Create test"].click()
+        XCTAssertTrue(app.staticTexts["Run the saved case"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textViews["Case prompt"].waitForExistence(timeout: 5))
+        try await captureTutorial("Saved case", in: app)
+        for control in ["Pause tutorial", "Tutorials"] {
+            let button = app.buttons[control]
+            XCTAssertTrue(button.isHittable && window.frame.contains(button.frame),
+                          "Saving should keep \(control) inside the window")
+        }
+        tryPlaygroundAction("Pause tutorial", in: app)
+        tryPlaygroundAction("Tutorials", in: app)
+        let search = app.textFields["Search tutorials"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.click()
+        search.typeText("direct action")
+        XCTAssertTrue(app.buttons["Start Call a Mac App Intent with JSON"].waitForExistence(timeout: 5))
+        try await captureTutorial("Search guides", in: app)
+        tryPlaygroundAction("Resume tutorial", in: app)
+        XCTAssertTrue(app.staticTexts["Run the saved case"].waitForExistence(timeout: 5))
+    }
+
+    /// The guide and the current field must scroll into view past earlier turns on entry and resume.
+    @MainActor
+    func testGuideResumesBesideExistingPrompt() async throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "resume-prompt")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        app.launchArguments += ["--evaluation-window-height", "700"]
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar playground", in: app).click()
+        for _ in 0..<6 {
+            tryPlaygroundAction("Try a prompt", in: app)
+            tryPlaygroundAction("Add turn", in: app)
+        }
+        tryPlaygroundAction("Try a prompt", in: app)
+        let field = app.descendants(matching: .any)["Playground prompt"].firstMatch
+        let instructions = app.descendants(matching: .any)["Tutorial directions"].firstMatch
+        for action in ["Start tutorial", "Resume tutorial"] {
+            sidebarDestination("Sidebar overview", in: app).click()
+            tryPlaygroundAction(action, in: app)
+            XCTAssertTrue(instructions.waitForExistence(timeout: 5))
+            try await captureTutorial(action + " with earlier turns", in: app)
+            XCTAssertTrue(field.isHittable && app.buttons["Next"].isHittable)
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(instructions.frame))
+            XCTAssertTrue((field.value as? String)?.contains("Paris") == true)
+            if action == "Start tutorial" { tryPlaygroundAction("Pause tutorial", in: app) }
+        }
+        tryPlaygroundAction("Next", in: app)
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
+        try await captureTutorial("Run after earlier turns", in: app)
+        XCTAssertTrue(app.buttons["Run prompt"].isHittable && app.buttons["Pause tutorial"].isHittable)
+    }
+
+    /// Exercise the real debugger switch, workspace picker and held-out comparison without a tutorial sheet.
+    @MainActor
+    func testWalkthroughResumesAtTheChangedInput() async throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "tutorial")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        launchWorkspace(app)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar playground", in: app).click()
+        tryPlaygroundAction("Try a prompt", in: app)
+        let draft = app.descendants(matching: .any)["Playground prompt"].firstMatch
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        let original = try XCTUnwrap(draft.value as? String)
+        XCTAssertTrue(original.contains("Lyon"))
+        let overview = sidebarDestination("Sidebar overview", in: app)
+        overview.click()
+        let recorded = app.buttons["Recorded example"]
+        XCTAssertTrue(recorded.waitForExistence(timeout: 5) && recorded.isHittable)
+        tryPlaygroundAction("Recorded example", in: app)
+        let edit = app.descendants(matching: .any)["Debugger reduced edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.sheets.count, 0)
+        XCTAssertTrue(app.radioButtons["Input debugger"].exists)
+        try await captureTutorial("1 Add R", in: app)
+        edit.click()
+        XCTAssertTrue(recordedReply("12.40", in: app).waitForExistence(timeout: 5))
+        try await captureTutorial("2 Compare prompts", in: app)
+        tryPlaygroundAction("Pause tutorial", in: app)
+        overview.click()
+        tryPlaygroundAction("Resume example", in: app)
+        XCTAssertTrue(recordedReply("12.40", in: app).waitForExistence(timeout: 5))
+        app.radioButtons["Compare prompts"].click()
+        let heldOut = app.radioButtons["Postage"]
+        XCTAssertTrue(heldOut.waitForExistence(timeout: 5))
+        XCTAssertTrue(recordedReply("$12.40", in: app).exists)
+        try await captureTutorial("3 Postage", in: app)
+        heldOut.click()
+        XCTAssertTrue(recordedReply("$6.85", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(recordedReply("6.85", in: app).exists)
+        XCTAssertEqual(app.sheets.count, 0)
+        XCTAssertTrue(app.buttons["Try my own prompt"].exists)
+        try await captureTutorial("4 Done", in: app)
+        tryPlaygroundAction("Done", in: app)
+        XCTAssertTrue(app.buttons["Done"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertEqual(draft.value as? String, original)
+        overview.click()
+        XCTAssertTrue(app.buttons["Start tutorial"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Recorded example"].exists)
+        XCTAssertFalse(app.buttons["Resume example"].exists)
+        XCTAssertFalse(app.buttons["Resume tutorial"].exists)
+    }
+
+    /// Match selectable replies by their complete value across native text roles.
+    @MainActor
+    private func recordedReply(_ text: String, in app: XCUIApplication) -> XCUIElement {
+        app.windows.firstMatch.descendants(matching: .any)
+            .matching(NSPredicate(format: "value == %@ OR label == %@", text, text)).firstMatch
+    }
+
+    /// Keep an image of the main window with its sidebar and the actual highlighted control.
+    @MainActor
+    private func captureTutorial(_ name: String, in app: XCUIApplication) async throws {
+        // Capture the settled target after the 480 ms movement, before the idle nudge.
+        try await Task.sleep(for: .milliseconds(650))
+        let preview = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        preview.name = "Tutorial · " + name
+        preview.lifetime = .keepAlways
+        add(preview)
+    }
+
+    /// Exercise the Overview routes and inspect a recorded edit without starting a live model or Siri.
+    @MainActor
+    func testOverviewRoutesAndRecordedEdits() throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "playground-routes")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        launchWorkspace(app, windowWidth: 1_180)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar overview", in: app).click()
+        tryPlaygroundAction("Compare prompts", in: app)
+        XCTAssertTrue(app.buttons["Run 6 requests"].waitForExistence(timeout: 5))
+        sidebarDestination("Sidebar overview", in: app).click()
+        tryPlaygroundAction("Debug input", in: app)
+        XCTAssertTrue(app.staticTexts["Reduced input"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Pause tutorial"].exists)
+        let edit = app.descendants(matching: .any)["Debugger reduced edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        edit.click()
+        XCTAssertTrue(app.staticTexts["Input 1 of 8"].waitForExistence(timeout: 5))
+        let subject = app.descendants(matching: .any)["Debugger edit 1"].firstMatch
+        XCTAssertTrue(subject.waitForExistence(timeout: 5))
+        subject.click()
+        XCTAssertTrue(app.staticTexts["Input 2 of 8"].waitForExistence(timeout: 5))
+        tryPlaygroundAction("Edit inputs", in: app)
+        XCTAssertTrue(app.buttons["Show results"].waitForExistence(timeout: 5))
+        tryPlaygroundAction("Show results", in: app)
+        XCTAssertTrue(app.staticTexts["Input 2 of 8"].waitForExistence(timeout: 5))
+        sidebarDestination("Sidebar overview", in: app).click()
+        tryPlaygroundAction("Test Siri", in: app)
+        // Fresh storage has no app catalog. Siri Studio must start at the app chooser.
+        XCTAssertTrue(app.staticTexts["siri-guide-progress"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["mac-intent-choose-app"].exists)
+        XCTAssertTrue(app.buttons["siri-studio-back-to-direct-action"].exists)
+        XCTAssertFalse(app.radioGroups["Siri Studio page"].exists)
+    }
+
+    /// A second JSON sample requires confirmation before it replaces the existing output fields.
+    @MainActor
+    func testPlaygroundJSONReplacement() throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "sample-json")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        launchWorkspace(app)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar playground", in: app).click()
+        for title in ["Start from JSON", "Use sample receipt", "Copy @Generable", "Use fields",
+                      "Start from JSON…", "Use sample receipt", "Replace fields…"] {
+            tryPlaygroundAction(title, in: app)
+            if title == "Copy @Generable" {
+                XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 5))
+            }
+        }
+        tryPlaygroundAction("Replace schema", in: app)
+        XCTAssertTrue(app.buttons["Use sample receipt"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Start from JSON…"].exists)
+    }
+
+    /// Wait for the new page or sheet before activating its named action.
+    @MainActor
+    private func tryPlaygroundAction(_ title: String, in app: XCUIApplication) {
+        let button = app.windows.firstMatch.buttons[title]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "Missing Playground action: \(title)")
+        button.click()
+    }
+
+    /// First-use shortcuts should open the source picker page without invoking a model or a build.
+    @MainActor
+    func testProjectDiscoveryFromOverview() throws {
+        let storage = try UITestStorage.makeDirectory(prefix: "discovery")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar overview", in: app).click()
+        let shortcut = app.buttons["Inspect a project"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 5) && shortcut.isHittable)
+        shortcut.click()
+        XCTAssertTrue(app.buttons["Choose project or folder"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Run evaluation"].exists)
+    }
+
+    /// A Playground prompt survives navigation and creates a distinct editable case without model access.
+    @MainActor
+    func testPlaygroundCreatesEditableSuite() throws {
+        continueAfterFailure = false
+        let storage = try UITestStorage.makeDirectory(prefix: "playground")
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let app = application(storage: storage)
+        launchWorkspace(app, windowWidth: 1_000)
+        defer { app.terminate() }
+        sidebarDestination("Sidebar playground", in: app).click()
+        let example = app.buttons["Try a prompt"]
+        XCTAssertTrue(example.waitForExistence(timeout: 5))
+        app.menuBars.menuBarItems["Evaluation"].click()
+        XCTAssertFalse(app.menuItems["Run Evaluation"].isEnabled)
+        app.typeKey(.escape, modifierFlags: [])
+        example.click()
+        sidebarDestination("Sidebar overview", in: app).click()
+        sidebarDestination("Sidebar playground", in: app).click()
+        let convert = app.buttons["Turn into a test"]
+        XCTAssertTrue(convert.waitForExistence(timeout: 5) && convert.isEnabled)
+        let preview = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        preview.name = "Playground"
+        preview.lifetime = .keepAlways
+        add(preview)
+        convert.click()
+        let save = app.buttons["Create test"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5) && save.isEnabled)
+        save.click()
+        let prompt = app.textViews["Case prompt"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        XCTAssertTrue((prompt.value as? String)?.contains("Lyon") == true)
+        XCTAssertFalse(app.buttons["Export Run as JSON"].exists)
+    }
+
     /// Opening the example shows one check with an editable expected answer and leaves execution to the user.
     @MainActor
     func testOverviewCreatesAnEditableFirstCheckWithoutRunningIt() throws {
@@ -490,7 +778,10 @@ final class EvaluationReviewUITests: XCTestCase {
         let promptText = (previewPrompt.value as? String) ?? previewPrompt.label
         let expectedText = (previewAnswer.value as? String) ?? previewAnswer.label
         XCTAssertEqual(expectedText, "Paris")
-        XCTAssertFalse(promptText.isEmpty)
+        XCTAssertTrue(promptText.contains("Lyon"))
+        app.buttons["Try the correction"].click()
+        XCTAssertTrue(app.staticTexts["Paris · Passed"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Lyon · Failed"].exists)
         let preview = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         preview.name = "First check preview"
         preview.lifetime = .keepAlways
@@ -632,7 +923,7 @@ final class EvaluationReviewUITests: XCTestCase {
         ]
         let casesDigest = SHA256.hash(data: try JSONSerialization.data(withJSONObject: [scoringCase], options: .sortedKeys))
             .map { String(format: "%02x", $0) }.joined()
-        let promptVersion = "rubric-v13-document-question-context"
+        let promptVersion = "rubric-v14-document-candidate-quotes"
         let assessmentID = UUID().uuidString
         let judge: [String: Any] = ["mode": "sameModel", "connectionName": "Synthetic UI judge",
                                   "requestedModelID": "fixture", "reportedModelID": "fixture", "providerOrder": []]
@@ -719,6 +1010,25 @@ extension EvaluationReviewUITests {
         app.launch()
         defer { app.terminate() }
         try check(app)
+    }
+
+    /// Filter a two-pair report and inspect the clipboard and the bytes handed to the save panel.
+    @MainActor
+    func testComparisonResultActions() throws {
+        try withReviewFixture("comparison") { app in
+            let picker = app.popUpButtons["Comparison filter"]
+            XCTAssertTrue(picker.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Example 1"].exists)
+            picker.click()
+            app.menuItems["Regressions"].click()
+            XCTAssertTrue(app.staticTexts["Example 1"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["Example 2"].waitForExistence(timeout: 5))
+            tryPlaygroundAction("Copy summary", in: app)
+            tryPlaygroundAction("Verify clipboard", in: app)
+            XCTAssertTrue(app.staticTexts["Summary matches"].waitForExistence(timeout: 5))
+            tryPlaygroundAction("Save example…", in: app)
+            XCTAssertTrue(app.staticTexts["Saved second example only"].waitForExistence(timeout: 5))
+        }
     }
 
     /// Exercise the real status card with a controlled completion, independent of cloud entitlements.

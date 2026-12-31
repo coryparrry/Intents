@@ -9,11 +9,16 @@ struct ContentView: View {
     @Environment(\.controlActiveState) private var windowActivity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var discovery = ProjectDiscovery()
+    @State private var playground = PlaygroundSession()
+    @Environment(\.openSettings) private var openSettings
+    @State private var tutorial: WorkspaceTutorial
     @State private var traceRunID: UUID?
 
     /// Creates the workspace view with shared app control and production state, constructing control when none is supplied.
-    init(store: EvaluationStore, control: EvaluationAppControl? = nil) {
+    init(store: EvaluationStore, control: EvaluationAppControl? = nil, tutorialDefaults: UserDefaults? = nil) {
         self.store = store
+        _tutorial = State(initialValue: WorkspaceTutorial(defaults: tutorialDefaults))
         let control = control ?? EvaluationAppControl(store: store)
         _appControl = State(initialValue: control)
         _productionWorkspace = State(initialValue: control.production)
@@ -29,8 +34,21 @@ struct ContentView: View {
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .background { SuiteAutosaveObserver(store: store) }
+        .focusedSceneValue(tutorial)
+        .environment(\.guideControl, tutorial.active?.step.target)
+        .onChange(of: discovery.scanning || !playground.canLeaveForTutorialAction) { _, busy in
+            if !busy { tutorial.blocked = false }
+        }
+        .onChange(of: tutorial.pending) { openTutorialChoice() }
+        .onChange(of: store.selectedProjectID) {
+            tutorial.changedProject()
+            playground.clear()
+            discovery.clear()
+        }
         .onChange(of: store.telemetry?.isEnabled) { _, _ in recordScreen() }
         .onChange(of: store.selection, initial: true) { _, selection in
+            tutorial.navigated(to: selection)
+            if case .run(let id) = selection, let run = store.run(with: id) { tutorial.openedReport(for: run.suiteID) }
             if selection != .suite { store.caseToReveal = nil }
             if let traceRunID, selection != .run(traceRunID) { self.traceRunID = nil }
             recordScreen()
@@ -58,6 +76,18 @@ struct ContentView: View {
         }
     }
 
+    /// Navigate this window only. Existing editors still own any replacement confirmation.
+    private func openTutorialChoice() {
+        guard let action = tutorial.takeRequest(),
+              let selection = playground.follow(action, tutorial: tutorial, from: store.selection, discovery: discovery) else { return }
+        if tutorial.active?.guide.tool == .settings { openSettings() }
+        if case .run(let id) = selection, store.run(with: id) == nil {
+            store.selection = .suite
+        } else {
+            store.selection = selection
+        }
+    }
+
     /// Records the selected workspace screen only while this window is key.
     private func recordScreen() {
         guard windowActivity == .key else { return }
@@ -70,38 +100,65 @@ struct ContentView: View {
 
     private var workspaceNavigation: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
-            WorkspaceSidebar(store: store)
+            WorkspaceSidebar(store: store, tutorial: tutorial)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
         } detail: {
-            VStack(spacing: 0) {
-                GeometryReader { geometry in
-                    ZStack(alignment: .topLeading) { detail }
-                        .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
-                        .workspacePageTransition(value: WorkspacePageLocation(
-                            selection: store.selection, suiteID: store.selectedSuiteID
-                        ))
-                }
-                .scrollEdgeEffectStyle(.soft, for: .top)
-                .scrollEdgeEffectStyle(.hard, for: .bottom)
+            // Keep wrapped directions out of AppKit's minimum split-view height calculation.
+            // The detail column proposes its real viewport after accounting for the toolbar.
+            GeometryReader { viewport in
+                workspaceDetail
+                    .frame(width: viewport.size.width, height: viewport.size.height, alignment: .top)
             }
-            .safeAreaPadding(.bottom, showsWorkspaceStatus ? 66 : 0)
-            .overlay(alignment: .bottom) {
-                if showsWorkspaceStatus {
-                    WorkbenchStatusBar(store: store)
-                        .glassEffect(.regular, in: .capsule)
-                        .padding(.horizontal, 28).padding(.bottom, 14)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("Workspace status")
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+        }
+    }
+
+    private var workspaceDetail: some View {
+        VStack(spacing: 0) {
+            if tutorial.blocked && (discovery.scanning || !playground.canLeaveForTutorialAction) {
+                HStack {
+                    Text(discovery.scanning
+                         ? "Wait for Project discovery to finish scanning before opening Tutorials."
+                         : "Finish or stop your Playground task before opening Tutorials.")
+                    Spacer()
+                    Button("Dismiss") { tutorial.blocked = false }
+                }.padding()
             }
-            .animation(reduceMotion ? nil : WorkspaceStyle.stateMotion, value: showsWorkspaceStatus)
-            .background {
-                WorkspaceStyle.detailBackground
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+            GeometryReader { geometry in
+                ZStack(alignment: .topLeading) { detail }
+                    .frame(width: geometry.size.width, height: geometry.size.height, alignment: .top)
+                    .workspacePageTransition(value: WorkspacePageLocation(
+                        selection: store.selection, suiteID: store.selectedSuiteID
+                    ))
             }
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .scrollEdgeEffectStyle(.hard, for: .bottom)
+            if let active = tutorial.active, store.selection != .playground {
+                TutorialDirection(tutorial: tutorial, active: active, step: active.step)
+                    .padding(.horizontal, WorkspaceStyle.pagePadding)
+                    .padding(.top, 6).padding(.bottom, 12)
+                    .frame(maxWidth: WorkspaceStyle.readableWidth)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+                    .padding(.bottom, showsWorkspaceStatus ? 66 : 0)
+            }
+        }
+        .safeAreaPadding(.bottom, showsWorkspaceStatus && (tutorial.active == nil || store.selection == .playground) ? 66 : 0)
+        .overlay(alignment: .bottom) {
+            if showsWorkspaceStatus {
+                WorkbenchStatusBar(store: store)
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.horizontal, 28).padding(.bottom, 14)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("Workspace status")
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? nil : WorkspaceStyle.stateMotion, value: showsWorkspaceStatus)
+        .background {
+            WorkspaceStyle.detailBackground
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
@@ -109,7 +166,24 @@ struct ContentView: View {
     private var detail: some View {
         switch store.selection {
         case .overview:
-            WorkspaceOverviewView(store: store)
+            if tutorial.showingTools {
+                WorkspaceTutorialView(tutorial: tutorial, canNavigate: playground.canLeaveForTutorialAction)
+            } else {
+                WorkspaceOverviewView(store: store, tutorial: tutorial, singlePrompt: {
+                    playground.mode = .single
+                    store.selection = .playground
+                }, comparePrompts: {
+                    playground.mode = .versions
+                    store.selection = .playground
+                }, debugInput: {
+                    playground.mode = .debugger
+                    store.selection = .playground
+                })
+            }
+        case .discovery:
+            ProjectDiscoveryView(model: discovery, store: store, playground: playground).id(store.selectedProjectID)
+        case .playground:
+            PlaygroundView(store: store, session: playground, tutorial: tutorial).id(store.selectedProjectID)
         case .suite, .evaluations:
             SuiteEditorView(store: store)
                 .disclosureGroupStyle(FullWidthDisclosureStyle())

@@ -268,12 +268,14 @@ struct SuiteEditorView: View {
                 Button(page.title) { showConfigurationPage(page) }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("Jump to \(page.title)")
+                    .guideControl(page == .model ? .model : page == .scoring ? .scoring : .instructions)
             }
             Menu("Advanced") {
                 ForEach(SuiteSetupPage.advanced) { page in
                     Button(page.title) { showConfigurationPage(page) }
                 }
             }.fixedSize().accessibilityIdentifier("Jump to advanced setup")
+            .guideControl(.advanced)
             Spacer()
         }
         .padding(.horizontal, WorkspaceStyle.pagePadding)

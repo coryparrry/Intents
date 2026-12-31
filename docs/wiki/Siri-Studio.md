@@ -122,6 +122,9 @@ the observed calls and arguments, their outcomes and results, and Siri’s reply
 An **Intents check** is a local comparison to help explain the transcript.
 A complete repeat that fails an Apple metric can make the scenario **Failed**;
 a partial repeat can be **Incomplete** even when Apple grades its reached turns.
+Exported tests require every repeat and turn, perfect metric means, and no
+inference or evaluator failures. An imported test that Xcode marked failed
+stays **Failed** even when all Siri metrics pass.
 **Blocked** means prerequisites or reliable evidence were missing. Edits
 mark an earlier result **Stale**. If Apple provides only aggregate metrics,
 the exact number of passing repeats may be unavailable.

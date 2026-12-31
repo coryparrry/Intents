@@ -3,7 +3,7 @@
 A static, responsive Intents showcase with historical browser examples and a
 practical getting-started guide. The report and workflow trace use recorded evaluation
 outputs. The Mac App Intent example shows the JSON contract for a direct action check
-in Intents 1.6.0.
+in Intents 1.8.0.
 
 All commands below run from the `website/` directory. From the repository root, enter it first:
 
@@ -21,6 +21,17 @@ Open `http://127.0.0.1:4173/`. No package installation is required. After changi
 `dist/styles.css` or `dist/native.css`, run `node scripts/inline-styles.mjs` to
 refresh the exact CSS embedded in the homepage. Keeping it inline removes two
 render-blocking requests while preserving the authored cascade and first paint.
+
+## Rebuild the one-letter example
+
+The public example uses a bundled recording with synthetic inputs. On a Mac with the project’s Swift toolchain, regenerate it after changing the replay template, capture or Swift exports.
+
+```sh
+node scripts/refund-replay.mjs
+node scripts/refund-replay.mjs --check
+```
+
+The script runs `intents-bench example --html` and adds the public page links. It never runs inference. Keep `dist/examples/refund-replay.html.md` in sync with the example. Private debugger exports belong outside the website.
 
 ## Checks
 
@@ -92,13 +103,13 @@ layout read.
   proposal. It is not an indexing requirement or a ranking guarantee.
 - `dist/index.html.md` is a linked Markdown product overview. Keep its facts
   and the JSON-LD consistent with the visible site and current product.
-- `dist/getting-started.html` and its Markdown alternate cover the Intents 1.6.0
+- `dist/getting-started.html` and its Markdown alternate cover the Intents 1.8.0
   download, a first evaluation, document suites, instruction comparisons, and
   Mac App Intent tests.
 - Sites serves that HTML at `/getting-started` and redirects its `.html` URL.
   Canonical, sitemap and internal links use the extensionless public route.
   A plain local static server may still require `/getting-started.html`.
-- The 1.6.0 GitHub installer and Homebrew cask were verified on 6 November 2026.
+- The 1.8.0 GitHub installer checksum matched the Homebrew cask on 28 December 2026.
   Recheck published release assets before updating version copy.
 - `.openai/hosting.json` disables the homepage fallback for nonexistent URLs,
   so missing pages return HTTP 404 instead of duplicate homepage content.

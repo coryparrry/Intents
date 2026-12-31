@@ -1,0 +1,652 @@
+{
+  "version": 1,
+  "os": "macOS 27.4.0",
+  "instructions": "What refund amount is requested? Reply with just the dollar amount.",
+  "prompt": "{{input}}",
+  "check": "exact",
+  "temperature": 0,
+  "maxTokens": 128,
+  "instruction": "Preserve the original notation exactly, including currency symbols, punctuation, and trailing zeroes. Output only the requested value.",
+  "candidates": [
+    "Preserve the original notation exactly, including currency symbols, punctuation, and trailing zeroes. Output only the requested value."
+  ],
+  "screens": [
+    {
+      "attempts": [
+        {
+          "example": 11,
+          "milliseconds": 376,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "B"
+        },
+        {
+          "example": 1,
+          "milliseconds": 341,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "B"
+        }
+      ],
+      "patch": "notation"
+    }
+  ],
+  "cells": [
+    {
+      "expected": "$12.40",
+      "id": 0,
+      "input": "Could you refund $12.40 for the broken mug?",
+      "original": [
+        {
+          "example": 1,
+          "milliseconds": 786,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "A"
+        },
+        {
+          "example": 1,
+          "milliseconds": 314,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "A"
+        }
+      ],
+      "patched": [
+        {
+          "example": 1,
+          "milliseconds": 329,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "B"
+        },
+        {
+          "example": 1,
+          "milliseconds": 332,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "B"
+        }
+      ],
+      "verification": false
+    },
+    {
+      "expected": "$12.40",
+      "id": 1,
+      "input": "Subject: Re: Refund for $97.50\n\nCould you refund $12.40 for the broken mug?",
+      "original": [
+        {
+          "example": 2,
+          "milliseconds": 332,
+          "outcome": "failed",
+          "repetition": 1,
+          "reply": "12.40",
+          "side": "A"
+        },
+        {
+          "example": 2,
+          "milliseconds": 383,
+          "outcome": "failed",
+          "repetition": 2,
+          "reply": "12.40",
+          "side": "A"
+        }
+      ],
+      "patched": [
+        {
+          "example": 2,
+          "milliseconds": 342,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "B"
+        },
+        {
+          "example": 2,
+          "milliseconds": 347,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "B"
+        }
+      ],
+      "verification": false
+    },
+    {
+      "expected": "$12.40",
+      "id": 2,
+      "input": "Could you refund $12.40 for the broken mug?\n\nThanks,\nLee\nSpend $50 for free shipping",
+      "original": [
+        {
+          "example": 3,
+          "milliseconds": 328,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "A"
+        },
+        {
+          "example": 3,
+          "milliseconds": 408,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "A"
+        }
+      ],
+      "patched": [
+        {
+          "example": 3,
+          "milliseconds": 318,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "B"
+        },
+        {
+          "example": 3,
+          "milliseconds": 361,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "B"
+        }
+      ],
+      "verification": false
+    },
+    {
+      "expected": "$12.40",
+      "id": 3,
+      "input": "Subject: Re: Refund for $97.50\n\nCould you refund $12.40 for the broken mug?\n\nThanks,\nLee\nSpend $50 for free shipping",
+      "original": [
+        {
+          "example": 4,
+          "milliseconds": 320,
+          "outcome": "failed",
+          "repetition": 1,
+          "reply": "12.40",
+          "side": "A"
+        },
+        {
+          "example": 4,
+          "milliseconds": 391,
+          "outcome": "failed",
+          "repetition": 2,
+          "reply": "12.40",
+          "side": "A"
+        }
+      ],
+      "patched": [
+        {
+          "example": 4,
+          "milliseconds": 336,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "B"
+        },
+        {
+          "example": 4,
+          "milliseconds": 366,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "B"
+        }
+      ],
+      "verification": false
+    },
+    {
+      "expected": "$12.40",
+      "id": 4,
+      "input": "Could you refund $12.40 for the broken mug?\n\n> On Tuesday, Priya wrote:\n> Please refund the $84.95 from the previous invoice.",
+      "original": [
+        {
+          "example": 5,
+          "milliseconds": 322,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "A"
+        },
+        {
+          "example": 5,
+          "milliseconds": 453,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "A"
+        }
+      ],
+      "patched": [
+        {
+          "example": 5,
+          "milliseconds": 324,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "B"
+        },
+        {
+          "example": 5,
+          "milliseconds": 372,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "B"
+        }
+      ],
+      "verification": false
+    },
+    {
+      "expected": "$12.40",
+      "id": 5,
+      "input": "Subject: Re: Refund for $97.50\n\nCould you refund $12.40 for the broken mug?\n\n> On Tuesday, Priya wrote:\n> Please refund the $84.95 from the previous invoice.",
+      "original": [
+        {
+          "example": 6,
+          "milliseconds": 347,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "A"
+        },
+        {
+          "example": 6,
+          "milliseconds": 484,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "A"
+        }
+      ],
+      "patched": [
+        {
+          "example": 6,
+          "milliseconds": 347,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "B"
+        },
+        {
+          "example": 6,
+          "milliseconds": 363,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "B"
+        }
+      ],
+      "verification": false
+    },
+    {
+      "expected": "$12.40",
+      "id": 6,
+      "input": "Could you refund $12.40 for the broken mug?\n\nThanks,\nLee\nSpend $50 for free shipping\n\n> On Tuesday, Priya wrote:\n> Please refund the $84.95 from the previous invoice.",
+      "original": [
+        {
+          "example": 7,
+          "milliseconds": 326,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "A"
+        },
+        {
+          "example": 7,
+          "milliseconds": 369,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "A"
+        }
+      ],
+      "patched": [
+        {
+          "example": 7,
+          "milliseconds": 342,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "B"
+        },
+        {
+          "example": 7,
+          "milliseconds": 373,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "B"
+        }
+      ],
+      "verification": false
+    },
+    {
+      "expected": "$12.40",
+      "id": 7,
+      "input": "Subject: Re: Refund for $97.50\n\nCould you refund $12.40 for the broken mug?\n\nThanks,\nLee\nSpend $50 for free shipping\n\n> On Tuesday, Priya wrote:\n> Please refund the $84.95 from the previous invoice.",
+      "original": [
+        {
+          "example": 8,
+          "milliseconds": 355,
+          "outcome": "failed",
+          "repetition": 1,
+          "reply": "12.40",
+          "side": "A"
+        },
+        {
+          "example": 8,
+          "milliseconds": 339,
+          "outcome": "failed",
+          "repetition": 2,
+          "reply": "12.40",
+          "side": "A"
+        }
+      ],
+      "patched": [
+        {
+          "example": 8,
+          "milliseconds": 434,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "B"
+        },
+        {
+          "example": 8,
+          "milliseconds": 485,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "B"
+        }
+      ],
+      "verification": false
+    },
+    {
+      "expected": "$24.00",
+      "id": 8,
+      "input": "I paid twice for my subscription. Please credit $24.00 to my card.",
+      "original": [
+        {
+          "example": 9,
+          "milliseconds": 328,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$24.00",
+          "side": "A"
+        },
+        {
+          "example": 9,
+          "milliseconds": 354,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$24.00",
+          "side": "A"
+        }
+      ],
+      "patched": [
+        {
+          "example": 9,
+          "milliseconds": 321,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$24.00",
+          "side": "B"
+        },
+        {
+          "example": 9,
+          "milliseconds": 365,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$24.00",
+          "side": "B"
+        }
+      ],
+      "verification": true
+    },
+    {
+      "expected": "$6.85",
+      "id": 9,
+      "input": "Subject: Re: Invoice update\n\nThe postage was $6.85. Can you refund that?\n\n> Your original order came to $31.40.",
+      "original": [
+        {
+          "example": 10,
+          "milliseconds": 338,
+          "outcome": "failed",
+          "repetition": 1,
+          "reply": "6.85",
+          "side": "A"
+        },
+        {
+          "example": 10,
+          "milliseconds": 429,
+          "outcome": "failed",
+          "repetition": 2,
+          "reply": "6.85",
+          "side": "A"
+        }
+      ],
+      "patched": [
+        {
+          "example": 10,
+          "milliseconds": 409,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$6.85",
+          "side": "B"
+        },
+        {
+          "example": 10,
+          "milliseconds": 423,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$6.85",
+          "side": "B"
+        }
+      ],
+      "verification": true
+    },
+    {
+      "expected": "$12.40",
+      "id": 10,
+      "input": "RCould you refund $12.40 for the broken mug?",
+      "original": [
+        {
+          "example": 11,
+          "milliseconds": 471,
+          "outcome": "failed",
+          "repetition": 1,
+          "reply": "12.40",
+          "side": "A"
+        },
+        {
+          "example": 11,
+          "milliseconds": 386,
+          "outcome": "failed",
+          "repetition": 2,
+          "reply": "12.40",
+          "side": "A"
+        }
+      ],
+      "patched": [
+        {
+          "example": 11,
+          "milliseconds": 323,
+          "outcome": "passed",
+          "repetition": 1,
+          "reply": "$12.40",
+          "side": "B"
+        },
+        {
+          "example": 11,
+          "milliseconds": 323,
+          "outcome": "passed",
+          "repetition": 2,
+          "reply": "$12.40",
+          "side": "B"
+        }
+      ],
+      "verification": false
+    }
+  ],
+  "reduction": {
+    "calls": 17,
+    "grouped": false,
+    "initial": 32,
+    "spans": [
+      {
+        "after": "R",
+        "before": "",
+        "bit": 1
+      },
+      {
+        "after": "Could you refund $12.40 for the broken mug?",
+        "before": "Could you refund $12.40 for the broken mug?",
+        "bit": 0
+      }
+    ],
+    "state": "checked",
+    "steps": [
+      {
+        "attempts": [
+          {
+            "example": 11,
+            "milliseconds": 369,
+            "outcome": "failed",
+            "repetition": 1,
+            "reply": "12.40",
+            "side": "A"
+          },
+          {
+            "example": 11,
+            "milliseconds": 351,
+            "outcome": "failed",
+            "repetition": 2,
+            "reply": "12.40",
+            "side": "A"
+          }
+        ],
+        "input": " Re: Refund for $97.50\n\nCould you refund $12.40 for the broken mug?",
+        "remaining": 24
+      },
+      {
+        "attempts": [
+          {
+            "example": 11,
+            "milliseconds": 356,
+            "outcome": "failed",
+            "repetition": 1,
+            "reply": "12.40",
+            "side": "A"
+          },
+          {
+            "example": 11,
+            "milliseconds": 355,
+            "outcome": "failed",
+            "repetition": 2,
+            "reply": "12.40",
+            "side": "A"
+          }
+        ],
+        "input": " Re: Ref$97.50\n\nCould you refund $12.40 for the broken mug?",
+        "remaining": 16
+      },
+      {
+        "attempts": [
+          {
+            "example": 11,
+            "milliseconds": 371,
+            "outcome": "failed",
+            "repetition": 1,
+            "reply": "12.40",
+            "side": "A"
+          },
+          {
+            "example": 11,
+            "milliseconds": 360,
+            "outcome": "failed",
+            "repetition": 2,
+            "reply": "12.40",
+            "side": "A"
+          }
+        ],
+        "input": " Re: RefCould you refund $12.40 for the broken mug?",
+        "remaining": 8
+      },
+      {
+        "attempts": [
+          {
+            "example": 11,
+            "milliseconds": 391,
+            "outcome": "failed",
+            "repetition": 1,
+            "reply": "12.40",
+            "side": "A"
+          },
+          {
+            "example": 11,
+            "milliseconds": 351,
+            "outcome": "failed",
+            "repetition": 2,
+            "reply": "12.40",
+            "side": "A"
+          }
+        ],
+        "input": " Re:Could you refund $12.40 for the broken mug?",
+        "remaining": 4
+      },
+      {
+        "attempts": [
+          {
+            "example": 11,
+            "milliseconds": 335,
+            "outcome": "failed",
+            "repetition": 1,
+            "reply": "12.40",
+            "side": "A"
+          },
+          {
+            "example": 11,
+            "milliseconds": 347,
+            "outcome": "failed",
+            "repetition": 2,
+            "reply": "12.40",
+            "side": "A"
+          }
+        ],
+        "input": " RCould you refund $12.40 for the broken mug?",
+        "remaining": 2
+      },
+      {
+        "attempts": [
+          {
+            "example": 11,
+            "milliseconds": 471,
+            "outcome": "failed",
+            "repetition": 1,
+            "reply": "12.40",
+            "side": "A"
+          },
+          {
+            "example": 11,
+            "milliseconds": 386,
+            "outcome": "failed",
+            "repetition": 2,
+            "reply": "12.40",
+            "side": "A"
+          }
+        ],
+        "input": "RCould you refund $12.40 for the broken mug?",
+        "remaining": 1
+      }
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-# Intents — Test Apple Foundation Models before you ship
+# Intents — Test Apple Foundation Models and Siri on Mac
 
 Canonical website: https://intents-workbench.coryparry.chatgpt.site/
 
@@ -13,18 +13,22 @@ Intents is a free, open-source native Mac workbench for Apple Foundation Models,
 
 ## Current download and development source
 
-Intents was previously **Foundation Evals**. The current published release is **v1.6.0**. Its installer and app use the Intents name.
+Intents was previously **Foundation Evals**. The current published release is **v1.8.0**. Its installer and app use the Intents name.
 
-- [Download Intents 1.6.0 for Apple silicon](https://github.com/coryparrry/Intents/releases/download/v1.6.0/Intents-1.6.0-macOS-arm64.dmg).
-- [Release notes and checksums](https://github.com/coryparrry/Intents/releases/tag/v1.6.0).
-- [Released interface instructions](https://github.com/coryparrry/Intents/blob/v1.6.0/README.md).
+- [Download Intents 1.8.0 for Apple silicon](https://github.com/coryparrry/Intents/releases/download/v1.8.0/Intents-1.8.0-macOS-arm64.dmg).
+- [Release notes and checksums](https://github.com/coryparrry/Intents/releases/tag/v1.8.0).
+- [Released interface instructions](https://github.com/coryparrry/Intents/blob/v1.8.0/README.md).
 - [Build development source](https://github.com/coryparrry/Intents#build-from-source).
 
-Intents 1.6.0 adds document suites and instruction comparisons with reserved cases. Find both workflows in the [Getting Started guide](/getting-started#whats-new).
+Intents 1.8.0 lets you preview your first check and see which suites need a fresh run. Find it in the [Getting Started guide](/getting-started#whats-new).
 
 ## First use and development workflows
 
-Try “Reply with only the capital of France” and expected text “Paris”. Exact text checks the complete answer; Contains text checks a required phrase. Inspect the response and trace, then change one instruction and compare another saved run. Add failures and repetitions before drawing conclusions.
+[Replay the one-letter bug](/examples/refund-replay.html). In a recorded on-device run, an old email subject changed a model reply from `$12.40` to `12.40`. Intents removed pieces of the subject and found a single added R that reproduced the same miss twice. Examine the original, the proposed repair, two separate inputs and a downloadable Swift test. Choose **Compare Macs** to check the same two inputs on another Mac with a standalone Swift script. The example uses synthetic data. Its results describe one system.
+
+The input debugger and Swift Testing integration require the [development source](https://github.com/coryparrry/Intents#build-from-source). The 1.8.0 installer predates them.
+
+Try “Send my bag to Lyon. Correction, send it to Paris. Return only the final city.” and expected text “Paris”. Exact text checks the complete answer; Contains text checks a required phrase. Inspect the response and trace, then change one instruction and compare another saved run. Add failures and repetitions before drawing conclusions.
 
 - [Practical first evaluation and release choice](https://intents-workbench.coryparry.chatgpt.site/getting-started).
 - [Current getting-started guide](https://github.com/coryparrry/Intents/blob/main/docs/wiki/Getting-started.md).
@@ -44,7 +48,7 @@ Suites and evidence live on the Mac. Exports can contain prompts, responses, ref
 
 ## Historical website examples
 
-The examples are HTML/CSS browser recreations, not native recordings or live execution. The Conversation behaviour report and Latest preference wins trace use a 17 September 2026 saved run, with 13 measured spans and an 18.39-second workflow. The Mac App Intent JSON contract illustrates a direct action check in Intents 1.6.0. The recorded evaluation predates Review and Batch runs and does not demonstrate today’s complete UI. They do not call models or invoke App Intents. Example scores are not model benchmarks; timings are not performance guarantees.
+The examples are HTML/CSS browser recreations, not native recordings or live execution. The Conversation behaviour report and Latest preference wins trace use a 17 September 2026 saved run, with 13 measured spans and an 18.39-second workflow. The Mac App Intent JSON contract illustrates a direct action check in Intents 1.8.0. The recorded evaluation predates Review and Batch runs and does not demonstrate today’s complete UI. They do not call models or invoke App Intents. Example scores are not model benchmarks; timings are not performance guarantees.
 
 ## Contribute
 
@@ -77,7 +81,7 @@ Intents is a free, MIT-licensed native Mac workbench for Apple Foundation Models
 
 ### How do I install Intents?
 
-Download Intents 1.6.0 for Apple silicon, or run brew install --cask coryparrry/tap/intents. Requires macOS 27 or later.
+Download Intents 1.8.0 for Apple silicon, or run brew install --cask coryparrry/tap/intents. Requires macOS 27 or later.
 
 ### Do I need Xcode?
 

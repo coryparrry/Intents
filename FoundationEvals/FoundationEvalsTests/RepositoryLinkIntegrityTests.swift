@@ -37,6 +37,24 @@ struct RepositoryLinkIntegrityTests {
         #expect(EvaluationStore(supportDirectory: support).selectedProject == originalPersistedProject)
     }
 
+    /// Reusing the original repository path prevents a rename from publishing a second suite.
+    @Test func reLinkingRenamedSuiteKeepsOneSynchronizedDefinition() throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(at: root.appending(path: "repository"))
+        let store = EvaluationStore(supportDirectory: root.appending(path: "support"))
+        try store.linkSelectedProject(toRepository: repository.path)
+        let original = try #require(EvaluationWorkspacePersistence.repositoryDefinitionURL(
+            project: store.selectedProject, suite: store.selectedSuiteRecord))
+        try store.renameSuite(id: store.selectedSuiteID, name: "A different slug")
+        try store.linkSelectedProject(toRepository: repository.path)
+        try store.renameSuite(id: store.selectedSuiteID, name: "Latest")
+        let files = try FileManager.default.contentsOfDirectory(atPath: original.deletingLastPathComponent().path)
+        #expect(files.filter { $0.hasSuffix(".json") } == [original.lastPathComponent])
+        let saved = try CanonicalJSON.decode(EvaluationSuiteDefinition.self, from: Data(contentsOf: original))
+        #expect(saved == EvaluationSuiteDefinition(suite: store.suite))
+    }
+
     @Test func sameRepositoryThroughCanonicalAliasRemainsLinkable() throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

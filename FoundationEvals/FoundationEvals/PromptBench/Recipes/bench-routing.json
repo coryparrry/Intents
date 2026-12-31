@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "name": "Triage support tickets",
+  "a": {
+    "instructions": "Classify this support ticket.",
+    "prompt": "{{input}}"
+  },
+  "b": {
+    "instructions": "Choose one queue. Reply only with Billing, Access, or Bug. Sign-in trouble belongs to Access. Charges belong to Billing.",
+    "prompt": "{{input}}"
+  },
+  "check": "exact",
+  "examples": [
+    {
+      "input": "I was charged twice for April.",
+      "expected": "Billing"
+    },
+    {
+      "input": "I forgot my password and can’t sign in.",
+      "expected": "Access"
+    },
+    {
+      "input": "The editor crashes every time I paste an image.",
+      "expected": "Bug"
+    }
+  ],
+  "repetitions": 1,
+  "maxTokens": 256
+}

@@ -9,6 +9,7 @@ private final class ElapsedRecoveryFixture {
     let worker = ProductionWorker(id: "original", name: "Original", platform: "macOS", operatingSystem: "26",
                                   hardware: "original", locale: "en_GB", model: "fixture")
 
+    /// Creates an isolated job with timing gates to exercise interruption recovery and qualification.
     init(safety: ProductionReplaySafety = .sideEffects, count: Int = 1, chunkSize: Int = 100) throws {
         storage = try ProductionStorage(root: directory.appendingPathComponent("store"))
         let input = directory.appendingPathComponent("input.jsonl")
@@ -24,6 +25,7 @@ private final class ElapsedRecoveryFixture {
             executionRevision: ProductionCodec.digest(context), executionContext: context)
         config.replaySafety = safety; config.chunkSize = chunkSize; config.maximumAttempts = 2
         config.maximumElapsedSeconds = 60; config.targets = [.init(platform: "macOS")]
+        config.gate.maximumAverageMilliseconds = 100
         job = try storage.createJob(name: "Recovery", datasetRevision: dataset.revision, configuration: config)
     }
 
@@ -57,6 +59,7 @@ private final class ElapsedRecoveryFixture {
 @Suite(.serialized) struct ProductionElapsedRecoveryTests {
     // Layout 0 has only interrupted work; 1 has an earlier fresh slot in the same
     // chunk; 2 has an earlier fresh chunk. Both mixed layouts must terminate.
+    /// Verifies elapsed jobs finalize interrupted evidence without inventing qualifying timing data.
     @Test(arguments: [ProductionReplaySafety.sideEffects, .inference], [0, 1, 2])
     func expiredBudgetStillFinalizesInterruptedEvidence(safety: ProductionReplaySafety, layout: Int) async throws {
         let mixed = layout != 0, slot = mixed ? 1 : 0
@@ -78,6 +81,7 @@ private final class ElapsedRecoveryFixture {
         #expect(try fixture.storage.chunk(fixture.job, index: slot / fixture.job.configuration.chunkSize).lease == nil)
         if mixed { #expect(try fixture.storage.chunk(fixture.job, index: 0).records[0] == nil) }
         if safety == .sideEffects {
+            #expect(record.response.latencyAvailable == false)
             let id = record.response.requestID
             try fixture.storage.appendReview(jobID: fixture.job.id, slot: slot,
                 event: .init(requestID: id, reviewer: "A", action: .assign, assignee: "A", note: "Verify action"))
@@ -85,6 +89,8 @@ private final class ElapsedRecoveryFixture {
                 event: .init(requestID: id, reviewer: "A", action: .reconcile, note: "Verified persisted state",
                     reconciledResponse: .init(requestID: id, outcome: .passed, cost: 0.4)))
             #expect(try fixture.storage.review(jobID: fixture.job.id, requestID: id).response?.outcome == .passed)
+            let report = try fixture.storage.report(jobID: fixture.job.id)
+            #expect(report.averageMilliseconds == nil && report.exitCode == 20)
         }
     }
 
@@ -116,5 +122,30 @@ private final class ElapsedRecoveryFixture {
         try fixture.setStartedAt(Date())
         #expect(try await fixture.run() == 1)
         #expect(try fixture.storage.record(jobID: fixture.job.id, slot: 0).response.outcome == .needsEvidence)
+    }
+}
+
+extension ProductionElapsedRecoveryTests {
+    /// Tests legacy zero placeholders with a verdict alone and with independently measured timing.
+    @Test(arguments: [nil, false, true] as [Bool?])
+    func legacyRecoveryRequiresExplicitLatencyMeasurement(flag: Bool?) async throws {
+        let measured = flag != false
+        let fixture = try ElapsedRecoveryFixture()
+        let storage = fixture.storage, job = fixture.job
+        try fixture.interrupt()
+        _ = try await fixture.run()
+        var chunk = try storage.chunk(job, index: 0)
+        chunk.records[0]?.response.latencyAvailable = nil
+        try storage.writeChunk(chunk, job: job, index: 0)
+        let id = storage.requestID(job, slot: 0)
+        try storage.appendReview(jobID: job.id, slot: 0,
+            event: .init(requestID: id, reviewer: "A", action: .assign, assignee: "A", note: "Verify"))
+        try storage.appendReview(jobID: job.id, slot: 0,
+            event: .init(requestID: id, reviewer: "A", action: .reconcile, note: "Verified action",
+                reconciledResponse: .init(requestID: id, outcome: .passed,
+                    latencyMilliseconds: measured ? 45 : 0, latencyAvailable: flag == false ? nil : flag)))
+        let report = try storage.report(jobID: job.id)
+        #expect(report.averageMilliseconds == (measured ? 45 : nil))
+        #expect(report.exitCode == (measured ? 0 : 20))
     }
 }

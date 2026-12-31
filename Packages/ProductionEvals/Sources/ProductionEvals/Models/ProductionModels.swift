@@ -163,6 +163,10 @@ public struct ProductionResponse: Codable, Sendable, Equatable {
     public var explanation: String?
     public var latencyMilliseconds: Double
     public var latencyAvailable: Bool? = nil
+    /// Informational estimate. A verified charge must be supplied separately in cost.
+    public var estimatedCost: Double? = nil
+    /// The backend cannot serve subsequent requests until the operator intervenes.
+    public var pauseBatch: Bool? = nil
     public var cost: Double?
     public var retryable: Bool
     public var artifact: Data?
@@ -203,6 +207,8 @@ public struct ProductionLease: Codable, Sendable { public var token: UUID; publi
 public struct ProductionChunk: Codable, Sendable {
     public var index: Int
     public var lease: ProductionLease?
+    /// Reservations to release after restoring attempts that never reached the executor.
+    var undispatchedReservations: [Int: String]?
     public var attempts: [Int: ProductionAttempt] = [:]
     public var records: [Int: ProductionRecord] = [:]
 }

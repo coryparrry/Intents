@@ -31,7 +31,7 @@ dwarf="$dsym/Contents/Resources/DWARF/$executable"
 [[ -f "$binary" && -f "$dwarf" ]] || { echo 'Archive binary or matching dSYM is missing.' >&2; exit 1; }
 codesign --verify --strict --deep "$app"
 signature="$(codesign -dvvv "$app" 2>&1)"
-printf '%s\n' "$signature" | grep -q '^Authority=Developer ID Application:' || {
+grep -q '^Authority=Developer ID Application:' <<< "$signature" || {
   echo 'Symbols require a Developer ID signed Release archive.' >&2; exit 1;
 }
 app_uuids="$(xcrun dwarfdump --uuid "$binary" | awk '/^UUID:/ { print $2, $3 }' | sort)"

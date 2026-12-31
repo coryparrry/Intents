@@ -1,6 +1,21 @@
 import Foundation
 import CoreFoundation
 
+/// Bound the actual read, including when metadata changes during the product snapshot.
+package func readNativeInput(_ url: URL, overflow: MacIntentTestingError) throws -> Data {
+    let handle = try FileHandle(forReadingFrom: url)
+    defer { try? handle.close() }
+    return try readNativeInput(handle, overflow: overflow)
+}
+
+/// Consume at most one byte past the limit, without depending on a prior file-size query.
+func readNativeInput(_ handle: FileHandle, overflow: MacIntentTestingError) throws -> Data {
+    let limit = 16 * 1024 * 1024
+    let data = try handle.read(upToCount: limit + 1) ?? Data()
+    guard data.count <= limit else { throw overflow }
+    return data
+}
+
 extension MacIntentCatalog {
     /// Compiled metadata is a best-effort discovery index, not proof that the
     /// system runtime can invoke an action. Apple does not expose iterable definitions.
@@ -32,18 +47,17 @@ extension MacIntentCatalog {
         }
         let metadata = appURL.appendingPathComponent("Contents/Resources/Metadata.appintents/extract.actionsdata")
         let data: Data
-        do { data = try Data(contentsOf: metadata) }
+        let overflow = MacIntentTestingError("The app’s App Intents metadata is too large to inspect.", code: .unsupportedActions)
+        do { data = try readNativeInput(metadata, overflow: overflow) }
+        catch let error as MacIntentTestingError { throw error }
         catch let error as CocoaError where [.fileReadNoSuchFile, .fileNoSuchFile].contains(error.code) {
             throw MacIntentTestingError("This build does not include App Intents. Build the Mac app with your Siri actions, then choose that updated build.", code: .missingActions)
         } catch {
             throw MacIntentTestingError("The app’s Siri actions could not be read. Choose the app again to grant access. \(error.localizedDescription)", code: .unreadableActions)
         }
-        guard data.count <= 16 * 1024 * 1024 else {
-            throw MacIntentTestingError("The app’s App Intents metadata is too large to inspect.", code: .unsupportedActions)
-        }
         let decoded = try decode(data: data, bundleIdentifier: identifier, appURL: appURL)
         let identity = try MacIntentProductIdentity.capture(appURL)
-        guard try Data(contentsOf: metadata) == data, try Data(contentsOf: infoURL) == infoData else {
+        guard try readNativeInput(metadata, overflow: overflow) == data, try Data(contentsOf: infoURL) == infoData else {
             throw MacIntentTestingError("The app's metadata changed while its catalog was being read. Select the app again.")
         }
         return .init(bundleIdentifier: identifier, appURL: appURL, actions: decoded.actions, productIdentity: identity)

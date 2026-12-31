@@ -13,6 +13,20 @@ from ci_native_routes import APP, TESTS, UI_TESTS, TARGET, select_native_tests
 class NativeRoutingTests(unittest.TestCase):
 
 
+    def test_comparison_resources_and_editor_retain_playground_tests(self):
+        """Changes to shared recipes, views and stores exercise the native bridge too."""
+        for source in ("PromptBench/Recipes/bench-routing.json", "Views/BenchEditor.swift", "Stores/PlaygroundSession.swift",
+                       "Views/MacCheckSheet.swift", "Stores/MacCheckSession.swift",
+                       "Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift",
+                       "Views/InputDebuggerView.swift", "Views/DebuggerEditor.swift", "Views/DebuggerResults.swift", "Stores/DebuggerSession.swift"):
+            tests = select_native_tests([APP + source], True, ROOT)
+            self.assertIn(TARGET + "/BenchSessionTests", tests)
+            self.assertIn(TARGET + "/DebuggerSessionTests", tests)
+            self.assertIn(TARGET + "/TutorialTests", tests)
+            self.assertIn(TARGET + "/PlaygroundTests", tests)
+            self.assertIn(TARGET + "/PlaygroundJSONTests", tests)
+            self.assertIn(TARGET + "/EntryPresentationTests", tests)
+
     def test_settings_select_their_hosted_contracts(self):
         tests = select_native_tests([APP + "Views/AppSettingsView.swift"], True, ROOT)
         self.assertIn(TARGET + "/MCPDebugLaunchConfigurationTests", tests)

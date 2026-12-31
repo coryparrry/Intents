@@ -17,7 +17,7 @@ extension EvaluationRunner {
         var cost: EvaluationCost? = nil
     }
 
-    static let judgePromptVersion = "rubric-v13-document-question-context"
+    static let judgePromptVersion = "rubric-v14-document-candidate-quotes"
 
     static let judgeInstructions = """
         Evaluate the candidate response against each numbered rubric requirement.
@@ -118,6 +118,13 @@ extension EvaluationRunner {
                 var trace = external.trace
                 trace.checks = judgment.checks
                 trace.judgedCriterionIndexes = semanticIndexes.map { $0 + 1 }
+                if evaluationCase.documentEvidence != nil,
+                   let issue = Self.documentEvidenceIssue(remappedChecks, response: response) {
+                    trace.validationError = issue
+                    return JudgeOutcome(status: .unscored, rationale: issue, durationMilliseconds: external.durationMilliseconds,
+                        usage: external.usage, errorCategory: "documentEvidence", errorMessage: issue,
+                        trace: trace, identity: external.identity, cost: external.cost)
+                }
                 return JudgeOutcome(status: judgment.score >= EvaluationSuite.judgePassingScore ? .passed : .failed,
                     score: judgment.score, rationale: judgment.rationale, durationMilliseconds: external.durationMilliseconds,
                     usage: external.usage, trace: trace, identity: external.identity, cost: external.cost)
@@ -208,6 +215,13 @@ extension EvaluationRunner {
                     let judgment = EvaluationJudge.aggregate(checks: objectiveChecks + remappedChecks)
                     judgeTrace.checks = judgment.checks
                     workflowRecorder?.finish(judgeSpanID, metadata: EvaluationWorkflowRecorder.usageMetadata(totalUsage))
+                    if evaluationCase.documentEvidence != nil,
+                       let issue = Self.documentEvidenceIssue(remappedChecks, response: response) {
+                        judgeTrace.validationError = issue
+                        return JudgeOutcome(status: .unscored, rationale: issue,
+                            durationMilliseconds: Self.milliseconds(since: started), usage: totalUsage,
+                            errorCategory: "documentEvidence", errorMessage: issue, trace: judgeTrace)
+                    }
                     return JudgeOutcome(status: judgment.score >= EvaluationSuite.judgePassingScore ? .passed : .failed,
                         score: judgment.score, rationale: judgment.rationale,
                         durationMilliseconds: Self.milliseconds(since: started), usage: totalUsage,

@@ -181,16 +181,15 @@ public final class SiriStudioRunner {
             directory: outputDirectory, environment: environment, log: log, timeout: 30, standardOutput: testTree)
         guard status == 0 else { throw MacIntentTestingError("Could not verify which Studio tests ran in this bundle.") }
         let tests = try SiriStudioAttachments.studioTests(Data(contentsOf: testOutput))
-        let selected = document.scenarios.filter { tests[$0.id] != nil }
+        let selected = document.scenarios.compactMap { scenario in
+            tests[scenario.id].map { evidence.result(for: scenario, bundleIdentifier: document.bundleIdentifier, importedTest: $0) }
+        }
         guard !selected.isEmpty else { throw MacIntentTestingError("No generated Siri Studio tests match this document.") }
         let summary = try await session.readSummary(resultURL, directory: outputDirectory, environment: environment, log: log)
         let facts = try SiriStudioAttachments.runFacts(Data(contentsOf: summary))
         let record = SiriStudioRunRecord(document: document, productIdentity: nil, xcodeBuild: nil,
             osBuild: facts.osBuild, startedAt: facts.started, endedAt: facts.ended, sourceURL: nil, resultBundleURL: resultURL,
-            logURL: logURL, scenarios: selected.map {
-                evidence.result(for: $0, bundleIdentifier: document.bundleIdentifier, blocked: tests[$0.id] == true ? nil : "The Studio test did not execute exactly once.",
-                                allowStale: true)
-            })
+            logURL: logURL, scenarios: selected)
         try record.write(to: outputDirectory)
         return record
     }

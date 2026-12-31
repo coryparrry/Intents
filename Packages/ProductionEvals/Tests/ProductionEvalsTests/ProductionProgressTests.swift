@@ -28,6 +28,9 @@ struct ProductionProgressTests {
         let progress = try storage.progress(jobID: job.id)
         #expect(progress.completed == 3 && progress.planned == 3 && progress.phase == "completed")
         #expect(try storage.report(jobID: job.id).completed == progress.completed)
+        #expect(throws: ProductionFailure.self) { try storage.setControl(jobID: job.id, paused: true, requireUnfinished: true) }
+        #expect(throws: ProductionFailure.self) { try storage.setControl(jobID: job.id, cancelled: true, requireUnfinished: true) }
+        #expect(try storage.report(jobID: job.id).phase == "completed")
         try storage.setControl(jobID: job.id, paused: true)
         #expect(try storage.progress(jobID: job.id).phase == "paused")
         #expect(try storage.progress(jobID: job.id).phase == storage.report(jobID: job.id).phase)

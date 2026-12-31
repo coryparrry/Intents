@@ -39,10 +39,14 @@ struct Options {
             "pause": ["job"], "resume": ["job"], "cancel": ["job"],
             "review": ["job","slot","reviewer","verdict","note"], "adjudicate": ["job","slot","reviewer","verdict","note"],
             "assign": ["job","slot","reviewer","assignee","note"], "reconcile": ["job","slot","reviewer","result","note"],
+            "settle-cost": ["job","slot","reviewer","cost","note"],
             "schedule": ["job","interval","runs","paused"]]
         guard let permitted = allowed[command], Set(result.keys).subtracting(permitted.union(["storage"])).isEmpty else { throw ProductionFailure.invalid("Unknown command or option.\n" + Self.help) }
         if command == "job" || command == "worker" {
             guard ["native","captured","executor"].filter({ result[$0] != nil }).count == 1 else { throw ProductionFailure.invalid("Choose exactly one execution backend.") }
+        }
+        guard (result["max-cost"] == nil) == (result["cost-per-attempt"] == nil) else {
+            throw ProductionFailure.invalid("Supply --max-cost and --cost-per-attempt together. Use an explicit 0 for free attempts.")
         }
         values = result
     }
@@ -77,6 +81,7 @@ struct Options {
       assign --job UUID --slot N --reviewer NAME --assignee NAME --note TEXT
       adjudicate --job UUID --slot N --reviewer NAME --verdict passed|failed|needsEvidence --note TEXT
       reconcile --job UUID --slot N --reviewer NAME --result /verified-response.json --note TEXT
+      settle-cost --job UUID --slot N --reviewer NAME --cost USD --note TEXT
       schedule --job UUID --interval SECONDS --runs N [--paused]
       tick
     Storage and worker provenance are local/trusted; they are not hardware attestation.
@@ -158,13 +163,16 @@ struct ProductionEvalsCLI {
             try storage.setControl(jobID: id, paused: options.command == "cancel" ? nil : options.command == "pause",
                                    cancelled: options.command == "cancel" ? true : nil)
             try printJSON(storage.control(storage.loadJob(id)))
-        case "review", "assign", "adjudicate", "reconcile":
+        case "review", "assign", "adjudicate", "reconcile", "settle-cost":
+            if options.command == "settle-cost" { _ = try options.required("cost") }
             let id = try options.uuid("job"), slot = try options.integer("slot", default: -1), job = try storage.loadJob(id)
-            let action: ProductionReviewAction = options.command == "assign" ? .assign : options.command == "adjudicate" ? .adjudicate : options.command == "reconcile" ? .reconcile : .label
+            let action: ProductionReviewAction = options.command == "settle-cost" ? .settleCost
+                : ProductionReviewAction(rawValue: options.command) ?? .label
             let response = try options.values["result"].map { _ in try ProductionCodec.decode(ProductionResponse.self, Data(contentsOf: options.url("result"))) }
             let outcome = options.values["verdict"].flatMap(ProductionOutcome.init(rawValue:))
             let event = ProductionReviewEvent(requestID: storage.requestID(job, slot: slot), reviewer: try options.required("reviewer"), action: action,
-                assignee: options.values["assignee"], outcome: outcome, note: try options.required("note"), reconciledResponse: response)
+                assignee: options.values["assignee"], outcome: outcome, note: try options.required("note"), reconciledResponse: response,
+                verifiedCost: action == .settleCost ? try options.number("cost", default: 0) : nil)
             try storage.appendReview(jobID: id, slot: slot, event: event); try printJSON(storage.review(jobID: id, requestID: event.requestID))
         case "schedule":
             let schedule = ProductionSchedule(templateJobID: try options.uuid("job"), intervalSeconds: try options.number("interval", default: 3600),
@@ -200,10 +208,16 @@ struct ProductionEvalsCLI {
             for job in jobs where remaining > 0 {
                 let kind = (try? JSONSerialization.jsonObject(with: job.configuration.executionContext) as? [String: Any])?["kind"] as? String
                 let expectedKind = native ? "foundation-models" : options.values["captured"] != nil ? "captured-output-review-v1" : "command"
-                guard kind == expectedKind else { continue }
+                guard kind == expectedKind, job.configuration.targets.contains(where: { $0.matches(worker) }) else {
+                    if options.values["job"] != nil { throw ProductionFailure.invalid("Selected worker backend or target does not match the requested job.") }
+                    continue
+                }
                 if !native, expectedKind == "command" {
                     let context = try ProductionCodec.decode(ProductionCommandContext.self, job.configuration.executionContext)
-                    guard context.executableDigest == (try ProductionCommandExecutor(executable: options.url("executor"))).executableDigest else { continue }
+                    guard context.executableDigest == (try ProductionCommandExecutor(executable: options.url("executor"))).executableDigest else {
+                        if options.values["job"] != nil { throw ProductionFailure.invalid("Selected executable does not match the requested job's frozen digest.") }
+                        continue
+                    }
                 }
                 let committed = WorkerCommitProgress()
                 defer { remaining -= committed.count.withLock { $0 } }

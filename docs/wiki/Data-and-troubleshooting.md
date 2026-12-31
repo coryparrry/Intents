@@ -61,6 +61,10 @@ If the app includes the updater, use **Intents → Check for Updates…**. Relea
 3. Make sure that the case has a prompt and the required expected text.
 4. Make sure that the model, provider settings, tool schema, and reference import are ready.
 
+### A previous run still needs recovery
+
+If Intents cannot read a suite’s `active-run.json`, it blocks new runs that would overwrite the file. Quit Intents and preserve the suite folder before attempting recovery. Restore a readable checkpoint from your backup or move the damaged file to a private location outside the suite folder. Reopen Intents. Moving the file leaves any partial results in it out of run history.
+
 ### A completed run is absent from history
 
 If **Retry Save** appears, restore storage access. Then select **Retry Save** before you start another run. Otherwise, select the correct project and suite. The sidebar Runs list belongs to the selected suite.

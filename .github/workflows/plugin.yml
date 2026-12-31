@@ -38,6 +38,7 @@ jobs:
         run: |
           npm run typecheck
           npm run build:ui
+          git diff --exit-code -- ui/app.html
       - name: Test the server, interface, and installed package
         run: npm test
       - name: Test bundled native engine and protocol

@@ -38,6 +38,7 @@ final class EvaluationStore {
         didSet { cachedReviewProjection = nil; cachedDiverseReviewSamples = nil }
     }
     private(set) var judgeConnections: [EvaluationJudgeConnection]
+    @ObservationIgnored private var pendingConnectionChecks: [UUID: UUID] = [:]
     private(set) var latestJudgeCheck: EvaluationJudgeCheckReport?
     private(set) var isReassessing = false
     var selection = SidebarSelection.overview
@@ -539,21 +540,38 @@ final class EvaluationStore {
         }
     }
 
+    /// Reuses the bounded import and image decoder without writing to the active suite.
+    nonisolated static func playgroundImage(_ url: URL) throws -> PreparedAttachment {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image),
+              let mime = type.preferredMIMEType else { throw ImportError.unsupportedType }
+        let data = try EvaluationAttachmentStorage.readImportFile(at: url, isImage: true, maximumBytes: maximumImageBytes)
+        return try prepareAttachment(id: UUID(), name: url.lastPathComponent, mediaType: mime, data: data)
+    }
+
     /// Creates and selects a fresh suite in the current project and returns its ID.
     /// Without a starter or document draft the suite is empty. Failed staging or catalog publication removes the new directory.
     @discardableResult
-    func createSuite(name: String, starter: EvaluationStarterPack? = nil, documentDraft: EvaluationDocumentDraft? = nil) throws -> UUID {
+    func createSuite(name: String, starter: EvaluationStarterPack? = nil, documentDraft: EvaluationDocumentDraft? = nil,
+                     playground: EvaluationSuite? = nil, image: PreparedAttachment? = nil) throws -> UUID {
         try requireIdle()
         try preserveCurrentDraftBeforeWorkspaceChange()
         if let documentDraft, documentDraft.projectID != selectedProjectID {
             throw EvaluationStoreError.invalidSuite("Open the document draft's original project before creating its suite.")
         }
-        var newSuite = try documentDraft?.makeSuite() ?? starter?.makeSuite() ?? EvaluationSuite()
-        if documentDraft == nil, starter == nil { newSuite.cases = [] }
+        var newSuite = try documentDraft?.makeSuite() ?? starter?.makeSuite() ?? playground ?? EvaluationSuite()
+        if let playground {
+            guard documentDraft == nil, starter == nil, playground.attachments == (image.map { [$0.attachment] } ?? []) else {
+                throw EvaluationStoreError.invalidSuite("The Playground snapshot no longer matches its inputs.")
+            }
+        } else if image != nil {
+            throw ImportError.unreadableImage
+        } else if documentDraft == nil, starter == nil { newSuite.cases = [] }
         if documentDraft == nil { newSuite.id = UUID() }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty { newSuite.name = trimmed }
-        if documentDraft != nil, let issue = validationIssue(for: newSuite, includeModelReadiness: false) {
+        if documentDraft != nil || playground != nil, let issue = validationIssue(for: newSuite, includeModelReadiness: false) {
             throw EvaluationStoreError.invalidSuite(issue)
         }
         let now = Date()
@@ -587,6 +605,7 @@ final class EvaluationStore {
         }
         do {
             try EvaluationWorkspacePersistence.createSuiteDirectories(at: directory)
+            if let image { _ = try image.writeImage(in: directory.appending(path: "Attachments", directoryHint: .isDirectory)) }
             try CanonicalJSON.data(for: newSuite).write(to: directory.appending(path: "suite.json"), options: .atomic)
             try updateProject(selectedProjectID) { project in
                 project.suites.append(record)
@@ -1046,11 +1065,11 @@ final class EvaluationStore {
     func saveJudgeConnection(_ connection: EvaluationJudgeConnection, apiKey: String?) throws {
         if let issue = connection.validationIssue { throw EvaluationStoreError.invalidSuite(issue) }
         var storedConnection = connection
-        if let existing = judgeConnections.first(where: { $0.id == connection.id }),
-           existing.disclosureDigest != connection.disclosureDigest {
-            storedConnection.lastCheckedAt = nil
-            storedConnection.lastCheckMessage = nil
-        }
+        // Check evidence belongs to this store. A settings draft can itself be stale.
+        let existing = judgeConnections.first { $0.id == connection.id }
+        let retainCheck = apiKey == nil && existing?.disclosureDigest == connection.disclosureDigest
+        storedConnection.lastCheckedAt = retainCheck ? existing?.lastCheckedAt : nil
+        storedConnection.lastCheckMessage = retainCheck ? existing?.lastCheckMessage : nil
         let previousSecret: Data?
         if apiKey != nil || connection.requiresAPIKey {
             previousSecret = try EvaluationJudgeCredentialStore.snapshot(connectionID: connection.id)
@@ -1081,8 +1100,9 @@ final class EvaluationStore {
             throw error
         }
         judgeConnections = updatedConnections
+        pendingConnectionChecks[connection.id] = nil
         if latestJudgeCheck?.connectionID == connection.id,
-           previousConnections.first(where: { $0.id == connection.id }) != storedConnection {
+           apiKey != nil || existing != storedConnection {
             latestJudgeCheck = nil
         }
     }
@@ -1090,19 +1110,22 @@ final class EvaluationStore {
     /// Deletes unused judge metadata and its Keychain secret.
     /// Throws when a saved suite references the connection; credential failure triggers restoration attempts.
     func deleteJudgeConnection(id: UUID) throws {
-        guard !workspace.projects.contains(where: { project in
-            project.suites.contains { record in
+        for project in workspace.projects {
+            for record in project.suites {
+                let directory = EvaluationWorkspacePersistence.suiteDirectory(
+                    supportDirectory: supportDirectory, projectID: project.id, suiteID: record.id
+                )
                 guard let suite = EvaluationWorkspaceStatePersistence.loadSuite(
-                    from: EvaluationWorkspacePersistence.suiteDirectory(
-                        supportDirectory: supportDirectory,
-                        projectID: project.id,
-                        suiteID: record.id
+                    from: directory, expectedSuiteID: record.id
+                ).suite else {
+                    throw EvaluationStoreError.resourceConflict(
+                        "Cannot check judge use in “\(record.name)”. Restore the saved suite before deleting this connection."
                     )
-                ).suite else { return false }
-                return suite.judgeConfiguration.connectionID == id
+                }
+                if suite.judgeConfiguration.connectionID == id {
+                    throw EvaluationStoreError.resourceConflict("Choose another judge for every suite before deleting this connection.")
+                }
             }
-        }) else {
-            throw EvaluationStoreError.resourceConflict("Choose another judge for every suite before deleting this connection.")
         }
         let previousConnections = judgeConnections
         let previousSecret = try EvaluationJudgeCredentialStore.snapshot(connectionID: id)
@@ -1116,33 +1139,36 @@ final class EvaluationStore {
             throw error
         }
         judgeConnections = updatedConnections
+        pendingConnectionChecks[id] = nil
         if latestJudgeCheck?.connectionID == id { latestJudgeCheck = nil }
     }
 
-    /// Checks the connection asynchronously and persists its latest check result if it still exists.
-    /// Publishes success or failure through the main-actor notice instead of throwing.
-    func checkJudgeConnection(id: UUID) async {
+    /// A save (including a key change), deletion or newer check invalidates this request.
+    func checkJudgeConnection(
+        id: UUID, client: EvaluationCompatibleJudgeClient = .init()
+    ) async throws -> EvaluationJudgeConnectionCheck {
         guard let connection = judgeConnections.first(where: { $0.id == id }) else {
-            notice = "Judge connection not found."
-            return
+            throw EvaluationStoreError.resourceNotFound("Judge connection")
         }
-        do {
-            let resolved = EvaluationResolvedJudgeConnection(
-                connection: connection,
-                apiKey: try EvaluationJudgeCredentialStore.load(connection: connection)
-            )
-            let result = try await EvaluationCompatibleJudgeClient().checkConnection(resolved)
-            if let index = judgeConnections.firstIndex(where: { $0.id == id }) {
-                var updatedConnections = judgeConnections
-                updatedConnections[index].lastCheckedAt = result.checkedAt
-                updatedConnections[index].lastCheckMessage = result.message
-                try persistJudgeConnections(updatedConnections)
-                judgeConnections = updatedConnections
-            }
-            notice = result.message
-        } catch {
-            notice = "Judge connection check failed: \(error.localizedDescription)"
+        let resolved = EvaluationResolvedJudgeConnection(
+            connection: connection, apiKey: try EvaluationJudgeCredentialStore.load(connection: connection)
+        )
+        let request = UUID()
+        pendingConnectionChecks[id] = request
+        defer {
+            if pendingConnectionChecks[id] == request { pendingConnectionChecks[id] = nil }
         }
+        let result = try await client.checkConnection(resolved)
+        guard pendingConnectionChecks[id] == request,
+              let index = judgeConnections.firstIndex(where: { $0.id == id }) else {
+            throw EvaluationStoreError.resourceConflict("The judge connection changed or a newer check started. Check again.")
+        }
+        var updatedConnections = judgeConnections
+        updatedConnections[index].lastCheckedAt = result.checkedAt
+        updatedConnections[index].lastCheckMessage = result.message
+        try persistJudgeConnections(updatedConnections)
+        judgeConnections = updatedConnections
+        return result
     }
 
     var externalJudgeDisclosure: String? {
@@ -2489,7 +2515,7 @@ final class EvaluationStore {
         }
         let repository = EvaluationRepositoryLink(rootPath: root.path)
         let filename = "\(Self.repositorySlug(suite.name))-\(suite.id.uuidString.lowercased()).json"
-        let relativePath = repository.definitionsDirectory + "/" + filename
+        let relativePath = selectedSuiteRecord.repositoryDefinitionPath ?? (repository.definitionsDirectory + "/" + filename)
         guard EvaluationWorkspacePersistence.safeRelativePath(relativePath) else {
             throw EvaluationWorkspaceError.invalidRepositoryPath
         }
@@ -2845,8 +2871,14 @@ final class EvaluationStore {
         return "A finished run still needs to be saved to history. Restore storage access, then retry."
     }
 
+    /// Recovery removes settled markers. Never replace a marker it could not settle.
+    private var unresolvedCheckpointMessage: String? {
+        guard activeRun == nil, FileManager.default.fileExists(atPath: activeRunURL.path) else { return nil }
+        return "A previous run still needs recovery. Recover or move active-run.json from this suite’s folder and reopen the app before starting a run."
+    }
+
     var runBlocker: String? {
-        pendingRunSaveMessage ?? validationIssue(for: draftSuite)
+        pendingRunSaveMessage ?? unresolvedCheckpointMessage ?? validationIssue(for: draftSuite)
     }
 
     var suiteRevision: String {
@@ -2909,6 +2941,7 @@ final class EvaluationStore {
             return
         }
         draftSuite.cases.removeAll { $0.id == id }
+        draftSuite.releasePolicy.criticalCaseIDs.removeAll { $0 == id }
         _ = saveSuite()
     }
 
@@ -3656,6 +3689,7 @@ final class EvaluationStore {
         }
         try requireIdle()
         try requireRevision(expectedRevision)
+        if let unresolvedCheckpointMessage { throw EvaluationStoreError.persistence(unresolvedCheckpointMessage) }
         refreshModelMetadata()
         guard let issue = validationIssue(for: suite) else {
             let suiteSnapshot = suite
@@ -5337,8 +5371,8 @@ final class EvaluationStore {
 
     /// Returns the suite's approved external judge when rubric judging requires it, otherwise nil.
     /// Throws for missing connections, credentials, or approval that no longer matches the disclosure contract.
-    private func resolvedJudge(for suite: EvaluationSuite) throws -> EvaluationResolvedJudgeConnection? {
-        guard suite.scoringMode == .modelJudge, suite.needsModelJudge,
+    private func resolvedJudge(for suite: EvaluationSuite, needsJudge: Bool? = nil) throws -> EvaluationResolvedJudgeConnection? {
+        guard suite.scoringMode == .modelJudge, needsJudge ?? suite.needsModelJudge,
               suite.judgeConfiguration.usesExternalConnection else { return nil }
         guard let connectionID = suite.judgeConfiguration.connectionID else {
             throw EvaluationStoreError.invalidSuite("Choose an independent judge connection.")
@@ -5821,7 +5855,15 @@ private struct AttachmentInput: Sendable {
     var data: Data
 }
 
-private struct PreparedAttachment: Sendable {
+struct PreparedAttachment: Sendable, Equatable {
+    /// Writes validated bytes to a fresh image path within the specified private directory.
+    nonisolated func writeImage(in directory: URL) throws -> URL {
+        guard let imageData, let name = attachment.storedFilename else { throw ImportError.unreadableImage }
+        let url = try EvaluationAttachmentStorage.storedFileURL(filename: name, attachmentID: attachment.id, in: directory)
+        try imageData.write(to: url, options: .withoutOverwriting)
+        return url
+    }
+
     var attachment: EvaluationAttachment
     var imageData: Data?
     var truncated: Bool
@@ -5933,7 +5975,8 @@ extension EvaluationStore {
         if context.suite.judgeConfiguration.usesExternalConnection && !externalDisclosureApproved {
             throw ProductionFailure.invalid("Approve disclosure of this dataset's prompts, outputs and references to the configured external judge before running.")
         }
-        let judge = try resolvedJudge(for: context.suite)
+        // Legacy frozen suites omit their cases. Resolve conservatively when no dataset decision was frozen.
+        let judge = try resolvedJudge(for: context.suite, needsJudge: context.requiresSemanticJudge ?? true)
         let owner = UUID(); snapshotExecutionOwnerID = owner
         return (owner, judge)
     }

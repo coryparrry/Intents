@@ -109,16 +109,20 @@ final class ProductionWorkspaceStore {
         guard !isClosing, let storage else { return }
         let token = UUID(); refreshID = token
         let selectedID = selectedJobID, page = offset, activeID = runningJobID, expectedPane = pane
-        let polling = runningJobID == selectedID && runningJobID != nil && expectedPane == .jobs
+        let polling = expectedPane == .jobs
         isLoading = true
         defer { if refreshID == token { isLoading = false } }
         do {
             let snapshot = try await Task.detached(priority: .utility) {
                 let datasets = try storage.datasets(), jobs = try storage.jobs(), workers = try storage.workers(), schedules = try storage.schedules()
-                let report: ProductionReport? = try selectedID.flatMap { polling ? nil : try storage.report(jobID: $0) }
                 let runningProgress = try activeID.map { try storage.progress(jobID: $0) }
-                let progress: ProductionProgress? = polling ? runningProgress : nil
-                let records = try selectedID.map { polling ? [] : try storage.records(jobID: $0, offset: page, limit: 50) } ?? []
+                var progress: ProductionProgress?
+                if polling, let selectedID {
+                    progress = selectedID == activeID ? runningProgress : try storage.progress(jobID: selectedID)
+                    if progress?.phase == "completed", selectedID != activeID { progress = nil }
+                }
+                let report = try selectedID.flatMap { progress == nil ? try storage.report(jobID: $0) : nil }
+                let records = try selectedID.map { progress == nil ? try storage.records(jobID: $0, offset: page, limit: 50) : [] } ?? []
                 var outcomes: [UUID: ProductionOutcome] = [:]
                 if let selectedID {
                     for record in records {
@@ -133,6 +137,7 @@ final class ProductionWorkspaceStore {
             if let record = selectedRecord, let id = selectedJobID { review = try storage.review(jobID: id, requestID: record.response.requestID) }
         } catch {
             if !isClosing, refreshID == token, selectedJobID == selectedID, offset == page, pane == expectedPane {
+                report = nil; progress = nil
                 self.error = error.localizedDescription
             }
         }
@@ -203,6 +208,7 @@ final class ProductionWorkspaceStore {
     func perform<T: Sendable>(_ operation: @escaping @Sendable (ProductionStorage) throws -> T,
                               telemetryOperation: TelemetryOperation? = nil,
                               recordsFeature: @escaping @MainActor (T) -> Bool = { _ in true },
+                              refreshOnFailure: Bool = false,
                               failed: (@MainActor (any Error) -> Void)? = nil,
                               completed: @escaping @MainActor (T) -> Void = { _ in }) -> Task<Void, Never>? {
         guard !isClosing, let storage else { return nil }
@@ -221,6 +227,7 @@ final class ProductionWorkspaceStore {
                 } else {
                     self.error = error.localizedDescription
                 }
+                if refreshOnFailure { await self.refresh() }
             }
         }
     }
@@ -289,9 +296,8 @@ final class ProductionWorkspaceStore {
     /// Copies release gates and marks HTTP model/tool execution as potentially side-effecting; snapshot or encoding errors propagate.
     func nativeConfiguration(store: EvaluationStore, suite: EvaluationSuite? = nil) throws -> ProductionJobConfiguration {
         let context = try store.productionSnapshot(of: suite ?? store.draftSuite), data = try ProductionCodec.encode(context)
-        struct Scoring: Codable { var mode: ScoringMode; var criteria: String; var judge: EvaluationJudgeConfiguration; var features: EvaluationFeatureConfiguration }
-        let scoring = Scoring(mode: context.suite.scoringMode, criteria: context.suite.criteria, judge: context.suite.judgeConfiguration, features: context.suite.features)
-        var configuration = ProductionJobConfiguration(scoringRevision: ProductionCodec.digest(try ProductionCodec.encode(scoring)),
+        let scoring = try context.scoringRevision(needsJudge: (suite ?? store.draftSuite).needsModelJudge)
+        var configuration = ProductionJobConfiguration(scoringRevision: scoring,
             executionRevision: ProductionCodec.digest(data), executionContext: data)
         if context.suite.modelConfiguration.provider == .customHTTP || context.suite.features.tools.contains(where: { $0.mode == .localHTTP }) { configuration.replaySafety = .sideEffects }
         let policy = context.suite.releasePolicy
@@ -319,7 +325,8 @@ final class ProductionWorkspaceStore {
         }
         let frozen = configuration
         guard let task = perform({ storage in
-            try storage.createJob(name: name, datasetRevision: dataset, configuration: frozen, resolveCriticalCaseIDs: true)
+            let bound = try NativeProductionContext.bindingDataset(frozen, storage: storage, revision: dataset)
+            return try storage.createJob(name: name, datasetRevision: dataset, configuration: bound, resolveCriticalCaseIDs: true)
         }, failed: { completion(.failure($0)) }, completed: { job in
             self.pane = .jobs
             self.select(job.id)
@@ -342,7 +349,8 @@ final class ProductionWorkspaceStore {
     @discardableResult
     func setControl(jobID: UUID? = nil, paused: Bool? = nil, cancelled: Bool? = nil, completed: @escaping @MainActor () -> Void = {}) -> Task<Void, Never>? {
         guard let id = jobID ?? selectedJobID else { return nil }
-        return perform({ try $0.setControl(jobID: id, paused: paused, cancelled: cancelled) }, completed: { _ in
+        return perform({ try $0.setControl(jobID: id, paused: paused, cancelled: cancelled, requireUnfinished: true) },
+                       refreshOnFailure: true, completed: { _ in
             if paused == true || cancelled == true { self.interrupt(jobID: id) }
             completed()
         })
@@ -482,8 +490,9 @@ final class ProductionWorkspaceStore {
             output: verifiedOutput, explanation: note, latencyMilliseconds: record.response.latencyMilliseconds,
             latencyAvailable: record.response.latencyAvailable, cost: verifiedCost) : nil
         let event = ProductionReviewEvent(requestID: record.response.requestID, reviewer: reviewer, action: action, assignee: action == .assign ? assignee : nil,
-            outcome: action == .assign || action == .reconcile ? nil : outcome, note: note,
-            tags: tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }, reconciledResponse: response)
+            outcome: action == .label || action == .adjudicate ? outcome : nil, note: note,
+            tags: tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }, reconciledResponse: response,
+            verifiedCost: action == .settleCost ? verifiedCost : nil)
         let span = telemetry?.begin(.reviewSave)
         return trackOperation {
             do {

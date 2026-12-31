@@ -20,6 +20,9 @@ extension ProductionStorage {
             try validateCriticalSources(configuration.gate.criticalSourceIDs, reader: reader)
         }
         try Self.validate(configuration)
+        guard configuration.gate.requiredCohorts.count + configuration.gate.cohortMinimumPassRates.count <= 2_000 else {
+            throw ProductionFailure.invalid("Configure at most 2,000 required cohort rules.")
+        }
         let total = dataset.count * configuration.repetitions * configuration.targets.count
         guard !name.isEmpty, name.count <= 200, total <= 10_000_000 else {
             throw ProductionFailure.invalid("Provide a job name and at most ten million planned responses.")
@@ -101,10 +104,14 @@ extension ProductionStorage {
     /// Changes supplied control flags under the store lock and invalidates baseline evidence when flags change.
     /// - Parameter expectedControlRevision: Optional pause/cancel revision that must still match.
     /// - Throws: A conflict for stale state or an attempt to reverse permanent cancellation, plus storage errors.
-    public func setControl(jobID: UUID, paused: Bool? = nil, cancelled: Bool? = nil, expectedControlRevision: String? = nil) throws {
+    public func setControl(jobID: UUID, paused: Bool? = nil, cancelled: Bool? = nil, expectedControlRevision: String? = nil,
+                           requireUnfinished: Bool = false) throws {
         try transaction {
             let job = try loadJob(jobID); var value = try control(job)
             if let expectedControlRevision, try controlRevision(job) != expectedControlRevision { throw ProductionFailure.invalid("Control state changed. Reread pause/cancel state before changing it.") }
+            if requireUnfinished, try readProgress(job, control: value).completed == job.plannedCount {
+                throw ProductionFailure.invalid("This batch has already finished. Its status was left unchanged.")
+            }
             let changesEvidence = paused.map { $0 != value.paused } == true || cancelled.map { $0 != value.cancelled } == true
             if let paused { value.paused = paused }
             if value.cancelled && cancelled == false { throw ProductionFailure.invalid("Cancellation is permanent. Clone this job to run again.") }
@@ -192,6 +199,11 @@ extension ProductionStorage {
     /// - Returns: The leased chunk, or `nil` when no eligible chunk is available.
     /// - Throws: A budget error after recovery work is exhausted, or worker/chunk/storage errors.
     public func claim(_ job: ProductionJob, worker: ProductionWorker, now: Date = Date()) throws -> ProductionChunk? {
+        try eligibleChunk(job, worker: worker, now: now, acquire: true)
+    }
+
+    /// Probe before verifying large datasets, then repeat eligibility under lock when acquiring the lease.
+    func eligibleChunk(_ job: ProductionJob, worker: ProductionWorker, now: Date, acquire: Bool) throws -> ProductionChunk? {
         try Self.validateWorker(worker)
         return try transaction {
             var settings = try control(job)
@@ -217,6 +229,7 @@ extension ProductionStorage {
                     continue
                 }
 
+                guard acquire else { return value }
                 if settings.startedAt == nil {
                     settings.startedAt = now
                     try ProductionCodec.write(settings, to: jobDirectory(job.id).appendingPathComponent("control.json"))
@@ -251,6 +264,7 @@ extension ProductionStorage {
               (response.explanation?.utf8.count ?? 0) <= ProductionStorageLimits.explanationBytes,
               (response.artifact?.count ?? 0) <= ProductionStorageLimits.artifactBytes,
               response.latencyMilliseconds.isFinite, response.latencyMilliseconds >= 0,
+              response.estimatedCost == nil || (response.estimatedCost!.isFinite && response.estimatedCost! >= 0),
               response.cost == nil || (response.cost!.isFinite && response.cost! >= 0) else {
             throw ProductionFailure.invalid("Worker returned foreign, oversized or non-finite evidence.")
         }

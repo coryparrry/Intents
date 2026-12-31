@@ -147,6 +147,7 @@ struct SuiteCasesView: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .help("Import cases from a file")
+                    .guideControl(.importCases)
                     .disabled(isBusy)
             }
             .font(.callout)

@@ -173,6 +173,14 @@ actor EvaluationReassessmentService {
                 } else {
                     costAvailability = .unavailable
                 }
+                if evaluationCase.documentEvidence != nil,
+                   let issue = EvaluationRunner.documentEvidenceIssue(remapped, response: saved.response) {
+                    trace.validationError = issue
+                    samples.append(.init(id: UUID(), sampleID: saved.id, status: .unscored, score: nil,
+                        rationale: issue, trace: trace, errorCategory: "documentEvidence", errorMessage: issue,
+                        usage: judged.usage, durationMilliseconds: judged.durationMilliseconds))
+                    continue
+                }
                 samples.append(.init(
                     id: UUID(), sampleID: saved.id,
                     status: gatedStatus(judgment: judgment, response: saved.response, evaluationCase: evaluationCase),

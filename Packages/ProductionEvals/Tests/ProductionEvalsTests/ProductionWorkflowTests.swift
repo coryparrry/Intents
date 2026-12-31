@@ -749,3 +749,193 @@ private actor Calls {
         #expect(try fixture.storage.chunk(job, index: 0).attempts[1]?.pendingCost == 1e308)
     }
 }
+
+extension ProductionWorkflowTests {
+    /// Compares active phases and confirms completed workers skip dataset reads that reports still require.
+    @Test func leaseAndIdlePollingReflectActualWork() async throws {
+        let fixture = try Fixture(), storage = fixture.storage
+        let dataset = try fixture.dataset([.init(id: "a", prompt: "hi")])
+        let job = try fixture.job(dataset)
+        let claim = try #require(try storage.claim(job, worker: fixture.worker))
+        #expect(try storage.report(jobID: job.id).phase == storage.progress(jobID: job.id).phase)
+        try storage.updateChunk(job, index: claim.index, token: #require(claim.lease?.token)) { $0.lease = nil }
+        let runner = ProductionBatchRunner(storage: storage)
+        _ = try await runner.run(jobID: job.id, worker: fixture.worker) { .init(requestID: $0.requestID, outcome: .passed) }
+        let file = try storage.datasetDirectory(dataset.revision).appendingPathComponent("examples.jsonl")
+        try Data().write(to: file)
+        let idle = try await runner.run(jobID: job.id, worker: fixture.worker) { _ in throw CancellationError() }
+        #expect(idle == 0)
+        #expect(throws: ProductionFailure.self) { try storage.report(jobID: job.id) }
+    }
+
+    /// Ensures high task cardinality preserves the overall verdict and late required groups.
+    @Test(arguments: [false, true])
+    func optionalTaskCardinalityCannotHideRequiredCohorts(required: Bool) throws {
+        let fixture = try Fixture(), storage = fixture.storage
+        let dataset = try fixture.dataset((0...2000).map { .init(id: String($0), prompt: "hi", metadata: ["task": String($0)]) })
+        var config = try fixture.job(dataset).configuration
+        if required {
+            config.gate.requiredCohorts = ["task": "2000"]
+            config.gate.cohortMinimumPassRates = ["task=2000": 1]
+        }
+        let job = try storage.createJob(name: "Large", datasetRevision: dataset.revision, configuration: config)
+        let reader = try ProductionDatasetReader(storage: storage, revision: dataset.revision)
+        for index in 0..<storage.chunkCount(job) {
+            var chunk = ProductionChunk(index: index)
+            for slot in storage.slots(job, chunk: index) {
+                let request = try storage.request(job, slot: slot, reader: reader)
+                let item = request.example
+                chunk.records[slot] = .init(slot: slot, sourceID: item.sourceID, exampleID: item.id,
+                    partition: item.partition, metadata: item.metadata, targetIndex: 0, repetition: 1,
+                    attempt: 1, worker: fixture.worker, response: .init(requestID: request.requestID, outcome: .passed), completedAt: Date())
+            }
+            try storage.writeChunk(chunk, job: job, index: index)
+        }
+        let report = try storage.report(jobID: job.id)
+        #expect(report.exitCode == 0 && report.completed == 2001)
+        #expect(report.cohorts.count <= 2000)
+        if required { #expect(report.cohorts["task=2000"]?.passed == 1) }
+    }
+}
+
+extension ProductionWorkflowTests {
+    /// Confirms a batch-wide provider stop retains the failed result and leaves later slots untouched.
+    @Test func providerPauseSavesOnlyFailingSlot() async throws {
+        let fixture = try Fixture()
+        let dataset = try fixture.dataset([.init(id: "one", prompt: "input")])
+        let job = try fixture.job(dataset, repetitions: 3)
+        let count = try await ProductionBatchRunner(storage: fixture.storage).run(jobID: job.id, worker: fixture.worker) {
+            var response = ProductionResponse(requestID: $0.requestID, outcome: .error, explanation: "Quota exhausted")
+            response.pauseBatch = true
+            return response
+        }
+        #expect(count == 1)
+        #expect(try fixture.storage.progress(jobID: job.id).phase == "paused")
+        #expect(try fixture.storage.chunk(job, index: 0).attempts.count == 1)
+    }
+
+    /// Simulates storage delay beyond the deadline without running or charging the side effect.
+    @Test func journalDelayRestoresUndispatchedSlotAndReservation() async throws {
+        let fixture = try Fixture()
+        let dataset = try fixture.dataset([.init(id: "one", prompt: "input")])
+        let job = try fixture.job(dataset, safety: .sideEffects, budget: true)
+        var runner = ProductionBatchRunner(storage: fixture.storage)
+        runner.dispatchTime = { .distantFuture }
+        do {
+            _ = try await runner.run(jobID: job.id, worker: fixture.worker) { request in
+                Issue.record("Dispatched after deadline")
+                return .init(requestID: request.requestID, outcome: .passed)
+            }
+            Issue.record("Expected deadline failure")
+        } catch ProductionFailure.budget { }
+        let chunk = try fixture.storage.chunk(job, index: 0)
+        #expect(chunk.attempts.isEmpty && chunk.records.isEmpty && chunk.lease == nil)
+        #expect(try fixture.storage.control(job).costReservations.isEmpty)
+    }
+
+    /// Checks authorization, single settlement and verdict preservation after direct and reconciled passes.
+    @Test(arguments: [false, true])
+    func auditedSettlementRetainsVerdictAndRejectsDuplicates(reconcile: Bool) async throws {
+        let fixture = try Fixture(), storage = fixture.storage
+        let dataset = try fixture.dataset([.init(id: "one", prompt: "input")])
+        let job = try fixture.job(dataset, budget: true)
+        _ = try await ProductionBatchRunner(storage: storage).run(jobID: job.id, worker: fixture.worker) {
+            var result = ProductionResponse(requestID: $0.requestID, outcome: reconcile ? .needsEvidence : .passed)
+            result.estimatedCost = 0.4
+            return result
+        }
+        let id = storage.requestID(job, slot: 0)
+        try storage.appendReview(jobID: job.id, slot: 0, event: .init(requestID: id, reviewer: "A", action: .assign, assignee: "A", note: "Verify"))
+        if reconcile {
+            try storage.appendReview(jobID: job.id, slot: 0, event: .init(requestID: id, reviewer: "A", action: .reconcile,
+                note: "Verified output", reconciledResponse: .init(requestID: id, outcome: .passed)))
+        }
+        let before = try storage.report(jobID: job.id)
+        #expect(before.counts.passed == 1 && before.exitCode == 20 && before.estimatedCostCount == 1 && before.reportedCost == 0)
+        /// Attempts to settle the fixture invoice as the specified reviewer.
+        func settle(_ reviewer: String) throws {
+            try storage.appendReview(jobID: job.id, slot: 0, event: .init(requestID: id, reviewer: reviewer, action: .settleCost,
+                note: "Verified invoice", verifiedCost: 0.5))
+        }
+        #expect(throws: ProductionFailure.self) { try settle("other") }
+        try settle("A")
+        #expect(throws: ProductionFailure.self) { try settle("A") }
+        let after = try storage.report(jobID: job.id)
+        #expect(after.counts.passed == 1 && after.exitCode == 0 && after.reportedCost == 0.5 && after.missingCostCount == 0)
+        #expect(try storage.control(job).costReservations.isEmpty)
+        #expect(try storage.record(jobID: job.id, slot: 0).response.cost == nil)
+    }
+}
+
+extension ProductionWorkflowTests {
+    /// Ensures verified outstanding charges leave the known retry subtotal intact without a budget ledger.
+    @Test func outstandingChargeAddsToKnownRetrySubtotalWithoutCeiling() async throws {
+        let fixture = try Fixture(), storage = fixture.storage, calls = Calls()
+        let dataset = try fixture.dataset([.init(id: "one", prompt: "input")])
+        var config = try fixture.job(dataset).configuration
+        config.maximumAttempts = 2
+        let job = try storage.createJob(name: "Mixed charges", datasetRevision: dataset.revision, configuration: config)
+        _ = try await ProductionBatchRunner(storage: storage).run(jobID: job.id, worker: fixture.worker) {
+            if await calls.record($0.requestID) {
+                return .init(requestID: $0.requestID, outcome: .error, cost: 0.4, retryable: true)
+            }
+            return .init(requestID: $0.requestID, outcome: .passed)
+        }
+        let id = storage.requestID(job, slot: 0)
+        try storage.appendReview(jobID: job.id, slot: 0, event: .init(requestID: id, reviewer: "A",
+            action: .assign, assignee: "A", note: "Verify"))
+        try storage.appendReview(jobID: job.id, slot: 0, event: .init(requestID: id, reviewer: "A",
+            action: .settleCost, note: "Verified final attempt", verifiedCost: 0.3))
+        #expect(try storage.report(jobID: job.id).reportedCost == 0.7)
+    }
+}
+
+extension ProductionWorkflowTests {
+    /// A malformed charge must fail when reopening the audit, even without a ceiling.
+    @Test func negativeSettlementCannotReduceCosts() throws {
+        let fixture = try Fixture(), id = UUID(), job = UUID()
+        let event = ProductionReviewEvent(requestID: id, reviewer: "A", action: .settleCost, note: "Invoice", verifiedCost: -1)
+        var bytes = try ProductionCodec.encode(event)
+        bytes.append(10)
+        try bytes.write(to: fixture.storage.reviewURL(jobID: job, requestID: id))
+        #expect(throws: ProductionFailure.self) { try fixture.storage.review(jobID: job, requestID: id) }
+    }
+
+    /// Count rules across both dictionaries and reject invalid estimates independently of billed cost.
+    @Test func cohortAndEstimateBounds() throws {
+        let fixture = try Fixture(), id = UUID()
+        let dataset = try fixture.dataset([.init(id: "one", prompt: "input")])
+        var config = try fixture.job(dataset).configuration
+        config.gate.requiredCohorts = Dictionary(uniqueKeysWithValues: (0..<2000).map { ("key\($0)", "v") })
+        _ = try fixture.storage.createJob(name: "Boundary", datasetRevision: dataset.revision, configuration: config)
+        config.gate.cohortMinimumPassRates = ["other=v": 1]
+        #expect(throws: ProductionFailure.self) {
+            try fixture.storage.createJob(name: "Over", datasetRevision: dataset.revision, configuration: config)
+        }
+        for invalid in [-1.0, .nan, .infinity] {
+            var response = ProductionResponse(requestID: id, outcome: .passed)
+            response.estimatedCost = invalid
+            #expect(throws: ProductionFailure.self) { try fixture.storage.validateResponse(response, requestID: id) }
+        }
+    }
+}
+
+extension ProductionWorkflowTests {
+    /// Simulate termination between the restored chunk write and release of its reservation.
+    @Test func restoredAttemptReleasesReservationOnce() throws {
+        let fixture = try Fixture(), storage = fixture.storage
+        let dataset = try fixture.dataset([.init(id: "one", prompt: "input")])
+        let job = try fixture.job(dataset, budget: true)
+        let id = storage.requestID(job, slot: 0)
+        #expect(try storage.eligibleChunk(job, worker: fixture.worker, now: Date(), acquire: false) != nil)
+        #expect(try storage.chunk(job, index: 0).lease == nil)
+        #expect(try storage.control(job).startedAt == nil)
+        try storage.reserveCost(job, requestID: id, slot: 0, attempt: 1)
+        var saved = try storage.chunk(job, index: 0)
+        saved.undispatchedReservations = [0: "\(id)/1"]
+        try storage.writeChunk(saved, job: job, index: 0)
+        #expect(try storage.auditedCostControl(job).costReservations.isEmpty)
+        try storage.reserveCost(job, requestID: id, slot: 0, attempt: 1)
+        #expect(try storage.auditedCostControl(job).costReservations.count == 1)
+    }
+}

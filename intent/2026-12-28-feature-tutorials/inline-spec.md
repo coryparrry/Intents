@@ -1,0 +1,3 @@
+# Show one instruction with the work
+
+Use the maintainer's screenshot and AGENTS.md, REVIEW.md, docs/sdlc/workflow.md and docs/contributing.md at e7fc60840. Give every active Playground guide one in-page instruction and navigation group. Show the first step directly above Ask the model, including Try a prompt, a concrete expected answer and how to continue. Keep typing and running user-controlled. Use the real starter question and its answer when teaching the sample, never prescribe its answer for the user's draft. Explain saving inside New test. Keep the pointer, keyboard editing, step menu, collapse, pause and resume, recording, and the guide on leaving Playground. Do not introduce a second guide, top bar, popup, provider request or persistence change.

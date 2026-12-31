@@ -41,11 +41,19 @@ private struct StudioEvaluation: Evaluation {
 
     /// Attaches reports from the test body, after the evaluation trait has completed.
     func record(_ result: EvaluationResult, metrics: [(String, Metric)]) async {
-        for (index, bytes) in await reports.drain() {
+        let recorded = await reports.drain()
+        #expect(Set(recorded.keys) == Set(samples.indices))
+        #expect(result.errors.inferenceFailureCount == 0)
+        #expect(result.errors.evaluatorFailureCount == 0)
+        for (index, bytes) in recorded {
             guard let payload = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any] else {
                 Issue.record("Siri Studio could not decode a recorded transcript.")
                 continue
             }
+            let turns = payload["turns"] as? [[String: Any]]
+            let reached = turns?.compactMap { $0["turnID"] as? String }
+            #expect(payload["status"] as? String == "ran")
+            #expect(reached == turnIDs)
             attach(payload.merging(["repeatIndex": index], uniquingKeysWith: { _, new in new }),
                    kind: "report", suffix: "r\(index)")
         }
@@ -166,6 +174,10 @@ private actor StudioReports {
 
     /// Encodes before crossing actor isolation, retaining any encoding failure as a test issue.
     private func save(_ index: Int, _ object: [String: Any]) {
+        guard reports[index] == nil else {
+            Issue.record("Siri Studio recorded a duplicate repeat.")
+            return
+        }
         do { reports[index] = try JSONSerialization.data(withJSONObject: object) }
         catch { Issue.record("Siri Studio could not encode a transcript.") }
     }

@@ -33,6 +33,7 @@ class NativeShardTests(unittest.TestCase):
         self.assertEqual({argument for argument in command if argument.startswith("-skip-testing:")}, set())
 
     def test_core_shard_keeps_parallel_execution_and_excludes_ui(self):
+        """Run core tests in parallel, leaving UI and both resource-dependent model checks out of the shard."""
         with tempfile.TemporaryDirectory() as temporary:
             products = Path(temporary)
             descriptor = products / "FoundationEvalsCoreCI_macosx27.0-arm64.xctestrun"
@@ -42,6 +43,7 @@ class NativeShardTests(unittest.TestCase):
         self.assertIn("-only-testing:FoundationEvalsTests", command)
         self.assertEqual(command[command.index("-parallel-testing-enabled") + 1], "YES")
         self.assertEqual({argument for argument in command if argument.startswith("-skip-testing:")}, {
+            "-skip-testing:FoundationEvalsTests/PlaygroundTests/onDeviceSmokeWhenAvailable()",
             "-skip-testing:FoundationEvalsTests/CoreAIModelLoaderTests/configuredResourcesLoadAndGenerate()",
         })
 

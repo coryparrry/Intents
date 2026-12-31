@@ -15,6 +15,11 @@ are allocated. Native app and test products are built once. Core tests and
 independent UI shards reuse the same retained products. Portable Swift,
 selected macOS script tests, and production batch qualification share the
 **Portable regression tests** worker.
+For SDK changes the same worker runs `bash script/ci_sdk_consumer.sh` to build
+a separate SwiftPM client of MacIntentTesting, IntentsTesting and FoundationEvalsDeveloper.
+Website validation requires the homepage script to exist. Plugin CI rejects a
+rebuilt offline interface that differs from the checked-in bundle.
+
 When no Apple checks are selected, that required worker completes on Ubuntu.
 
 `MacIntentTestingTests` verifies the native Mac App Intent support library.

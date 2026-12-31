@@ -129,10 +129,12 @@ class CoverageTests(unittest.TestCase):
         )
 
     def test_docs_media_and_github_metadata_need_no_unit_tests(self):
+        """Keep issue form, guide and media edits outside the native and package test selections."""
         self.assert_selection(
             [
                 "README.md",
                 ".github/FUNDING.yml",
+                ".github/ISSUE_TEMPLATE/input-example.yml",
                 ".github/CODEOWNERS",
                 ".github/assets/demo.gif",
                 "docs/releasing.md",
@@ -253,6 +255,16 @@ class CoverageTests(unittest.TestCase):
                     swift=(suite,),
                 )
 
+    def test_prompt_bench_selects_shared_examples_and_cli_contracts(self):
+        """Include file-backed recipes even though they are not Swift source files."""
+        suites = ("InputDebuggerTests", "InputReductionTests", "IntentsTestingTests", "MacCheckTests", "PromptBenchTests")
+        for source in ("BenchRunner.swift", "Recipes/bench-routing.json", "InputDebugger.swift",
+                       "MacCheck.swift", "MacCheckSource.swift", "Replay/debugger-replay.html"):
+            self.assert_selection([routes.APP + "PromptBench/" + source], native=True, ui=True, swift=suites)
+        self.assert_selection(["Sources/PromptBenchCLI/BenchCommand.swift"], swift=suites)
+        self.assert_selection(["Sources/IntentsTesting/StablePrompt.swift"], swift=suites)
+        self.assert_selection(["examples/OneLetter/Check.swift"], swift=("MacCheckTests",))
+
     def test_app_code_excluded_from_package_does_not_run_unrelated_portable_tests(self):
         self.assert_selection(
             [routes.APP + "Services/EvaluationRunner.swift"], native=True, ui=True
@@ -264,6 +276,15 @@ class CoverageTests(unittest.TestCase):
         self.assert_selection(
             [routes.APP + "Stores/EvaluationStore.swift"], native=True, ui=True
         )
+
+    def test_tutorial_stays_in_the_native_workspace(self):
+        """Guide controls and local step storage belong to the app, outside portable libraries."""
+        for source in ("Stores/WorkspaceTutorial.swift", "Stores/TutorialCatalog.swift", "Views/WorkspaceTutorialView.swift", "Views/RefundWalkthrough.swift"):
+            self.assert_selection([routes.APP + source], native=True, ui=True)
+
+            matrix = routes.coverage([routes.APP + source])["ui_matrix"]
+            self.assertIn("FoundationEvalsUITests/EvaluationReviewUITests",
+                          [test for group in matrix for test in group["tests"]])
 
     def test_settings_controllers_still_compile_ui_test_bundle(self):
         for source in (

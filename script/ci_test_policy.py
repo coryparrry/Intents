@@ -1,7 +1,8 @@
 """Explicit runtime opt-ins omitted by ordinary CI dispatch."""
 
-# This loader check needs locally configured model resources.
+# These checks need locally configured models.
 NATIVE_MANUAL_METHODS = frozenset({
+    "FoundationEvalsTests/PlaygroundTests/onDeviceSmokeWhenAvailable()",
     "FoundationEvalsTests/CoreAIModelLoaderTests/configuredResourcesLoadAndGenerate()",
 })
 

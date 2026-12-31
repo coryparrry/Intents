@@ -193,11 +193,12 @@ import Testing
         }
     }
 
-
-
+    /// Analytics receives only a fixed screen name, even for project discovery and identified runs.
     @Test func screenMappingNeverIncludesDocumentOrRunIdentifiers() {
         #expect(TelemetryScreen(selection: .run(UUID())) == .run)
         #expect(TelemetryScreen(selection: .suite) == .suite)
+        #expect(TelemetryScreen(selection: .playground) == .playground)
+        #expect(TelemetryScreen(selection: .discovery) == .discovery)
         #expect(TelemetryScreen(selection: .appIntentTesting) == .appIntentTesting)
     }
 }

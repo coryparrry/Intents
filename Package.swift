@@ -41,10 +41,18 @@ let package = Package(
     products: [
         .library(name: "MacIntentTesting", targets: ["MacIntentTesting"]),
         .library(name: "FoundationEvalsDeveloper", targets: ["FoundationEvalsDeveloper"]),
+        .library(name: "IntentsTesting", targets: ["IntentsTesting"]),
+        .executable(name: "intents-bench", targets: ["PromptBenchCLI"]),
         .executable(name: "intents-evals", targets: ["ProductionEvalsCLI"]),
         .executable(name: "intents-native-tests", targets: ["MacIntentTestingCLI"]),
     ],
     targets: [
+        .target(name: "PromptBench", path: "FoundationEvals/FoundationEvals/PromptBench",
+                resources: [.process("Recipes"), .process("Replay")]),
+        .executableTarget(name: "PromptBenchCLI", dependencies: ["PromptBench"]),
+        .testTarget(name: "PromptBenchTests", dependencies: ["PromptBench", "PromptBenchCLI"]),
+        .target(name: "IntentsTesting", dependencies: ["PromptBench"]),
+        .testTarget(name: "IntentsTestingTests", dependencies: ["IntentsTesting", "PromptBench"]),
         .target(name: "ProductionEvals", path: "Packages/ProductionEvals/Sources/ProductionEvals"),
         .executableTarget(name: "ProductionEvalsCLI", dependencies: ["ProductionEvals"]),
         .target(name: "FoundationEvalsDeveloper", dependencies: ["ProductionEvals"]),

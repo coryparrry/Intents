@@ -1,0 +1,15 @@
+# Instruction visibility evidence
+
+At 16:43:16 UTC on 28 December 2026 the independent plan_review agent accepted the delegated combined Plan gate at e7fc60840. Git blobs for inline-intent, inline-spec and inline-plan respectively are 72aeb7cdfea71c0b5a77652e9340c71e08b2ac40, 3a6cadc1c14dc5541651abb04439c9b4bba9cfdd and c19f2b6892348ff70c77cbd7619434e6faa2e12a. No material findings. Check entry and resume with long drafts on hosted macOS.
+
+The user's image shows the prompt highlighted but no instruction or navigation group. The AX snapshot lists the guide after the scroll view. The earlier placement test only imposed a lower bound on the vertical position. The new hosted assertions require both the field and the directions inside the window, with the directions immediately above the field. For future visual fixes, check the instruction and target together in a hosted capture before concluding that a placement change worked. Local UI tests remain excluded.
+
+Before implementation the isolated Debug build succeeded. Running TutorialTests against e7fc60840 plus the regression gave 21 passes and one failure in firstGuideTeachesStarter. The first instruction omitted the field, starter button and continuation. It taught Leeds while the live starter expects Paris.
+
+## Delivery and review
+
+Checkpoint ecc36f317 retained the failing starter test. The first implementation passed all 1,164 selected native tests that ran. The independent code_review agent identified two Important issues during development after e7fc60840. The temporary review snapshots are unavailable. A direct run disabled navigation with the prompt editor, and the prior scroll position could miss nested instructions. Inspection confirmed both paths. Busy guidance now sits beside Stop outside the disabled editor. ScrollViewReader targets the actual instruction ID on entry, step and placement changes. The retained fixes and this account are in 85c91317c. The exact intermediate review revisions cannot be independently verified.
+
+The isolated Debug build and FoundationEvalsTests rerun passed with 1,165 passes, 6 skips and zero failures, including all 24 TutorialTests. See .validation/inline-checked* locally. The starter, custom draft and busy placement checks all passed. The 111 routing and documentation tests, function checks (12/12 changed and 3,064/3,064 overall), UI test parsing and diff checks passed. Verified the preview executable and debug library against the build and the deep signature. Launched dist/Intents Inline.app in the background in the main checkout with separate preview storage and MCP autostart disabled. Confirmed its process stayed open.
+
+The guides in Playground use one group above the field, beside actions or below the header. Other workspaces keep their inset directions with explicit sizing. A hosted test covers six previous turns and another covers the initial prompt, save guidance and navigation. Local UI tests were excluded. Hosted interaction and image checks remain outstanding, including the minimum window with run status, resume and the recorded exercise. No live inference, push or release.

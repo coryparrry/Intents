@@ -108,7 +108,7 @@ public struct SiriStudioScenarioResult: Codable, Sendable, Equatable, Identifiab
 
     /// Applies verdict precedence to the exact scenario snapshot and Apple metrics.
     static func assess(_ scenario: SiriStudioScenario, bundleIdentifier: String, reports input: [SiriStudioReport], summary: SiriStudioSummary?,
-                       blocked: String? = nil, cancelled: String? = nil) -> Self {
+                       blocked: String? = nil, cancelled: String? = nil, xcodeFailed: Bool = false) -> Self {
         let digest = try? scenario.contentDigest(bundleIdentifier: bundleIdentifier)
         let identityMatches = digest != nil && summary?.authoredDigest == digest
             && input.allSatisfy { $0.authoredDigest == digest }
@@ -125,7 +125,7 @@ public struct SiriStudioScenarioResult: Codable, Sendable, Equatable, Identifiab
         return classify(id: scenario.id, revision: scenario.revision, name: scenario.name, attempted: scenario.repeatCount,
                         asserted: scenario.metrics, reports: reports, summary: summary,
                         blocked: blocked ?? (identityMatches ? nil : "The result does not match this authored scenario. Export and run the current document again."),
-                        cancelled: cancelled)
+                        cancelled: cancelled, xcodeFailed: xcodeFailed)
     }
 
     /// Shows the observations of an older revision without applying the current document's expectations to them.
@@ -141,7 +141,7 @@ public struct SiriStudioScenarioResult: Codable, Sendable, Equatable, Identifiab
     /// Derives the verdict only from evidence tied to the selected scenario and complete repeats.
     private static func classify(id: UUID, revision: Int, name: String, attempted: Int, asserted: [String],
                                  reports: [SiriStudioReport], summary: SiriStudioSummary?,
-                                 blocked: String?, cancelled: String?) -> Self {
+                                 blocked: String?, cancelled: String?, xcodeFailed: Bool) -> Self {
         /// Constructs the result while keeping diagnostic paths separate from the state rules.
         func result(_ state: SiriStudioState, _ reason: String? = nil, passed: Int? = nil,
                     failing: [String] = []) -> Self {
@@ -190,6 +190,9 @@ public struct SiriStudioScenarioResult: Codable, Sendable, Equatable, Identifiab
         }
         guard aggregateKnown, summary.inferenceFailureCount == 0, evaluationSucceeded else {
             return result(.blocked, "Apple did not produce all expected metrics.")
+        }
+        if xcodeFailed {
+            return result(.failed, "The Siri metrics passed, but Xcode reported a failed test. Check the result bundle for details.", passed: passed)
         }
         return result(.passed, passed: passed)
     }

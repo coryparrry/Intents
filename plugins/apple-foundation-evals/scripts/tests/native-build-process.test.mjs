@@ -151,3 +151,20 @@ test('cancellation stays active after the compiler driver exits while a subproce
     await waitFor(() => !alive(pids[1]));
     assert.equal(await exists(late), false);
   });
+
+test('an orphaned build directory cannot block publication or replace the winning binary', async (t) => {
+  const { mkdir, readdir } = await import('node:fs/promises');
+  const { compile } = await import('../launch.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'native-recovery-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const target = join(root, 'runner');
+  await mkdir(target + '.building');
+  /** Simulate a competing publisher finishing before the first compiler returns. */
+  const publish = (content) => compile(target, root, undefined, async (_, args) => {
+    await writeFile(args.at(-1), content, { mode: 0o700 });
+    if (content === 'slow') await publish('first');
+  });
+  assert.equal(await publish('slow'), target);
+  assert.equal(await readFile(target, 'utf8'), 'first');
+  assert.deepEqual((await readdir(root)).sort(), ['runner', 'runner.building']);
+});

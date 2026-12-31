@@ -1,0 +1,8 @@
+# From a question to a saved result
+
+Follow AGENTS.md, REVIEW.md, docs/sdlc/workflow.md, docs/telemetry.md and docs/contributing.md at dec95102d. The request in intent.md is the design brief.
+
+1. Lead with a real first task. Offer a searchable, grouped tutorial library from Overview, sidebar and Help. Identify the relevant area when entered from an existing screen, including a saved run. Label the offline example separately and preserve its controls and progress.
+2. Teach the main tasks of every workspace and settings area. Include projects, discovery, Playground modes and exports, cases, imports, documents, setup and providers, tools, running locally and in apps, reports, comparisons, experiments, improvement, release, traces, review, judges, batches and both App Intents modes. Cover supporting controls within tasks. Each lesson names real actions, prerequisites, an observable outcome and recovery advice.
+3. Show one step at a time beside real work with back, forward, pause, resume and finish. Provide a way to read ahead before opening a sheet. Keep steps available across relevant navigation. Use the existing noninteractive, reduced-motion-aware pointer for live first-task controls and preserve the example pointer. Use explicit learner checkpoints wherever the app cannot determine success. Never claim a test passed from pressing Next.
+4. Opening guidance must not run a model, change drafts, select a different suite or send data. Respect busy and confirmation guards. Only remember local tutorial identifiers and positions. Handle invalid progress and a missing example. Normal navigation needs no tutorial.

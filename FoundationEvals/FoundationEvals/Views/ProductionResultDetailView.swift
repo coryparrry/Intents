@@ -65,9 +65,22 @@ struct ProductionResultDetailView: View {
                         if unresolved {
                             Text("Verify the action's actual app state before reconciliation. This records human evidence and retains the interrupted result.").font(.callout).foregroundStyle(.secondary)
                             TextField("Verified output", text: field(\.verifiedOutput), axis: .vertical)
-                            TextField("Verified outstanding cost (optional)", text: field(\.verifiedCost))
+                            if record.response.cost == nil && model.review?.verifiedCost == nil {
+                                TextField("Verified outstanding cost (optional)", text: field(\.verifiedCost))
+                            }
                             Button("Reconcile verified action") { append(.reconcile) }.buttonStyle(.bordered)
                                 .disabled(draft.reviewer.isEmpty || draft.note.isEmpty || model.review?.assignee != draft.reviewer || draft.outcome == .needsEvidence || (!draft.verifiedCost.isEmpty && Double(draft.verifiedCost) == nil))
+                        }
+                        if let charge = model.review?.verifiedCost {
+                            LabeledContent("Verified outstanding charge", value: String(charge))
+                        } else if !unresolved && record.response.cost == nil {
+                            if let estimate = record.response.estimatedCost {
+                                Text("Estimated judge cost: \(String(estimate)) USD. Estimates do not settle charges.")
+                            }
+                            TextField("Verified outstanding cost (USD)", text: field(\.verifiedCost))
+                            Button("Record verified charge") { append(.settleCost) }
+                                .disabled(draft.note.isEmpty || model.review?.assignee != draft.reviewer ||
+                                          Double(draft.verifiedCost).map { $0.isFinite && $0 >= 0 } != true)
                         }
                         ForEach(model.review?.events ?? []) { event in
                             VStack(alignment: .leading, spacing: 3) { Text("\(event.reviewer) · \(event.action.rawValue) · \(event.outcome?.rawValue ?? event.assignee ?? "verified result")").font(.caption.weight(.medium)); Text(event.note).font(.caption).foregroundStyle(.secondary) }
@@ -110,7 +123,7 @@ struct ProductionResultDetailView: View {
     }
     /// Appends the selected action using the current result's durable draft.
     private func append(_ action: ProductionReviewAction) {
-        model.appendReview(action: action, reviewer: draft.reviewer, assignee: draft.assignee, outcome: draft.outcome, note: draft.note, tags: draft.tags, verifiedOutput: draft.verifiedOutput, verifiedCost: Double(draft.verifiedCost))
+        model.appendReview(action: action, reviewer: draft.reviewer, assignee: draft.assignee, outcome: draft.outcome, note: draft.note, tags: draft.tags, verifiedOutput: draft.verifiedOutput, verifiedCost: (model.review?.verifiedCost ?? model.selectedRecord?.response.cost) == nil ? Double(draft.verifiedCost) : nil)
     }
 }
 

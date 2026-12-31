@@ -1,6 +1,6 @@
 import { runBuildCommand } from '../server/native-build-process.mjs';
 import { createHash, randomUUID } from 'node:crypto';
-import { access, lstat, mkdir, readFile, readdir, rename, unlink } from 'node:fs/promises';
+import { access, lstat, mkdir, readFile, readdir, link, unlink } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -18,34 +18,21 @@ async function executable(path) {
   await access(path, constants.X_OK);
   return path;
 }
-/** Reuse or compile a cached runner under a validated directory lock, honoring cancellation and cleaning temporary output and the acquired lock. */
-async function compile(target, cache, signal) {
-  const lock = `${target}.building`;
-  let acquired = false;
-  for (let attempt = 0; attempt < 180; attempt++) {
-    if (signal?.aborted) throw new Error('Native build cancelled');
-    try { return await executable(target); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    try { await mkdir(lock, { mode: 0o700 }); acquired = true; break; }
-    catch (error) {
-      if (error.code !== 'EEXIST') throw error;
-      const stat = await lstat(lock);
-      if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error('Invalid native build lock');
-      if (Date.now() - stat.mtimeMs > 5 * 60 * 1000) throw new Error('Native build lock is stale; remove it and retry');
-      await new Promise((accept) => setTimeout(accept, 1000));
-    }
-  }
-  if (!acquired) throw new Error('Timed out waiting for native compiler');
+/** Publish only complete binaries. Concurrent hosts may both build, but the first
+ * successful link wins. A killed host cannot leave a lock blocking future builds. */
+export async function compile(target, cache, signal, build = runBuildCommand) {
+  if (signal?.aborted) throw new Error('Native build cancelled');
+  try { return await executable(target); } catch (error) { if (error.code !== 'ENOENT') throw error; }
   const temporary = join(cache, `native-${randomUUID()}`);
   try {
     const architecture = process.arch === 'arm64' ? 'arm64' : 'x86_64';
-    await runBuildCommand('/usr/bin/xcrun', ['swiftc', '-O', '-parse-as-library', '-target', `${architecture}-apple-macos26.0`, ...sources, '-o', temporary], { signal });
+    await build('/usr/bin/xcrun', ['swiftc', '-O', '-parse-as-library', '-target', `${architecture}-apple-macos26.0`, ...sources, '-o', temporary], { signal });
     await executable(temporary);
-    await rename(temporary, target);
-    return target;
+    try { await link(temporary, target); }
+    catch (error) { if (error.code !== 'EEXIST') throw error; }
+    return await executable(target);
   } finally {
     await unlink(temporary).catch(() => {});
-    const { rmdir } = await import('node:fs/promises');
-    await rmdir(lock).catch(() => {});
   }
 }
 

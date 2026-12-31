@@ -21,9 +21,16 @@ struct ReviewSampleEditor: View {
             .flatMap { EvaluationReviewWorkflow.isCurrent($0, sample: sample) ? $0 : nil }
     }
     private var tagValues: [String] { tags.split(separator: ",").map { String($0) } }
+    /// A restored draft deserves the same protection as an edit made in this session.
+    static func hasDraft(verdict: EvaluationReviewVerdict, note: String, tags: [String]) -> Bool {
+        verdict != .needsEvidence || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || tags.contains { !EvaluationReviewWorkflow.normalizedTag($0).isEmpty }
+    }
+
     private var isDirty: Bool {
-        annotation?.verdict != verdict || annotation?.note != note.trimmingCharacters(in: .whitespacesAndNewlines)
-            || annotation?.tags != Array(Set(tagValues.map(EvaluationReviewWorkflow.normalizedTag).filter { !$0.isEmpty })).sorted()
+        guard let annotation else { return Self.hasDraft(verdict: verdict, note: note, tags: tagValues) }
+        return annotation.verdict != verdict || annotation.note != note.trimmingCharacters(in: .whitespacesAndNewlines)
+            || annotation.tags != Array(Set(tagValues.map(EvaluationReviewWorkflow.normalizedTag).filter { !$0.isEmpty })).sorted()
     }
 
     var body: some View {
@@ -89,6 +96,7 @@ struct ReviewSampleEditor: View {
                     Button("Save review") { perform { try store.saveReview(makeAnnotation()); try store.reviewDrafts.clear(draftKey) } }
                         .buttonStyle(.borderedProminent).disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !isDirty)
                         .accessibilityIdentifier("Save review")
+                        .guideControl(.saveReview)
                     if annotation != nil && !isDirty {
                         Label("Saved", systemImage: "checkmark").font(.caption).foregroundStyle(.secondary)
                     } else {
@@ -111,6 +119,7 @@ struct ReviewSampleEditor: View {
                     Button("Create regression case", systemImage: "plus.square") { showsPromotion = true }
                         .disabled(annotation?.verdict != .failed || isDirty || store.isRunning || store.isReassessing)
                         .accessibilityIdentifier("Create regression case")
+                        .guideControl(.promote)
                     Menu("Use as judge check") {
                         ForEach(EvaluationJudgeCheckPartition.allCases) { partition in
                             Button(partition.title) { perform { try store.addReviewToJudgeChecks(reviewID: reviewID, partition: partition) } }
@@ -158,7 +167,7 @@ struct ReviewSampleEditor: View {
                             Text(proposal.annotation.tags.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
                             HStack {
                                 Button("Use suggestion") {
-                                    if annotation != nil || !note.isEmpty { proposalToAccept = proposal.id } else { acceptProposal(proposal.id) }
+                                    if annotation != nil || isDirty { proposalToAccept = proposal.id } else { acceptProposal(proposal.id) }
                                 }
                                 Button("Reject") { perform { try store.decideReviewProposal(id: proposal.id, accept: false) } }
                             }
