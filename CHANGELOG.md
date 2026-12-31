@@ -1,5 +1,53 @@
 # Changelog
 
+## [1.9.0](https://github.com/coryparrry/Intents/compare/v1.8.0...v1.9.0) (2026-12-31)
+
+
+### Features
+
+* **comparison:** compare two instruction versions on the same examples, review regressions and export a Swift test ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **debugger:** find and shrink repeatable prompt failures, then check a repair against separate examples ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **discovery:** inspect a local Swift project for prompt candidates and open one in Playground without building the project ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **overview:** check a prompt three times on this Mac, compare instruction edits and save a suite or Swift test ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **playground:** paste sample JSON to generate Swift output types for guided generation ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **playground:** try a prompt, compare model replies, check token use and save an editable evaluation without running it ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **replay:** explore saved replies offline and compare verdicts across Macs without sharing the reply text ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **results:** reopen a saved exact-text failure with its original prompt and expected answer ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **review:** correct individual judgments and see disputed passes before approving a baseline ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **review:** record verified outstanding batch charges without changing the verdict ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **testing:** check prompts or app code in Swift Testing with IntentsTesting and reproduce failures from a source checkout with intents-bench ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **tools:** save a simulated check and reuse fixed replies in Playground or suites ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **tools:** test prompts with eight simulated or real tools across the Mac app and inspect calls, arguments and replies ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **tutorial:** follow a moving guide in Playground to debug a recorded failure and verify the repair ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **tutorials:** search 52 step-by-step guides from the sidebar and follow instructions beside the Playground controls to run and save a test ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+
+
+### Bug Fixes
+
+* **batches:** apply approved independent judges to imported cases and compare baselines with compatible grading settings ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **batches:** pause after provider failures and reject mismatched workers or expired dispatches ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **debugger:** copy exact inputs and export distinct Swift tests for different searches ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **import:** reject malformed quoted answers and preserve mappings when cancelling a file picker ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **judges:** discard outdated connection checks and protect credentials when a suite cannot be read ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **plugin:** recover from interrupted native builds without manual cache cleanup ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **production:** keep checks available for external examples and show which worker inputs and settings are omitted ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **reports:** distinguish estimated charges and missing timing from verified evidence and retain required groups in large reports ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **results:** identify successful AI rubric assessments and show a verification reminder in reports and baseline decisions ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **results:** keep search and filters accessible in narrow reports and distinguish repeated replies ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **results:** retain completion guidance for corrected partial runs and reopen plain-text failures from streamed or prewarmed runs ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **review:** require matching AI rubric evidence before adding a review or correction to judge checks ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **review:** retain earlier judge examples when adding another correction ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **siri:** require complete Siri evidence and preserve Xcode test failures ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **suites:** keep critical cases and linked definitions consistent after removal, reimport or rename ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **tools:** count required tool misses in prompt comparisons and distinguish generation errors from failed checks ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **tools:** enforce the 500-request limit when selecting one conversation with earlier turns ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **tools:** keep completed results when inspecting settings and retain sampling options on earlier turns ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **tools:** mark cancelled tool calls and warn when the calendar summary is incomplete ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **tools:** preserve prior turns, instructions, generation settings and exact answers in contextual checks ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **workspace:** keep unsaved edits available when a write fails during quit and avoid recreating deleted linked suites on a clean save ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+* **workspace:** preserve unreadable run checkpoints and review drafts when starting work or accepting suggestions ([da44d18](https://github.com/coryparrry/Intents/commit/da44d18cf3c224646b0687865b2fb4a7bb0dc49f))
+* **workspace:** preserve unsaved text edits when confirming an external judge disclosure ([31f9eb0](https://github.com/coryparrry/Intents/commit/31f9eb0175cf5f7722f21667eadbad3880705721))
+
 ## [1.8.0](https://github.com/coryparrry/Intents/compare/v1.7.0...v1.8.0) (2026-12-20)
 
 
