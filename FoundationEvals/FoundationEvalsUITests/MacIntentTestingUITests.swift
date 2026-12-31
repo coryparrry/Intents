@@ -435,6 +435,24 @@ final class MacIntentTestingUITests: XCTestCase {
         !frame.isEmpty && viewport.insetBy(dx: 0, dy: 8).contains(frame)
     }
 
+    /// Editing an expectation scrolls its turn header out of view. Scroll the outer pane, not the text editor.
+    @MainActor
+    private func revealTurnControl(_ control: XCUIElement, in app: XCUIApplication) {
+        let page = app.scrollViews["App Intent steps"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(control.waitForExistence(timeout: 5), app.debugDescription)
+        let wheel = page.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
+        for _ in 0..<12 {
+            let viewport = page.frame.intersection(app.windows.firstMatch.frame)
+            let target = control.frame
+            if Self.visibleTurnControl(target, in: viewport) { break }
+            wheel.scroll(byDeltaX: 0, deltaY: target.minY < viewport.minY + 8 ? 180 : -180)
+        }
+        let viewport = page.frame.intersection(app.windows.firstMatch.frame)
+        XCTAssertTrue(Self.visibleTurnControl(control.frame, in: viewport) && control.isHittable,
+                      "Turn control: \(control.frame), editor: \(viewport). \(app.debugDescription)")
+    }
+
     /// Recovers unsaved authoring on relaunch and requires a choice before removing a turn's expectations.
     @MainActor
     func testSiriStudioRecoversUnsavedEditsAndConfirmsTurnRemoval() throws {
@@ -463,8 +481,10 @@ final class MacIntentTestingUITests: XCTestCase {
         let removals = app.buttons.matching(identifier: "Remove turn")
         XCTAssertEqual(removals.count, 2)
         let page = app.scrollViews["App Intent steps"]
+        let removeSecond = removals.element(boundBy: 1)
+        revealTurnControl(removeSecond, in: app)
         XCTAssertTrue(Self.visibleTurnControl(removals.element(boundBy: 1).frame, in: page.frame))
-        removals.element(boundBy: 1).click()
+        removeSecond.click()
         let confirmation = app.sheets.containing(.button, identifier: "Remove turn and expectations").firstMatch
         XCTAssertTrue(confirmation.buttons["Remove turn and expectations"].waitForExistence(timeout: 3))
         confirmation.buttons["Cancel"].click()
@@ -478,9 +498,16 @@ final class MacIntentTestingUITests: XCTestCase {
         let second = app.descendants(matching: .any)["siri-studio-utterance-2"].firstMatch
         XCTAssertTrue(second.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertEqual(second.value as? String, "Check its status.")
-        app.buttons["Turn 2"].click()
+        let turnTwo = app.buttons["Turn 2"]
+        revealTurnControl(turnTwo, in: app)
+        turnTwo.click()
         XCTAssertEqual(app.descendants(matching: .any)["siri-studio-reply-check-0"].firstMatch.value as? String, "ready")
-        app.buttons.matching(identifier: "Remove turn").element(boundBy: 1).click()
+        let restoredRemovals = app.buttons.matching(identifier: "Remove turn")
+        XCTAssertEqual(restoredRemovals.count, 2)
+        let restoredSecond = restoredRemovals.element(boundBy: 1)
+        revealTurnControl(restoredSecond, in: app)
+        restoredSecond.click()
+        XCTAssertTrue(confirmation.buttons["Remove turn and expectations"].waitForExistence(timeout: 3))
         confirmation.buttons["Remove turn and expectations"].click()
         XCTAssertFalse(second.exists)
         XCTAssertEqual(app.textViews["siri-studio-utterance-1"].value as? String, "Open the fixture.")
